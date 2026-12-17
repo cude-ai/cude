@@ -311,7 +311,11 @@ try:
         env.update(CUDE_HOME=str(path / "state"), CUDE_BIN_DIR=str(path / "bin"))
         subprocess.check_call(["bash","install.sh","--source",str(ROOT)],env=env,cwd=ROOT)
         admin = start()
-        assert json.loads(compose("exec", "-T", "hub", "/cude", "bot-control", "list")) == []
+        bot = [str(path / "bin" / "cude"), "hub", "bot"]
+        assert json.loads(subprocess.check_output([*bot, "list"], env=env, cwd=ROOT, text=True)) == []
+        scope = json.dumps(dict(machine="runner", project="first", repository="github:1"))
+        removed = subprocess.check_output([*bot, "remove"], input=scope, env=env, cwd=ROOT, text=True)
+        assert json.loads(removed) == {"removed": True}
         print("PASS private bot control socket starts with no sandbox bindings")
         assert get("/healthz") == b"ok\n" and b"app.js" in get("/")
         assert api("workspace")["Downloads"]

@@ -39,4 +39,4 @@ Branch names include a hash of the Runner, project, repository and destination. 
 - Exercise review replies, conflict recovery, changed request heads and partial completion across repositories. Require fresh authorization and provider checks against the exact reviewed manifest before any bot merge.
 - Keep the existing verified-completion rules. A successful request, local commit or approval cannot complete the feature. Downstream operations remain exclusively with the project owner.
 
-The local Git test uses an empty temporary repository with no remotes. HTTP tests use synthetic GitHub and GitLab responses. These tests do not certify live write access.
+The local Git test uses two independent working copies and a temporary bare repository with file-only transport. It compares native patch application with reconstructed files under identical commit metadata, retries the same push and checks that a conflicting push leaves the destination and reviewer commit unchanged. HTTP tests use synthetic GitHub and GitLab responses. These tests do not certify live write access.
