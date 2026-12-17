@@ -16,6 +16,7 @@ import (
 
 // All provider targets come from the local operator. Panel actions never carry paths, hosts or arguments.
 type options struct {
+	WorktreeRepos                                       map[string]string
 	Interactive                                         bool
 	Tools                                               []string
 	Azure, Worker, Account                              string

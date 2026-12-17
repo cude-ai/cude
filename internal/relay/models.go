@@ -188,13 +188,16 @@ func (r *runner) invoke(ctx context.Context, role string, fn func(context.Contex
 				}
 			}(s.Attempt)
 		}
-		err := withSession(sub, r.o.Dir, model.Engine, func(client session) error {
+		err := r.agentSession(sub, run.Spec, model, func(client session) error {
 			client.profile = model
 			client.spec = run.Spec
 			return fn(sub, client)
 		})
 		manual := errors.Is(context.Cause(sub), skipped)
 		cancel(nil)
+		if errors.Is(err, errRunCleanup) || errors.Is(err, errExecution) {
+			return err
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

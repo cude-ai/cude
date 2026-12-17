@@ -389,6 +389,15 @@ esac
             second_id = next(m["State"]["ID"] for m in machines if m["State"]["Name"] == "second")
             query, records = check_directory(machine_id, second_id)
             catalog = check_parallel(machine_id, second_id)
+            for name, runner_id in (("first", machine_id), ("second", second_id)):
+                raw = subprocess.check_output([str(exe), "runner", "executions", "--data", str(path/name),
+                                               "--runner", runner_id, "--limit", "1"], text=True)
+                latest = json.loads(raw)["runs"][0]
+                assert latest["runner"] == runner_id and latest["outcome"] == "review"
+                assert latest["cleanup"] == "removed" and latest["workspaceBytes"] == 0
+                assert latest["attempts"][0]["cpuMicros"] is not None
+                assert "Independent document" not in raw and "Decision and rationale" not in raw
+            print("PASS local execution history, resource measurements and workspace cleanup on both Runners")
             records = api("records", **query)
             metrics = api("metrics", **query)
             assert metrics["Last"] == records["Entries"][0]["Revision"] and metrics["Runs"] == 1
