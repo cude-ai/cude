@@ -27,6 +27,7 @@ import {
   SignalMedium,
   UserRound,
 } from "lucide-react"
+import { Checkbox } from "./components/ui/checkbox"
 import { Button } from "./components/ui/button"
 import { Badge } from "./components/ui/badge"
 import { Input } from "./components/ui/input"
@@ -352,6 +353,7 @@ export function TaskWorkspace({
         Text: text,
         Checkout: checkout,
         DraftRevision: revision,
+        Choice: op === "approve" && current.Output === "report" ? "verified" : undefined,
       }))
     )
       return
@@ -538,13 +540,31 @@ export function TaskWorkspace({
                 <p className="whitespace-pre-wrap">{t.Decision}</p>
               </section>
             )}
+            {code && t.Check && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Tag
+                  v={
+                    t.Check.Status === "fail"
+                      ? "destructive"
+                      : t.Check.Status === "pass"
+                        ? "success"
+                        : "warning"
+                  }
+                >
+                  {t.Check.Label}
+                </Tag>
+                <span className="text-muted-foreground">
+                  Revision {t.Check.Revision.slice(0, 10)} · No project tests run
+                </span>
+              </div>
+            )}
             {code && t.Workspace ? (
               <RepositoryDraft task={t} key={t.Workspace.Revision} />
             ) : code ? (
               <section className="min-w-0 overflow-hidden rounded-lg border">
                 <h3 className="flex flex-wrap items-center gap-2 border-b px-4 py-3 text-sm font-medium">
                   <Code2 className="size-4" />
-                  {t.File || "index.mjs"}
+                  {t.File || (t.Output ? t.Output + ".md" : "index.mjs")}
                   <span className="ml-auto text-xs font-normal text-muted-foreground">
                     {t.File ? "Approved version" : "Proposed version"}
                   </span>
@@ -552,7 +572,7 @@ export function TaskWorkspace({
                 <pre
                   className="min-w-0 overflow-auto bg-muted/40 py-3 text-[13px] leading-6"
                   tabIndex={0}
-                  aria-label="Module source"
+                  aria-label={t.Output ? "Markdown draft" : "Module source"}
                 >
                   {t.Code.split("\n").map((l, i) => (
                     <span className="grid grid-cols-[2.4rem_minmax(0,1fr)] gap-3 pr-3" key={i}>
@@ -584,7 +604,9 @@ export function TaskWorkspace({
                       {t.Workspace
                         ? t.Workspace.Changed.length +
                           (t.Workspace.Changed.length === 1 ? " file changed" : " files changed")
-                        : "index.mjs"}
+                        : t.Output
+                          ? t.Output + ".md"
+                          : "index.mjs"}
                     </span>
                   )}
                 </div>
@@ -922,8 +944,9 @@ function TaskDialog({
 }) {
   const source = useCheckout(s, current, resources)
   const [submitted, setSubmitted] = useState(false)
-  const [revision] = useState(current?.Workspace?.Revision)
-  const changed = panel === "approve" && revision !== current?.Workspace?.Revision
+  const [revision] = useState(current?.DraftRevision || current?.Workspace?.Revision)
+  const changed =
+    panel === "approve" && revision !== (current?.DraftRevision || current?.Workspace?.Revision)
   const copy = {
     new: ["New task", "Add this task to the project backlog."],
     edit: [
@@ -962,9 +985,10 @@ function TaskDialog({
   const editing = panel === "edit" ? current : undefined
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (locked || changed || (panel === "run" && source.blocked)) return
+    if (locked || changed || (panel === "run" && !current?.Output && source.blocked)) return
     setSubmitted(true)
     const f = new FormData(e.currentTarget)
+    if (panel === "approve" && current?.Output === "report" && !f.get("verified")) return
     const field = (k: string) => String(f.get(k) || "").trim()
     if (panel === "new" || panel === "edit") {
       if (!field("title")) return
@@ -974,6 +998,7 @@ function TaskDialog({
           TaskID: editing?.ID,
           Text: field("title"),
           Priority: field("priority"),
+          Output: s.SupportsEvaluation ? (field("output") as Task["Output"]) : undefined,
           Criteria: field("criteria"),
         }))
       )
@@ -986,7 +1011,7 @@ function TaskDialog({
       await action(
         panel === "feedback" ? "changes" : panel,
         feedback.trim(),
-        panel === "run" ? source.checkout : undefined,
+        panel === "run" && !current?.Output ? source.checkout : undefined,
         panel === "approve" ? revision : undefined,
       )
   }
@@ -1062,6 +1087,16 @@ function TaskDialog({
                   maxLength={850}
                 />
               </label>
+              {s.SupportsEvaluation && (
+                <label className="grid gap-2">
+                  Deliverable
+                  <NativeSelect name="output" defaultValue={editing?.Output || ""}>
+                    <option value="">Code or repository change</option>
+                    <option value="document">Document or decision</option>
+                    <option value="report">Verification report</option>
+                  </NativeSelect>
+                </label>
+              )}
               <label className="grid gap-2">
                 Priority
                 <NativeSelect name="priority" defaultValue={editing?.Priority || "P2"}>
@@ -1099,9 +1134,29 @@ function TaskDialog({
               <strong>
                 #{current?.number} {current?.Title}
               </strong>
-              {panel === "run" && source.fields}
+              {panel === "run" &&
+                (current?.Output ? (
+                  <p>
+                    The draft will be a local Markdown {current.Output}. Review its evidence before
+                    approval.
+                  </p>
+                ) : (
+                  source.fields
+                ))}
               {changed && (
-                <p role="alert">This patch changed. Close this dialog and review the new draft.</p>
+                <p role="alert">This draft changed. Close this dialog and review the new draft.</p>
+              )}
+              {panel === "approve" && current?.Check && (
+                <p>
+                  {current.Check.Label} · Revision {current.Check.Revision.slice(0, 10)}. No project
+                  tests run. {current.Output && "Review the Markdown before saving."}
+                </p>
+              )}
+              {panel === "approve" && current?.Output === "report" && (
+                <label className="flex items-start gap-2 text-sm">
+                  <Checkbox required name="verified" />I checked the inputs, cases and results. No
+                  blocking failure remains.
+                </label>
               )}
               {panel === "approve" && current?.Workspace && (
                 <p className="break-all text-sm">
@@ -1143,7 +1198,7 @@ function TaskDialog({
               disabled={
                 locked ||
                 changed ||
-                (panel === "run" && source.blocked) ||
+                (panel === "run" && !current?.Output && source.blocked) ||
                 (panel === "feedback" && !feedback.trim()) ||
                 (panel === "suggest" && !planning)
               }

@@ -73,7 +73,7 @@ for (const preview of [true, false]) {
     '</head><body><div id="root"></div><noscript>Enable JavaScript to use this workspace.</noscript>'
   if (preview)
     writeFileSync(
-      "preview/cude-DR17-v1.0.html",
+      "preview/cude-DR18-v1.0.html",
       head +
         '<meta http-equiv="Content-Security-Policy" content="default-src \u0027none\u0027; connect-src \u0027none\u0027; style-src \u0027unsafe-inline\u0027; script-src \u0027unsafe-inline\u0027; img-src data:; form-action \u0027none\u0027"><style>' +
         css +
@@ -106,14 +106,14 @@ const review = await build({
   target: "es2022",
   define: { __PREVIEW__: "true", "process.env.NODE_ENV": '"production"' },
 })
-const release = readFileSync("preview/cude-DR17-v1.0.html")
+const release = readFileSync("preview/cude-DR18-v1.0.html")
 const reviewHead = release
   .toString()
   .split('<div id="root">')[0]
   .replace("default-src 'none';", "default-src 'none'; frame-src blob:;")
-  .replace("cude | Organization", "cude | DR-17 responsive review")
+  .replace("cude | Organization", "cude | DR-18 responsive review")
 writeFileSync(
-  "preview/cude-DR17-viewports-v1.0.html",
+  "preview/cude-DR18-viewports-v1.0.html",
   reviewHead +
     '<div id="root"></div><script type="application/octet-stream" id="release">' +
     release.toString("base64") +

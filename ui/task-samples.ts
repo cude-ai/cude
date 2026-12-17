@@ -67,6 +67,7 @@ export function sampleTasks(
   ]
   return rows.map(([title, status, priority, Criteria], i) => {
     const task = { ...create(String(i + 1), title, status, priority), Criteria }
+    if (i === 7) task.Output = "document"
     if (status === "backlog") return task
     const blocked = status === "blocked",
       approved = status === "accepted"
@@ -236,7 +237,7 @@ export function simulateTask(
   }
   if (a.Op === "preview-approve" && task.Status === "review") {
     task.Status = "accepted"
-    task.File = "accepted-" + task.ID + (task.Workspace ? ".patch" : ".mjs")
+    task.File = "accepted-" + task.ID + (task.Workspace ? ".patch" : task.Output ? ".md" : ".mjs")
   } else if (a.Op === "preview-changes" && task.Status === "review") {
     task.Decision = a.Text || ""
     task.Status = "rejected"
@@ -265,7 +266,9 @@ export function simulateTask(
         Text: "Sample output for layout review. No agent ran.",
       })
     }
-    task.Code = "// Example module for this preview only.\nexport const sample = true"
+    task.Code = task.Output
+      ? "# Example " + task.Output + "\nReview the criteria. No tests were run in this preview."
+      : "// Example module for this preview only.\nexport const sample = true"
     task.Workspace = undefined
     if (a.Checkout) {
       const x = a.Checkout
@@ -288,6 +291,11 @@ export function simulateTask(
           p +
           "\n@@ -1 +1 @@\n-Previous example\n+Updated example\n",
       ).join("")
+    }
+    task.Check = {
+      Revision: task.Workspace?.Revision || "example-rev",
+      Status: task.Workspace ? "unavailable" : "pass",
+      Label: task.Workspace ? "Syntax unavailable" : task.Output ? "Text checked" : "Syntax passed",
     }
     task.Status = "review"
   }

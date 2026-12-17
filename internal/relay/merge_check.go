@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -100,6 +101,7 @@ func (h *hub) checkMerge(ctx context.Context, a *Action) error {
 		h.mu.Unlock()
 		return versionConflict
 	}
+	tasks := m.State.Tasks
 	plan := m.State.Plan
 	feature := plan.feature(a.FeatureID)
 	a.verifiedFeature = plan.featureFingerprint(a.FeatureID)
@@ -157,6 +159,8 @@ func (h *hub) checkMerge(ctx context.Context, a *Action) error {
 	}
 	if a.Op == "checkMerge" {
 		a.Merge = reads[0].observed
+		read := reads[0]
+		a.Comparison = b.compareFiles(ctx, read.source, access[read.source.Provider], a.grantGeneration, read.change, *a.Merge, feature.Links[read.change.key()], tasks)
 	}
 	return nil
 }
@@ -233,4 +237,32 @@ func (b *integrationStore) mergeRecord(ctx context.Context, src Source, access s
 		return nil, unmerged
 	}
 	return &e, nil
+}
+
+// A comparison is advisory. Missing files, permissions and unsupported file
+// sets never turn into positive evidence or invalidate a real provider record.
+func (b *integrationStore) compareFiles(ctx context.Context, src Source, access string, generation uint64, ch ChangeRef, merge MergeEvidence, linked []string, tasks []Task) map[string]Comparison {
+	var result map[string]Comparison
+	for _, t := range tasks {
+		if !slices.Contains(linked, t.ID) || t.Status != "accepted" || t.Workspace == nil ||
+			t.Workspace.Repository != ch.Repository || t.Check == nil || t.ApprovedRevision != t.revision() || t.Check.Revision != t.ApprovedRevision || !validPaths(t.Workspace.Changed) {
+			continue
+		}
+		if result == nil {
+			result = map[string]Comparison{}
+		}
+		c := Comparison{Revision: t.ApprovedRevision, Head: merge.Head, Commit: merge.Commit, Result: "unavailable"}
+		files, err := b.readFiles(ctx, src, access, CheckoutRequest{ch.Repository, ch.Branch, t.Workspace.Changed}, generation, merge.Commit)
+		if err == nil && files.Commit == merge.Commit && len(files.Files) == len(t.Check.Files) {
+			c.Result = "match"
+			for _, file := range files.Files {
+				if t.Check.Files[file.Path] != digest(file.Content) {
+					c.Result = "different"
+					break
+				}
+			}
+		}
+		result[t.ID] = c
+	}
+	return result
 }

@@ -160,7 +160,7 @@ export function WorkspaceShell({
       <div>
         <Tag v="neutral">Design review</Tag>
       </div>
-      <span>DR-17 / v1.0 · {width} px</span>
+      <span>DR-18 / v1.0 · {width} px</span>
       <span>Offline preview · cude.ai</span>
     </div>
   ) : (
@@ -266,7 +266,7 @@ export function WorkspaceShell({
                   page === "settings" ||
                   page === "activities") && (
                   <span className="truncate text-[11px] text-muted-foreground">
-                    DR-17 v1.0 / {width}px
+                    DR-18 v1.0 / {width}px
                   </span>
                 )}
             </span>
@@ -291,7 +291,7 @@ export function WorkspaceShell({
               <>
                 {slim && (
                   <span className="hidden text-xs text-muted-foreground lg:block">
-                    DR-17 / v1.0 · {width} px / Offline review
+                    DR-18 / v1.0 · {width} px / Offline review
                   </span>
                 )}
                 <span className="hidden text-sm text-muted-foreground xl:block">Preview state</span>
@@ -346,7 +346,7 @@ export function WorkspaceShell({
         </main>
         {__PREVIEW__ && (
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4 text-xs text-muted-foreground lg:hidden">
-            <span>DR-17 / v1.0 · {width} px</span>
+            <span>DR-18 / v1.0 · {width} px</span>
             <span>Offline design review · cude.ai</span>
           </footer>
         )}

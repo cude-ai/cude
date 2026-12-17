@@ -13,7 +13,7 @@ func sampleProof() *MergeEvidence {
 	return &MergeEvidence{strings.Repeat("a", 40), strings.Repeat("b", 40), "2026-12-17T10:12:10Z"}
 }
 func verifiedFixture() Feature {
-	return Feature{FeatureDraft: FeatureDraft{"Input validation", "Reject invalid input", "P1", []string{"one"}, []ChangeRef{{"github:1", "main", 22}}}, ID: "feature-one", Revision: 1, Evidence: []*MergeEvidence{sampleProof()}, Confirmed: true}
+	return Feature{FeatureDraft: FeatureDraft{Title: "Input validation", Criteria: "Reject invalid input", Priority: "P1", TaskIDs: []string{"one"}, Changes: []ChangeRef{{"github:1", "main", 22}}}, ID: "feature-one", Revision: 1, Evidence: []*MergeEvidence{sampleProof()}, Confirmed: true}
 }
 func TestLocalApprovalCannotCompleteProject(t *testing.T) {
 	r := statusFixture(t)

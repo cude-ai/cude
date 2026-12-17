@@ -36,6 +36,23 @@ func (s State) readOnlyProject() bool {
 
 // Apply the same restrictions to a submitted command and to its execution.
 func (s State) validateProjectAction(a Action) error {
+	if a.Output != "" && (!s.SupportsEvaluation || (a.Op != "add" && a.Op != "edit") || (a.Output != "document" && a.Output != "report")) {
+		return versionConflict
+	}
+	if a.Op == "verification" && (!s.SupportsEvaluation || s.Phase != "active" || s.Plan == nil || s.Plan.ID != a.PlanID || s.Current.ID != a.PlanID || policy(a.Choice) != a.Choice) {
+		return versionConflict
+	}
+	if a.Op == "edit" && a.Output != "" && s.Plan != nil {
+		for _, f := range s.Plan.Features {
+			for _, ids := range f.Links {
+				for _, id := range ids {
+					if id == a.TaskID {
+						return errors.New("Remove this task from its linked changes before switching to a document or report.")
+					}
+				}
+			}
+		}
+	}
 	if a.Op == "task" || a.Op == "accept" {
 		for _, t := range s.Tasks {
 			if t.ID != a.TaskID {
@@ -43,6 +60,15 @@ func (s State) validateProjectAction(a Action) error {
 			}
 			if a.Op == "task" && t.Status == "waiting" && (t.Workspace != nil) != (a.Checkout != nil) {
 				return movedCheckout
+			}
+			if a.Op == "task" && t.Output != "" && a.Checkout != nil {
+				return invalidCheckout
+			}
+			if a.Op == "accept" && t.Output == "report" && a.Choice != "verified" {
+				return errors.New("Confirm the report inputs, results and absence of blocking failures.")
+			}
+			if a.Op == "accept" && !s.SupportsEvaluation && t.Workspace == nil && a.DraftRevision == "" {
+				continue
 			}
 			if a.Op == "accept" && (!t.matchesReview(a.DraftRevision) || t.Workspace != nil && !s.SupportsWorkspaces) {
 				return versionConflict

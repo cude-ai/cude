@@ -6,6 +6,12 @@ The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each in
 
 Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The management CLI stores settings in `~/.local/share/cude`. The native runner uses `~/.cude` for its private data by default. A fresh installation does not import other installations.
 
+## Upgrade from 0.11 or 0.12
+
+Back up Hub and Runner data and finish any active job. Update the management CLI on every machine with `cude update`. Run `cude hub update` on the Hub. Stop each idle Runner, run `cude runner update` and reconnect with `cude runner start`. Keep the same data directories and enrollment.
+
+Check existing project counts and acceptance history first. Older runners cannot supply the comparison. Earlier approvals keep their original meaning. Existing scopes have no inferred task links or final targets. For open work, edit scope deliberately and verify merges again. Confirmed history stays locked. Review shared repository read access before comparing file contents. Restore the pre-upgrade backup if a rollback is required. Older runners may discard new fields when saving a board.
+
 ## Upgrade from 0.10
 
 Back up both data directories and stop active work. Run `cude update` on each machine, `cude hub update` on the hub and `cude runner update` on each runner. Restart runners with `cude runner start`. Unconfirmed features now require fresh access to every linked repository at acceptance. Existing completed features retain their original evidence. To stay on a specific version, extract the tagged source and use `bash install.sh --source .` and `cude hub update --source .` from that directory.

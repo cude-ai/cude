@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -115,16 +116,23 @@ func appendDiff(out *strings.Builder, name, old, newText string) {
 }
 func (t Task) matchesReview(revision string) bool {
 	if t.Workspace == nil {
-		return revision == ""
+		return t.Status == "review" && t.Code != "" && revision == t.revision()
 	}
 	return revision != "" && t.Status == "review" && t.Code != "" && t.Workspace.Revision == revision && t.patchRevision() == revision
+}
+
+func (t Task) revision() string {
+	if t.Workspace != nil {
+		return t.patchRevision()
+	}
+	return digest(encoded([]any{t.ID, t.Title, t.Criteria, t.Output, t.Code}))
 }
 
 func (t Task) patchRevision() string {
 	w := t.Workspace
 	return digest(encoded([]any{t.ID, w.CheckoutRequest, w.Commit, w.Changed, t.Code}))
 }
-func (t *Task) stagePatch(dir string, src *SourceSnapshot, files []SourceFile) error {
+func (t *Task) stagePatch(ctx context.Context, dir string, src *SourceSnapshot, files []SourceFile) error {
 	if len(files) == 0 || len(files) > len(src.Files) {
 		return invalidDraft
 	}
@@ -159,5 +167,12 @@ func (t *Task) stagePatch(dir string, src *SourceSnapshot, files []SourceFile) e
 	t.Code = patch.String()
 	t.Workspace.Changed = changed
 	t.Workspace.Revision = t.patchRevision()
+	var checked []SourceFile
+	for _, f := range candidate {
+		if slices.Contains(changed, f.Path) {
+			checked = append(checked, f)
+		}
+	}
+	t.Check = localCheck(ctx, *t, checked)
 	return nil
 }

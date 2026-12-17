@@ -1,4 +1,4 @@
-# cude 0.12.0-preview.1 operator guide
+# cude 0.13.0-preview.1 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
 
@@ -216,6 +216,12 @@ In **Tasks → Run agents**, select **Repository files**. Enter the exact branch
 - **Review draft** shows the base commit, paths and the proposed diff. Open the short commit identifier to reveal the full SHA. Approving the displayed revision saves `accepted-<task-id>.patch` on the runner. The board and dashboard retain the patch, including any removed and context lines. Task conversations can include that patch. Revoking access cannot recall data already sent to a runner or provider.
 - Download the approved patch from **View version**. In a separate clean checkout at the displayed commit, inspect the patch, then use `git apply --check <patch-file>` before deciding whether to apply it manually. This preview supports changes to existing text files only. It never clones history, runs generated code or tests, pushes, merges or starts external pipelines. Local approval cannot complete a feature.
 
+## Review a deliverable
+
+Choose the output when creating a task. Code can use a standalone module or repository files. A document or report produces Markdown and saves as `accepted-<task-id>.md` on approval. Reports require explicit confirmation of inputs, cases, results and the absence of blocking failures. Markdown never becomes the baseline of a later JavaScript task.
+
+The runner parses changed Go files and checks JavaScript modules with Node's syntax checker in an empty temporary directory. Missing Node or other languages yield an unavailable check. Markdown receives a nonempty text check only. No project test suite or generated program is executed. Confirm that the displayed revision is still current before approval. A stale approval is rejected. For the advisory comparison and limitations see [feature verification](features.md).
+
 ## Build and verify
 
 Use Go 1.25 or newer, Node.js 22+ and npm. The Go executable embeds `ui/dist`. Rebuild the UI after source changes.
@@ -234,7 +240,7 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 ## Project status
 
-Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.12.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
+Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.13.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
 
 Choose the project by name and machine. The hub addresses it by runner ID and project ID. The runner can change status on a saved board without switching its current board. The status survives reconnects and restarts.
 
@@ -255,7 +261,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use the matching 0.12.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
+Use the matching 0.13.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
@@ -269,4 +275,4 @@ The runner persists the newest 20 successful exchanges per task with its board a
 
 ## Offline review
 
-After `npm run build`, open the interactive preview or the two-width review under `ui/preview/` in a browser. The preview opens **Projects → Tasks → Review draft** with two changed files. Select **Request changes** to explore the next run. Choose **Features** in the project navigation. Open a feature to inspect its required tasks and merge checks. In **Settings**, choose **Single Sign On**. Explore **Users** and **Invitations**, then filter **Activities** by actor. Open **Projects**, cancel Catalog API, read its task history, archive the project and restore it from **Archived**. Choose **Reopen** to resume editing. Try the running example to inspect the two confirmations. On narrow screens, open **Project lists** to switch lists. Use **Integrations → Development** to test a sample Figma link and **AI** to inspect CLI subscriptions. Select a project to inspect its development pipeline, then choose the sample new project state to try setup. Both files contain synthetic data and keep changes in memory. They cannot pair a real runner, install a project or approve a real job.
+After `npm run build`, open the interactive preview or the two-width review under `ui/preview/` in a browser. The preview opens **Projects → Verification**. Try the results filter and project policy. Open the **Validate search queries** task and choose **Review draft** to see two changed files. Select **Request changes** to explore the next run. Choose **Features** in the project navigation. Open a feature to inspect its required tasks and merge checks. In **Settings**, choose **Single Sign On**. Explore **Users** and **Invitations**, then filter **Activities** by actor. Open **Projects**, cancel Catalog API, read its task history, archive the project and restore it from **Archived**. Choose **Reopen** to resume editing. Try the running example to inspect the two confirmations. On narrow screens, open **Project lists** to switch lists. Use **Integrations → Development** to test a sample Figma link and **AI** to inspect CLI subscriptions. Select a project to inspect its development pipeline, then choose the sample new project state to try setup. Both files contain synthetic data and keep changes in memory. They cannot pair a real runner, install a project or approve a real job.

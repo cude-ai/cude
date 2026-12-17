@@ -18,6 +18,13 @@ export function writeRouteParams(params: URLSearchParams, replace = false) {
   url.search = params.toString()
   history[replace ? "replaceState" : "pushState"](null, "", url)
 }
+export function projectItemHref(project: string, item: "task" | "feature", id: string) {
+  const params = new URLSearchParams({ page: "tasks", project, [item]: id })
+  if (item === "feature") params.set("panel", "features")
+  const mode = routeParams().get("mode")
+  if (mode) params.set("mode", mode)
+  return (offlineFile ? "#" : "?") + params.toString()
+}
 export function integrationHref(page: IntegrationPage) {
   const params = new URLSearchParams({ page: "integrations", panel: page })
   const mode = routeParams().get("mode")

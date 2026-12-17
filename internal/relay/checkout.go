@@ -55,7 +55,7 @@ func (s State) checkoutBinding(a Action) (string, error) {
 		if t.ID != a.TaskID {
 			continue
 		}
-		if t.ID == "" || t.Status == "accepted" {
+		if t.ID == "" || t.Output != "" || t.Status == "accepted" {
 			return "", versionConflict
 		}
 		if t.Status == "waiting" {
@@ -132,6 +132,12 @@ func (f blobResponse) decode(id string, remaining int) (string, error) {
 }
 
 func (b *integrationStore) readSnapshot(ctx context.Context, src Source, access string, c CheckoutRequest, generation uint64) (*SourceSnapshot, error) {
+	return b.readFiles(ctx, src, access, c, generation, "")
+}
+
+// When checking a merge, address the immutable integration commit directly.
+// The branch may have advanced since the request was merged.
+func (b *integrationStore) readFiles(ctx context.Context, src Source, access string, c CheckoutRequest, generation uint64, commit string) (*SourceSnapshot, error) {
 	provider, id, _ := strings.Cut(src.Key, ":")
 	if src.Key != c.Repository || provider != src.Provider || access == "" || !validRepositoryBranch(src.Key, c.Branch) || !validPaths(c.Paths) {
 		return nil, invalidCheckout
@@ -155,8 +161,24 @@ func (b *integrationStore) readSnapshot(ctx context.Context, src Source, access 
 			Commit  struct{ Tree struct{ SHA string } }
 		}
 	}
-	if !get(prefix+"/branches/"+url.PathEscape(c.Branch), &branch) || branch.Name != c.Branch {
+	if commit == "" {
+		if !get(prefix+"/branches/"+url.PathEscape(c.Branch), &branch) || branch.Name != c.Branch {
+			return nil, unreadableSource
+		}
+	} else if !revisionID.MatchString(commit) {
 		return nil, unreadableSource
+	} else if provider == "github" {
+		var gitCommit struct {
+			SHA  string
+			Tree struct{ SHA string }
+		}
+		if !get(prefix+"/git/commits/"+commit, &gitCommit) || gitCommit.SHA != commit {
+			return nil, unreadableSource
+		}
+		branch.Commit.SHA = commit
+		branch.Commit.Commit.Tree.SHA = gitCommit.Tree.SHA
+	} else {
+		branch.Commit.ID = commit
 	}
 	snapshot := &SourceSnapshot{Commit: branch.Commit.ID}
 	ids := map[string]string{}

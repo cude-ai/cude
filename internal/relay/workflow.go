@@ -40,6 +40,7 @@ func writePrivate(path string, b []byte) error {
 }
 
 type Plan struct {
+	Verification                    string    `json:",omitempty"`
 	Features                        []Feature `json:",omitempty"`
 	Workflow                        *Workflow `json:",omitempty"`
 	ResourceKeys                    []string  `json:",omitempty"`
@@ -65,9 +66,13 @@ type board struct {
 	Project      Project
 }
 type Task struct {
-	Workspace                             *Workspace `json:",omitempty"`
-	Conversation                          []TaskTurn `json:",omitempty"`
-	EarlierTurns                          bool       `json:",omitempty"`
+	DraftRevision                         string      `json:",omitempty"`
+	Output                                string      `json:",omitempty"`
+	Check                                 *LocalCheck `json:",omitempty"`
+	ApprovedRevision                      string      `json:",omitempty"`
+	Workspace                             *Workspace  `json:",omitempty"`
+	Conversation                          []TaskTurn  `json:",omitempty"`
+	EarlierTurns                          bool        `json:",omitempty"`
 	Criteria, Priority, Decision          string
 	Order                                 int
 	ID, Title, Status, Engine, Code, File string
@@ -81,6 +86,8 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsEvaluation                                  bool              `json:",omitempty"`
+	Evaluation                                          *Evaluation       `json:",omitempty"`
 	SupportsWorkspaces                                  bool              `json:",omitempty"`
 	SupportsFeatures                                    bool              `json:",omitempty"`
 	SupportsProjectStatus                               bool              `json:",omitempty"`
@@ -108,9 +115,11 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
-	Checkout                                  *CheckoutRequest `json:",omitempty"`
-	Snapshot                                  *SourceSnapshot  `json:",omitempty"`
-	DraftRevision                             string           `json:",omitempty"`
+	Output                                    string                `json:",omitempty"`
+	Comparison                                map[string]Comparison `json:",omitempty"`
+	Checkout                                  *CheckoutRequest      `json:",omitempty"`
+	Snapshot                                  *SourceSnapshot       `json:",omitempty"`
+	DraftRevision                             string                `json:",omitempty"`
 	checkoutFingerprint                       string
 	FeatureID                                 string         `json:",omitempty"`
 	ChangeIndex                               int            `json:",omitempty"`
@@ -193,6 +202,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsProjectStatus = true
 	s.SupportsFeatures = true
 	s.SupportsWorkspaces = true
+	s.SupportsEvaluation = true
 	s.BusyProjectID = ""
 	s.SupportsTools = true
 	s.InteractiveLogin = o.Interactive && terminalActive()
@@ -325,6 +335,7 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 	current.Engine = ""
 	if !resume {
 		current.Code = ""
+		current.Check = nil
 		current.Results = nil
 	}
 	var source string
@@ -333,7 +344,7 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 	}
 	maxOrder := 0
 	for _, prior := range s.Tasks {
-		if prior.Workspace == nil && prior.Status == "accepted" && prior.Order > maxOrder {
+		if prior.Output == "" && prior.Workspace == nil && prior.Status == "accepted" && prior.Order > maxOrder {
 			source = prior.Code
 			maxOrder = prior.Order
 		}
@@ -358,6 +369,14 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		}
 		input := map[string]any{"connected_resources": r.sources, "kind": p.Kind, "task": title, "project_goal": s.Current.Goal, "criteria": current.Criteria, "feedback": current.Decision, "base": source, "candidate": current.Code, "notes": current.Results}
 		contract := `{"text":"short English note","code":"only for draft steps, empty otherwise","ok":true}`
+		if current.Output != "" {
+			delete(input, "base")
+			input["output"] = current.Output
+			if step.Kind == "draft" {
+				instruction = "Write the complete requested " + current.Output + " as English Markdown in the code field. Include the decision and rationale for a document. For a report include inputs, cases and observed results, stating what remains unverified. Never claim to have executed tests. No executable module."
+				contract = `{"text":"short note","code":"complete Markdown deliverable","ok":true}`
+			}
+		}
 		if snapshot != nil {
 			input["base"] = snapshot.Files
 			input["commit"] = snapshot.Commit
@@ -398,12 +417,13 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		}
 		if step.Kind == "draft" {
 			if snapshot != nil {
-				if err := current.stagePatch(dir, snapshot, a.Files); err != nil {
+				if err := current.stagePatch(ctx, dir, snapshot, a.Files); err != nil {
 					current.Status = "error"
 					return err
 				}
 			} else {
 				current.Code = a.Code
+				current.Check = localCheck(ctx, *current, []SourceFile{{Path: "index.mjs", Content: a.Code}})
 			}
 		}
 		current.Results = append(current.Results, Result{step.Name, a.Text, used, r.runs[role].Spec.ID, r.runs[role].Spec.Name, r.runs[role].Spec.Revision})
@@ -414,7 +434,7 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		}
 	}
 	current.Status = "review"
-	r.message("Code draft ready for human review")
+	r.message("Draft ready for human review")
 	return nil
 }
 func (r *runner) apply(ctx context.Context, a Action) error {
@@ -571,6 +591,11 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	if s.Phase != "active" {
 		return invalid
 	}
+	if a.Op == "verification" {
+		s.Plan.Verification = a.Choice
+		r.message("Merge verification set to " + a.Choice + " for new scopes")
+		return nil
+	}
 	if a.Op == "setWorkflow" && a.Workflow != nil {
 		if err := a.Workflow.validate(); err != nil {
 			return err
@@ -630,7 +655,7 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 			if len(s.Tasks) >= 30 {
 				return errors.New("This prototype supports up to 30 tasks per project.")
 			}
-			s.Tasks = append(s.Tasks, Task{ID: token(8), Title: title, Criteria: a.Criteria, Priority: a.Priority, Status: "backlog"})
+			s.Tasks = append(s.Tasks, Task{ID: token(8), Output: a.Output, Title: title, Criteria: a.Criteria, Priority: a.Priority, Status: "backlog"})
 			r.message("Task added · " + title)
 			return nil
 		}
@@ -639,6 +664,13 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 			if t.ID == a.TaskID && t.Status != "accepted" && t.Status != "review" {
 				if t.Status == "waiting" {
 					t.Status = "backlog"
+				}
+				t.Check = nil
+				if t.Output != a.Output {
+					t.Workspace = nil
+					t.Code = ""
+					t.Results = nil
+					t.Output = a.Output
 				}
 				t.Title = title
 				t.Criteria = a.Criteria
@@ -702,12 +734,16 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 			return invalid
 		}
 		name := "accepted-" + t.ID + ".mjs"
+		if t.Output != "" {
+			name = "accepted-" + t.ID + ".md"
+		}
 		if t.Workspace != nil {
 			name = "accepted-" + t.ID + ".patch"
 		}
 		if writePrivate(filepath.Join(s.Path, name), []byte(t.Code)) != nil {
 			return errors.New("Cannot save the approved version.")
 		}
+		t.ApprovedRevision = t.revision()
 		t.Order = highest + 1
 		t.File = name
 		t.Status = "accepted"
