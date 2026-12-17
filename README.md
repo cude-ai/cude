@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.11.0-preview.1 • Developer preview**
+**Self-hosted agent workspace • 0.12.0-preview.1 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -101,9 +101,16 @@ Review the suggested development workflow. You can choose a different saved revi
 1. In **Agents**, start with an empty spec or copy Product Owner, Architect, Developer or Reviewer. Customize instructions, expected output and guidance. Assign each agent to the target machine and choose a primary model and up to two fallbacks there.
 2. In **Workflows**, create an ordered list of steps or copy a starter from **Templates**. Choose an agent, output and priority condition for each step. The same agent can appear several times. Drafts require human approval.
 3. For an existing project, open **Development pipeline** to preview a revision and select **Apply workflow**. Saving an organization workflow leaves existing projects pinned to their selected revision. Use the project team page to override the agent for an individual step.
-4. In **Tasks**, add work manually or ask an assigned agent for suggestions. Run the applicable steps, then request changes or save the reviewed module on the runner. Rate limits can move an unfinished step to the next configured model. Authentication failures stop the run.
+4. In **Tasks**, add work manually or ask an assigned agent for suggestions. Run the applicable steps, then request changes or save the reviewed module or patch on the runner. Rate limits can move an unfinished step to the next configured model. Authentication failures stop the run.
 
 5. Open **Conversation** on a task to ask one agent at a time. Review **Task context** before sending. The agent can use the current draft and recent replies from other agents on that task. Replies do not change a task, approve a draft or trigger a workflow. See [task conversations](docs/operator.md#task-conversations) for retention, sharing and recovery.
+
+## Work on repository files
+
+1. Share a GitHub repository or GitLab.com project in **Integrations → Development**. For GitHub, enable read-only Contents on the GitHub App. GitLab uses the existing `read_api` registration. Check existing grants before upgrading a shared hub.
+2. Open **Projects → Tasks → Run agents**. Select **Repository files**, choose the repository and branch, then enter up to eight existing source or Markdown paths, one per line. The selected files must fit in 24 KiB total. The default **Standalone module** still drafts `index.mjs`.
+3. Check that the selected code may be shared with the runner, workspace members and configured model providers, including fallbacks. Exclude secrets. The hub resolves one commit and reads the selected files using its integration. The runner receives no integration credentials.
+4. Open **Review draft** to see the base commit and inspect the proposed changes. Approval saves a local patch on the runner. Use **View version → Download patch** to retrieve it. Review, test and apply it manually in your own checkout. See [repository workspaces](docs/operator.md#repository-workspaces) for limits and recovery.
 
 ## Track a feature through merge
 
@@ -126,7 +133,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.11.0-preview.1 for identity attribution on runner events. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.12.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
@@ -144,11 +151,11 @@ Hub data lives on the Compose volume `hub-data` under `/var/lib/cude/data`. The 
 
 ## Scope of this release
 
-Use one trusted team and trusted machines per hub. Keep unrelated organizations on separate installations. A registered runner reports task data, conversation history, generated drafts and status to the hub. CLI accounts and discovery tokens remain on the runner. Every member can initiate work on any registered machine and manage shared development resources. Admins also control organization access. There is no tenant isolation within a hub, concurrent execution on one machine, automated Git merge or production deployment. Code generation currently covers a single JavaScript module per project. Review generated code before use.
+Use one trusted team and trusted machines per hub. Keep unrelated organizations on separate installations. A registered runner reports task data, conversation history, generated drafts and status to the hub. CLI accounts and discovery tokens remain on the runner. Every member can initiate work on any registered machine and manage shared development resources. Admins also control organization access. There is no tenant isolation within a hub, concurrent execution on one machine, automated Git merge or production deployment. Any workspace member can send selected source files from a shared repository to the assigned models. Only share repositories that all members and these providers may access. Review generated code before use.
 
 ## Local previews
 
-Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR16-v1.1.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
+Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR17-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
 
 ## Source and documentation
 

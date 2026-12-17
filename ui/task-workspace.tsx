@@ -38,7 +38,9 @@ import { pendingSteps, ready, stepName } from "./agent-data"
 import { ProviderLogo } from "./provider-logo"
 import { routeParams, writeRouteParams } from "./route-params"
 import { cn } from "./lib/utils"
-import type { Task, State } from "./types"
+import type { Task, State, Checkout } from "./types"
+import type { SharedResource } from "./connection-data"
+import { useCheckout, RepositoryDraft } from "./repository-draft"
 
 const states = {
   review: ["Your review", "warning", UserRound],
@@ -228,7 +230,14 @@ function Acceptance({ task }: { task: Task }) {
   )
 }
 
-export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: Dispatch }) {
+export function TaskWorkspace({
+  s,
+  locked,
+  go,
+  dispatch,
+  resources,
+  requestError,
+}: Props & { dispatch: Dispatch; resources?: SharedResource[]; requestError?: string }) {
   const conversation = useTaskConversation(s, dispatch)
   const [panel, show] = useState<Panel>("")
   const [notice, announce] = useState("")
@@ -327,7 +336,7 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
     listFocus.current = current?.ID || ""
     move()
   }
-  const action = async (op: string, text?: string) => {
+  const action = async (op: string, text?: string, checkout?: Checkout, revision?: string) => {
     if (!current || locked) return
     const operation = __PREVIEW__
       ? "preview-" + op
@@ -336,7 +345,16 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
         : op === "changes"
           ? "reject"
           : "task"
-    if (!(await dispatch({ Op: operation, TaskID: current.ID, Text: text }))) return
+    if (
+      !(await dispatch({
+        Op: operation,
+        TaskID: current.ID,
+        Text: text,
+        Checkout: checkout,
+        DraftRevision: revision,
+      }))
+    )
+      return
     if (op === "changes") draft((old) => ({ ...old, [current.ID]: "" }))
     move(current.ID)
     if (__PREVIEW__)
@@ -520,7 +538,9 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
                 <p className="whitespace-pre-wrap">{t.Decision}</p>
               </section>
             )}
-            {code ? (
+            {code && t.Workspace ? (
+              <RepositoryDraft task={t} key={t.Workspace.Revision} />
+            ) : code ? (
               <section className="min-w-0 overflow-hidden rounded-lg border">
                 <h3 className="flex flex-wrap items-center gap-2 border-b px-4 py-3 text-sm font-medium">
                   <Code2 className="size-4" />
@@ -561,16 +581,23 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
                   {!code && t.Code && (
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <FileCode2 className="size-3.5" />
-                      index.mjs
+                      {t.Workspace
+                        ? t.Workspace.Changed.length +
+                          (t.Workspace.Changed.length === 1 ? " file changed" : " files changed")
+                        : "index.mjs"}
                     </span>
                   )}
                 </div>
                 <p className="text-[13px]">
-                  {code
+                  {code && t.Workspace
                     ? __PREVIEW__
-                      ? "Approval saves a local version on the runner. Preview only."
-                      : "Approval saves a local version on " + s.Name + "."
-                    : "Review this draft before starting another task in " + s.Current.Name + "."}
+                      ? "Preview only. Approval would save a local patch."
+                      : "Approval saves a patch on " + s.Name + ". The repository stays unchanged."
+                    : code
+                      ? __PREVIEW__
+                        ? "Approval saves a local version on the runner. Preview only."
+                        : "Approval saves a local version on " + s.Name + "."
+                      : "Review this draft before starting another task in " + s.Current.Name + "."}
                 </p>
                 <div className={line}>
                   {code ? (
@@ -859,7 +886,8 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
       )}
       {panel && (
         <TaskDialog
-          {...{ s, current, locked, go, panel, show, action, dispatch }}
+          key={panel + current?.ID}
+          {...{ s, current, locked, go, panel, show, action, dispatch, resources, requestError }}
           feedback={current ? feedback[current.ID] || "" : ""}
           setFeedback={(value) => current && draft((old) => ({ ...old, [current.ID]: value }))}
         />
@@ -869,6 +897,8 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
 }
 
 function TaskDialog({
+  requestError,
+  resources,
   s,
   current,
   locked,
@@ -880,14 +910,20 @@ function TaskDialog({
   feedback,
   setFeedback,
 }: Omit<Props, "send"> & {
+  requestError?: string
+  resources?: SharedResource[]
   dispatch: Dispatch
   current?: Row
   panel: Exclude<Panel, "">
   show: (next: Panel) => void
-  action: (op: string, text?: string) => Promise<void>
+  action: (op: string, text?: string, checkout?: Checkout, revision?: string) => Promise<void>
   feedback: string
   setFeedback: (value: string) => void
 }) {
+  const source = useCheckout(s, current, resources)
+  const [submitted, setSubmitted] = useState(false)
+  const [revision] = useState(current?.Workspace?.Revision)
+  const changed = panel === "approve" && revision !== current?.Workspace?.Revision
   const copy = {
     new: ["New task", "Add this task to the project backlog."],
     edit: [
@@ -906,7 +942,7 @@ function TaskDialog({
     approve: [
       __PREVIEW__ ? "Preview approval" : "Approve this draft?",
       __PREVIEW__
-        ? "A real approval would save this module on " + s.Name + ". No file will be written."
+        ? "A real approval would save this draft on " + s.Name + ". No file will be written."
         : "Save a local version on " + s.Name + ". This does not merge or deploy.",
     ],
     feedback: [
@@ -919,14 +955,15 @@ function TaskDialog({
       ? ["Preview agent run", "Show a sample result for this task. No agent will run."]
       : [
           "Run agents?",
-          "The selected models receive the goal, task, feedback, code, prior notes and shared resource metadata. Task conversations remain separate.",
+          "Models receive the project goal, task, feedback, code, prior notes and shared resource names. Task conversations stay separate.",
         ],
   }[panel]
   const [title, desc] = copy
   const editing = panel === "edit" ? current : undefined
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (locked) return
+    if (locked || changed || (panel === "run" && source.blocked)) return
+    setSubmitted(true)
     const f = new FormData(e.currentTarget)
     const field = (k: string) => String(f.get(k) || "").trim()
     if (panel === "new" || panel === "edit") {
@@ -945,7 +982,13 @@ function TaskDialog({
     } else if (panel === "suggest") {
       if (!(await dispatch({ Op: "planTasks", Text: field("goal") }))) return
       show(__PREVIEW__ ? "ideas" : "")
-    } else await action(panel === "feedback" ? "changes" : panel, feedback.trim())
+    } else
+      await action(
+        panel === "feedback" ? "changes" : panel,
+        feedback.trim(),
+        panel === "run" ? source.checkout : undefined,
+        panel === "approve" ? revision : undefined,
+      )
   }
   const planning = ready(s, "Product Owner")
   return (
@@ -1056,6 +1099,16 @@ function TaskDialog({
               <strong>
                 #{current?.number} {current?.Title}
               </strong>
+              {panel === "run" && source.fields}
+              {changed && (
+                <p role="alert">This patch changed. Close this dialog and review the new draft.</p>
+              )}
+              {panel === "approve" && current?.Workspace && (
+                <p className="break-all text-sm">
+                  {current.Workspace.Label} · {current.Workspace.Branch} ·{" "}
+                  {current.Workspace.Commit.slice(0, 9)}
+                </p>
+              )}
               {panel === "feedback" && (
                 <label className="grid gap-2">
                   Feedback
@@ -1071,6 +1124,16 @@ function TaskDialog({
               )}
             </>
           )}
+          {submitted && requestError && (
+            <p role="alert">
+              <Tag v="destructive">{requestError}</Tag>
+            </p>
+          )}
+          {submitted && locked && panel === "run" && source.checkout && (
+            <p role="status">
+              <Tag v="info">Reading selected files…</Tag>
+            </p>
+          )}
           <div className={line + " justify-end"}>
             <Button type="button" variant="outline" onClick={() => show("")}>
               Cancel
@@ -1079,6 +1142,8 @@ function TaskDialog({
               type="submit"
               disabled={
                 locked ||
+                changed ||
+                (panel === "run" && source.blocked) ||
                 (panel === "feedback" && !feedback.trim()) ||
                 (panel === "suggest" && !planning)
               }

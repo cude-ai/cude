@@ -26,6 +26,11 @@ func (h *hub) grantCurrent(s State, a *Action) bool {
 	if (len(a.Sources) > 0 || a.verifiedFeature != "") && a.grantGeneration != h.integrations.generation.Load() {
 		return false
 	}
+	if a.Checkout != nil {
+		binding, err := s.checkoutBinding(*a)
+		return err == nil && a.Snapshot != nil && a.checkoutFingerprint == binding &&
+			a.CatalogVersion == h.catalog.Version && len(a.Sources) == 1 && a.Sources[0].Key == a.Checkout.Repository
+	}
 	if a.verifiedFeature == "" {
 		return true
 	}
@@ -42,24 +47,35 @@ type mergeRead struct {
 // Take one snapshot of the active grants. Access tokens stay in this request.
 // The mutex protects credential renewal, never the subsequent repository reads.
 func (b *integrationStore) prepareMergeReads(ctx context.Context, plan *Plan, changes []ChangeRef, a *Action) ([]mergeRead, map[string]string, error) {
+	keys := make([]string, len(changes))
+	for i, ch := range changes {
+		if !validChangeRef(ch) {
+			return nil, nil, invalidChange
+		}
+		keys[i] = ch.Repository
+	}
+	access, err := b.repositoryAccess(ctx, plan, keys, a)
+	if err != nil {
+		return nil, nil, err
+	}
+	reads := make([]mergeRead, len(changes))
+	for i, ch := range changes {
+		reads[i] = mergeRead{source: forProject(a.Sources, []string{ch.Repository})[0], change: ch}
+	}
+	return reads, access, nil
+}
+
+func (b *integrationStore) repositoryAccess(ctx context.Context, plan *Plan, keys []string, a *Action) (map[string]string, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	available := b.sources()
 	if plan.Kind == "connected" {
 		available = forProject(available, plan.ResourceKeys)
 	}
-	reads := make([]mergeRead, len(changes))
-	keys := make([]string, len(changes))
-	for i, ch := range changes {
-		if !validChangeRef(ch) {
-			return nil, nil, invalidChange
+	for _, key := range keys {
+		if len(forProject(available, []string{key})) != 1 {
+			return nil, errors.New("Refresh the shared repository in Development integrations and try again.")
 		}
-		sources := forProject(available, []string{ch.Repository})
-		if len(sources) != 1 {
-			return nil, nil, errors.New("Refresh the shared repository in Development integrations and try again.")
-		}
-		keys[i] = ch.Repository
-		reads[i] = mergeRead{source: sources[0], change: ch}
 	}
 	a.Sources = forProject(available, keys)
 	access := map[string]string{}
@@ -69,12 +85,12 @@ func (b *integrationStore) prepareMergeReads(ctx context.Context, plan *Plan, ch
 		}
 		x, err := b.renew(ctx, src.Provider, b.data.Connections[src.Provider])
 		if err != nil {
-			return nil, nil, invalidConnection
+			return nil, invalidConnection
 		}
 		access[src.Provider] = x.Auth.Access
 	}
 	a.grantGeneration = b.generation.Load()
-	return reads, access, nil
+	return access, nil
 }
 
 func (h *hub) checkMerge(ctx context.Context, a *Action) error {

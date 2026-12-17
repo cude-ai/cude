@@ -319,7 +319,10 @@ func (h *hub) handler() http.Handler {
 			out.Encode(code)
 		case "/api/action":
 			var a Action
-			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Merge != nil || len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
+			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Merge != nil || a.Snapshot != nil ||
+				(a.Checkout != nil && a.Op != "task") ||
+				(a.DraftRevision != "" && (a.Op != "accept" || !revisionID.MatchString(a.DraftRevision))) ||
+				len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
 				w.WriteHeader(400)
 				return
 			}
@@ -327,7 +330,13 @@ func (h *hub) handler() http.Handler {
 				w.WriteHeader(400)
 				return
 			}
-			if a.Op == "checkMerge" || a.Op == "confirmFeature" {
+			if a.Checkout != nil {
+				if err := h.prepareCheckout(r.Context(), &a); err != nil {
+					w.WriteHeader(409)
+					out.Encode(map[string]string{"Error": err.Error()})
+					return
+				}
+			} else if a.Op == "checkMerge" || a.Op == "confirmFeature" {
 				if err := h.checkMerge(r.Context(), &a); err != nil {
 					w.WriteHeader(409)
 					out.Encode(map[string]string{"Error": err.Error()})

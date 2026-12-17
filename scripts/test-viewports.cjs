@@ -2,8 +2,8 @@ const { readFileSync } = require("node:fs")
 const { strict: assert } = require("node:assert")
 const { JSDOM, VirtualConsole } = require("jsdom")
 
-const main = readFileSync("ui/preview/cude-DR16-v1.1.html")
-const review = readFileSync("ui/preview/cude-DR16-viewports-v1.1.html", "utf8")
+const main = readFileSync("ui/preview/cude-DR17-v1.0.html")
+const review = readFileSync("ui/preview/cude-DR17-viewports-v1.0.html", "utf8")
 const wait = () => new Promise((resolve) => setTimeout(resolve, 125))
 const errors = []
 const logger = new VirtualConsole()

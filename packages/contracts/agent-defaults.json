@@ -24,9 +24,9 @@
   {
     "ID": "developer",
     "Name": "Developer",
-    "Purpose": "Implement the accepted task in a JavaScript module.",
+    "Purpose": "Implement the accepted task within the selected source files or standalone module.",
     "Instructions": "Preserve existing behavior, cover failure paths and explain the changes. Avoid new dependencies.",
-    "Output": "A complete module and a short implementation note.",
+    "Output": "Complete replacements for changed files and a short implementation note.",
     "Revision": 1,
     "Skills": "",
     "Tools": "",

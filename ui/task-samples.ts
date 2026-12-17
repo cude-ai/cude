@@ -1,3 +1,4 @@
+import type { SharedResource } from "./connection-data"
 import type { Task, Machine, Action, AgentCatalog, State } from "./types"
 import { attach, pendingSteps, stepName } from "./agent-data"
 
@@ -15,7 +16,12 @@ export function sampleTasks(
   create: (id: string, title: string, status: string, priority: string) => Task,
 ): Task[] {
   const rows = [
-    ["Add a health check", "accepted", "P3", "Return a 200 response when the service is available."],
+    [
+      "Add a health check",
+      "accepted",
+      "P3",
+      "Return a 200 response when the service is available.",
+    ],
     [
       "Normalize product names",
       "accepted",
@@ -118,6 +124,37 @@ export function sampleTasks(
         ? "export const unique = rows => rows.filter((row, i) => rows.findIndex(x => x.id === row.id) === i)"
         : draft
     if (status === "review") {
+      const paths = ["src/search.ts", "tests/search.test.ts"]
+      task.Workspace = {
+        Repository: "github:1",
+        Branch: "main",
+        Label: "northwind/catalog-api",
+        Commit: "82d61bcd87e1494b4cededc721f79a45ca1e6482",
+        Revision: "sample-1",
+        Paths: paths,
+        Changed: paths,
+      }
+      task.Code = `diff --git a/src/search.ts b/src/search.ts
+--- a/src/search.ts
++++ b/src/search.ts
+@@ -1,5 +1,5 @@
+ export function parseQuery(input: string) {
+-  const query = input
+-  if (!query) return { status: 400 }
++  const query = input.trim()
++  if (!query || query.length > 120) return { status: 400 }
+   return { status: 200, query }
+ }
+diff --git a/tests/search.test.ts b/tests/search.test.ts
+--- a/tests/search.test.ts
++++ b/tests/search.test.ts
+@@ -1,3 +1,5 @@
+ test("rejects invalid queries", () => {
+   expect(parseQuery("").status).toBe(400)
++  expect(parseQuery("   ").status).toBe(400)
++  expect(parseQuery("x".repeat(121)).status).toBe(400)
+ })
+`
       task.Conversation = [
         {
           ID: "example-one",
@@ -152,7 +189,12 @@ export function sampleTasks(
 }
 
 // Preview actions never go to the hub. They only update the fixture in memory.
-export function simulateTask(machine: Machine, a: Action, catalog: AgentCatalog) {
+export function simulateTask(
+  machine: Machine,
+  a: Action,
+  catalog: AgentCatalog,
+  resources?: SharedResource[],
+) {
   const s = machine.State,
     task = s.Tasks.find((item) => item.ID === a.TaskID)
   if (!task || !s.Plan) return machine
@@ -194,7 +236,7 @@ export function simulateTask(machine: Machine, a: Action, catalog: AgentCatalog)
   }
   if (a.Op === "preview-approve" && task.Status === "review") {
     task.Status = "accepted"
-    task.File = "accepted-" + task.ID + ".mjs"
+    task.File = "accepted-" + task.ID + (task.Workspace ? ".patch" : ".mjs")
   } else if (a.Op === "preview-changes" && task.Status === "review") {
     task.Decision = a.Text || ""
     task.Status = "rejected"
@@ -202,7 +244,9 @@ export function simulateTask(machine: Machine, a: Action, catalog: AgentCatalog)
     a.Op === "preview-run" &&
     !s.Tasks.some(
       (t) =>
-        t.Status === "review" || t.Status === "running" || (t.Status === "waiting" && t.ID !== task.ID),
+        t.Status === "review" ||
+        t.Status === "running" ||
+        (t.Status === "waiting" && t.ID !== task.ID),
     ) &&
     task.Status !== "accepted"
   ) {
@@ -222,6 +266,29 @@ export function simulateTask(machine: Machine, a: Action, catalog: AgentCatalog)
       })
     }
     task.Code = "// Example module for this preview only.\nexport const sample = true"
+    task.Workspace = undefined
+    if (a.Checkout) {
+      const x = a.Checkout
+      task.Workspace = {
+        ...x,
+        Label: resources?.find((r) => r.key === x.Repository)?.label || x.Repository,
+        Commit: "82d61bcd87e1494b4cededc721f79a45ca1e6482",
+        Changed: x.Paths,
+        Revision: "sample-2",
+      }
+      task.Code = x.Paths.map(
+        (p) =>
+          "diff --git a/" +
+          p +
+          " b/" +
+          p +
+          "\n--- a/" +
+          p +
+          "\n+++ b/" +
+          p +
+          "\n@@ -1 +1 @@\n-Previous example\n+Updated example\n",
+      ).join("")
+    }
     task.Status = "review"
   }
   return machine

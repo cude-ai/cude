@@ -223,6 +223,7 @@ export function fixture(): Machine {
       SupportsConversation: true,
       SupportsProjectStatus: true,
       SupportsFeatures: true,
+      SupportsWorkspaces: true,
       SupportsWorkflows: true,
       SupportsAgents: true,
       SupportsTools: true,
@@ -365,7 +366,8 @@ export function simulate(
     })
     return m
   }
-  if (a.Op === "askTask" || a.Op.startsWith("preview-")) return simulateTask(m, a, catalog)
+  if (a.Op === "askTask" || a.Op.startsWith("preview-"))
+    return simulateTask(m, a, catalog, resources)
   const choice = a.Choice || ""
   switch (a.Op) {
     case "new":

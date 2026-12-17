@@ -58,7 +58,8 @@ if (__PREVIEW__ && !routeParams().has("page")) {
   const q = routeParams()
   q.set("page", "tasks")
   q.set("project", "sample~demo-01")
-  q.set("panel", "features")
+  q.set("task","3")
+  q.set("inspect","code")
   writeRouteParams(q, true)
 }
 const params = routeParams()
@@ -1166,6 +1167,8 @@ function App() {
                     s.Plan &&
                     (!route.section || route.section === "tasks") ? (
                     <TaskWorkspace
+                      requestError={error}
+                      resources={resourcesFor(connections)}
                       key={s.ID + "~" + s.Current.ID}
                       {...props}
                       dispatch={(a) =>

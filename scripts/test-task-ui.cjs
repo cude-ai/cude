@@ -20,7 +20,7 @@ async function render() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push("network")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.1.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR17-v1.0.html")).href
     const load = async (w, h = 940, query = "#page=tasks&project=sample~demo-01") => {
       await p.setViewport({ width: w, height: h })
       await p.goto("about:blank")
@@ -77,6 +77,51 @@ async function render() {
       })
       assert.deepEqual(issue, [])
     }
+    for (const width of [1440, 390]) {
+      const screenshot = async (name) => {
+        await check()
+        if (process.env.CAPTURE_DIR)
+          await p.screenshot({
+            path: path.join(process.env.CAPTURE_DIR, "DR17-" + name + "-" + width + ".png"),
+          })
+      }
+      await load(
+        width,
+        width === 390 ? 844 : 940,
+        "#page=tasks&project=sample~demo-01&task=3&inspect=code&mode=" +
+          (width === 390 ? "dark" : "light"),
+      )
+      await has("2 files changed")
+      await screenshot("patch")
+      await p.select('[aria-label="Show changes in"]', "tests/search.test.ts")
+      assert.equal((await p.$$("pre")).length, 1)
+      await has("repeat(121)")
+      await press("Request changes")
+      await p.type("textarea", "Add a test for a 120-character input.")
+      await press("Simulate request")
+      await press("Preview run")
+      await has("File paths")
+      const field = '[aria-label="File paths"]'
+      const submit = "[role=dialog] button[type=submit]"
+      await screenshot("source")
+      await p.focus(field)
+      await p.keyboard.press("End")
+      await p.keyboard.type("\n../unsafe.ts")
+      await has("Use relative source")
+      assert(await p.$eval(submit, (n) => n.disabled))
+      await p.keyboard.press("Escape")
+      await wait(350)
+      await press("Preview run")
+      await p.select('[aria-label="Repository"]', "github:1")
+      await press("Simulate run")
+      await press("Review draft")
+      await press("Preview approval")
+      await press("Simulate approval")
+      await has("accepted-3.patch")
+    }
+    console.log(
+      "PASS Repository selection, path validation, file navigation and local patch approval",
+    )
     const openChat = async () => click("nav[aria-label='Task detail'] button:nth-child(2)")
     const history = () => label('[aria-label="Conversation history"]')
     for (const width of [1440, 390]) {
@@ -173,6 +218,7 @@ async function render() {
     await has("Changes requested")
     await has("Add a test for 121 characters.")
     await press("Preview run")
+    await p.select('[aria-label="Source"]', "module")
     await press("Simulate run")
     await press("Review draft")
     await press("Preview approval")
@@ -239,10 +285,16 @@ async function render() {
       await press("Review draft")
       await check()
     }
-    console.log("PASS List, details and draft layouts from 320 to 1920 px, separate header and rail")
-    await p.goto(pathToFileURL(path.resolve("ui/preview/cude-DR16-viewports-v1.1.html")).href)
+    console.log(
+      "PASS List, details and draft layouts from 320 to 1920 px, separate header and rail",
+    )
+    await p.goto(pathToFileURL(path.resolve("ui/preview/cude-DR17-viewports-v1.0.html")).href)
     await wait(550)
     assert.equal(p.frames().length, 3)
+    for (const frame of p.frames().slice(1))
+      assert(await frame.$('[aria-label="Repository changes"]'))
+    await press("Features")
+    await wait(450)
     for (const frame of p.frames().slice(1)) assert(await frame.$("#add-feature"))
     await press("Conversation")
     await wait(450)
@@ -273,7 +325,9 @@ async function render() {
     assert(visible.some(Boolean))
     assert.deepEqual(error, [])
     assert.deepEqual(requests, [])
-    console.log("PASS Responsive comparison, keyboard inside frame, no JS errors and no network calls")
+    console.log(
+      "PASS Responsive comparison, keyboard inside frame, no JS errors and no network calls",
+    )
   } finally {
     await browser.close()
   }
