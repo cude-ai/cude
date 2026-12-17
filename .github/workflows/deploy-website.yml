@@ -1,0 +1,86 @@
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cude-website-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'cude-ai/cude' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: website-production
+      url: https://cude.ai
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: website/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Validate static site
+        run: |
+          set -euo pipefail
+          for file in index.html assets/site.css assets/site.js robots.txt sitemap.xml llm.txt; do
+            test -s "website/$file" || { echo "::error::Missing or empty website/$file"; exit 1; }
+          done
+          if [[ -n "$(find website -type l -print -quit)" ]]; then
+            echo "::error::Website files must not be symlinks"
+            exit 1
+          fi
+          node --check website/assets/site.js
+          python3 -c 'from xml.etree import ElementTree; ElementTree.parse("website/sitemap.xml")'
+
+      - name: Install Pages CLI
+        working-directory: ${{ runner.temp }}
+        run: npm install --prefix pages-cli --no-audit --no-fund --ignore-scripts wrangler@4.173.1
+
+      - name: Publish only the website directory
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing Pages token}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          pages-cli/node_modules/.bin/wrangler pages deploy "$GITHUB_WORKSPACE/website" \
+            --project-name=cude-ai --branch=main --commit-hash="$GITHUB_SHA"
+
+      - name: Verify the production site and www redirect
+        run: |
+          set -euo pipefail
+          for file in index.html assets/site.css assets/site.js llm.txt; do
+            path="${file#index.html}"
+            for attempt in {1..12}; do
+              if curl -fsS --max-time 10 "https://cude.ai/$path?check=$GITHUB_SHA" \
+                -o "$RUNNER_TEMP/live" && cmp -s "website/$file" "$RUNNER_TEMP/live"; then
+                break
+              fi
+              if [[ "$attempt" == 12 ]]; then
+                echo "::error::Production differs from website/$file"
+                exit 1
+              fi
+              sleep 5
+            done
+          done
+          redirect=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' \
+            'https://www.cude.ai/llm.txt?check=pages')
+          test "$redirect" = '301 https://cude.ai/llm.txt?check=pages'
