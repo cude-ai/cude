@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://cude.ai/sitemap.xml

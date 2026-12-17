@@ -1,0 +1,22 @@
+# Cude.ai
+
+> Cude is a self-hosted workspace for software teams using coding agents.
+
+A Hub organizes projects, features, tasks, agent assignments and reviews. Runners execute work on macOS or Linux machines managed by the operator. The operator controls machine access, installed tools and resources.
+
+Cude tracks development through verified merges of all required changes into their target branches. A local approval alone does not complete a feature. Project owners handle deployment and external pipelines separately. The workflow on the home page is a simulation.
+
+## Product and installation
+
+- [Home](https://cude.ai/): Product overview and workflow.
+- [Getting started](https://github.com/cude-ai/cude#install-the-cude-cli): Install the CLI, start a Hub and connect a Runner.
+- [Runner execution](https://github.com/cude-ai/cude/blob/main/docs/agent-execution.md): Workspaces, execution history and cleanup.
+- [Git planning](https://github.com/cude-ai/cude/blob/main/docs/git-planning.md): Review, branch checks and local Git bundles.
+- [MCP guide](https://github.com/cude-ai/cude/blob/main/docs/mcp.md): Connect an MCP client.
+- [Releases](https://github.com/cude-ai/cude/releases): Published versions.
+- [Roadmap](https://github.com/cude-ai/cude/blob/main/docs/roadmap.md): Planned development.
+
+## Plans
+
+- [Self-Hosted](https://github.com/cude-ai/cude/blob/main/LICENSE): Free for personal, non-commercial use under the Cude Personal Use License.
+- [Enterprise](https://github.com/cude-ai/cude/blob/main/PERMISSIONS.md): Companies, organizations and client work require prior written permission, including for evaluation.
