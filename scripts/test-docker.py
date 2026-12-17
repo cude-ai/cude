@@ -311,6 +311,8 @@ try:
         env.update(CUDE_HOME=str(path / "state"), CUDE_BIN_DIR=str(path / "bin"))
         subprocess.check_call(["bash","install.sh","--source",str(ROOT)],env=env,cwd=ROOT)
         admin = start()
+        assert json.loads(compose("exec", "-T", "hub", "/cude", "bot-control", "list")) == []
+        print("PASS private bot control socket starts with no sandbox bindings")
         assert get("/healthz") == b"ok\n" and b"app.js" in get("/")
         assert api("workspace")["Downloads"]
         assert b'name="application-name" content="cude"' in get("/")

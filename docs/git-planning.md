@@ -28,6 +28,10 @@ Use a Management token owned by an administrator on the PostgreSQL Hub. Call `cu
 
 Branch names include a hash of the Runner, project, repository and destination. Task branches include the approved revision. Feature branches include the scope revision. Proposals can change as task workspaces are added. Refresh before review. No existing request or feature decision is modified. For multi-repository work, inspect each task against its own source. A preview never establishes that a feature branch exists, a provider permits the operation or a merge is safe.
 
+## Sandbox identity and protection checks
+
+0.19.0-preview.2 adds [Cude Bot preflight](bot-preflight.md). On a managed Hub, an operator can provision a temporary read-only GitHub App or GitLab project bot binding. The CLI and Management MCP clients can check the current proposal fingerprint against provider evidence. No repository write is enabled.
+
 ## Remaining 0.19 acceptance work
 
 - Verify a distinct GitHub App installation and GitLab service identity against designated disposable repositories. Keep current read-only connections unchanged. Verify least privilege, service identity, protected branches, credential renewal, revocation and independent reviews.

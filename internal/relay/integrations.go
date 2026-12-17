@@ -42,6 +42,7 @@ type book struct {
 	Connections map[string]connection
 }
 type integrationStore struct {
+	bots       *botStore
 	access     *accessStore
 	generation atomic.Uint64
 	mu         sync.Mutex
@@ -147,7 +148,13 @@ func (b *integrationStore) put(p string, x connection, invalidate bool) error {
 	if invalidate {
 		d.Version++
 	}
-	return b.save(d)
+	if err := b.save(d); err != nil {
+		return err
+	}
+	if invalidate && b.bots != nil {
+		b.bots.drop(func(k botScope) bool { return strings.HasPrefix(k.Repository, p+":") })
+	}
+	return nil
 }
 func (b *integrationStore) stale(p string, x connection) bool {
 	c := b.settings[p]

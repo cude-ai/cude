@@ -120,41 +120,47 @@ func TestGitPatchReplay(t *testing.T) {
 	}
 }
 
+func mockPlanProvider(t *testing.T, provider string) (*hub, State, *SourceSnapshot, *string, *string, *bool) {
+	t.Helper()
+	h := integrationFixture(t)
+	s, src := gitFixture(t, provider+":1")
+	h.machines[s.ID] = &machine{State: s, seen: time.Now()}
+	b := h.integrations
+	x := connection{Config: b.settings[provider].fingerprint(), Auth: credentials{Access: "demo-access"}, selection: selection{Resources: []Resource{{"1", "org", "lib"}}, Selected: []string{"1"}, Checked: time.Now()}}
+	if err := b.put(provider, x, true); err != nil {
+		t.Fatal(err)
+	}
+	commit := src.Commit
+	data := src.Files[0].Content
+	tree := strings.Repeat("f", 40)
+	invalidate := false
+	b.client.Transport = providerTransport(func(r *http.Request) string {
+		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer demo-access" {
+			t.Fatal("unexpected provider operation")
+		}
+		blob := fmt.Sprintf("%x", sha1.Sum([]byte(fmt.Sprintf("blob %d\x00%s", len(data), data))))
+		switch u := r.URL.RequestURI(); u {
+		case "/repositories/1/branches/main", "/api/v4/projects/1/repository/branches/main":
+			return fmt.Sprintf(`{"name":"main","commit":{"id":%q,"sha":%q,"commit":{"tree":{"sha":%q}}}}`, commit, commit, tree)
+		case "/repositories/1/git/trees/" + tree + "?recursive=1":
+			return fmt.Sprintf(`{"sha":%q,"tree":[{"path":"src/lib.go","type":"blob","mode":"100644","sha":%q}]}`, tree, blob)
+		case "/repositories/1/git/blobs/" + blob, "/api/v4/projects/1/repository/files/src%2Flib.go?ref=" + commit:
+			if invalidate {
+				b.generation.Add(1)
+			}
+			return fmt.Sprintf(`{"file_path":"src/lib.go","blob_id":%q,"commit_id":%q,"encoding":"base64","content":%q,"size":%d,"sha":%q}`, blob, commit, base64.StdEncoding.EncodeToString([]byte(data)), len(data), blob)
+		default:
+			t.Fatal("unintended endpoint", u)
+		}
+		return ""
+	})
+
+	return h, s, src, &commit, &data, &invalidate
+}
 func TestGitPlanReadOnlyProviders(t *testing.T) {
 	for _, provider := range []string{"github", "gitlab"} {
 		t.Run(provider, func(t *testing.T) {
-			h := integrationFixture(t)
-			s, src := gitFixture(t, provider+":1")
-			h.machines[s.ID] = &machine{State: s, seen: time.Now()}
-			b := h.integrations
-			x := connection{Config: b.settings[provider].fingerprint(), Auth: credentials{Access: "demo-access"}, selection: selection{Resources: []Resource{{"1", "org", "lib"}}, Selected: []string{"1"}, Checked: time.Now()}}
-			if err := b.put(provider, x, true); err != nil {
-				t.Fatal(err)
-			}
-			commit := src.Commit
-			data := src.Files[0].Content
-			tree := strings.Repeat("f", 40)
-			invalidate := false
-			b.client.Transport = providerTransport(func(r *http.Request) string {
-				if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer demo-access" {
-					t.Fatal("unexpected provider operation")
-				}
-				blob := fmt.Sprintf("%x", sha1.Sum([]byte(fmt.Sprintf("blob %d\x00%s", len(data), data))))
-				switch u := r.URL.RequestURI(); u {
-				case "/repositories/1/branches/main", "/api/v4/projects/1/repository/branches/main":
-					return fmt.Sprintf(`{"name":"main","commit":{"id":%q,"sha":%q,"commit":{"tree":{"sha":%q}}}}`, commit, commit, tree)
-				case "/repositories/1/git/trees/" + tree + "?recursive=1":
-					return fmt.Sprintf(`{"sha":%q,"tree":[{"path":"src/lib.go","type":"blob","mode":"100644","sha":%q}]}`, tree, blob)
-				case "/repositories/1/git/blobs/" + blob, "/api/v4/projects/1/repository/files/src%2Flib.go?ref=" + commit:
-					if invalidate {
-						b.generation.Add(1)
-					}
-					return fmt.Sprintf(`{"file_path":"src/lib.go","blob_id":%q,"commit_id":%q,"encoding":"base64","content":%q,"size":%d,"sha":%q}`, blob, commit, base64.StdEncoding.EncodeToString([]byte(data)), len(data), blob)
-				default:
-					t.Fatal("unintended endpoint", u)
-				}
-				return ""
-			})
+			h, s, src, commit, data, invalidate := mockPlanProvider(t, provider)
 			key := mintMCP(t, h, "read")
 			handler := h.handler()
 			call := func() string {
@@ -164,17 +170,17 @@ func TestGitPlanReadOnlyProviders(t *testing.T) {
 			if !strings.Contains(result, `"writesEnabled":false`) || !strings.Contains(result, "sourceBranch") || strings.Contains(result, "demo-access") || strings.Contains(result, "package lib") {
 				t.Fatal("bad plan", result[:min(200, len(result))])
 			}
-			commit = strings.Repeat("b", 40)
+			*commit = strings.Repeat("b", 40)
 			if strings.Contains(call(), "sourceBranch") {
 				t.Fatal("branch moved")
 			}
-			commit = src.Commit
-			data = "different data"
+			*commit = src.Commit
+			*data = "different data"
 			if strings.Contains(call(), "sourceBranch") {
 				t.Fatal("wrong content")
 			}
-			data = src.Files[0].Content
-			invalidate = true
+			*data = src.Files[0].Content
+			*invalidate = true
 			if strings.Contains(call(), "sourceBranch") {
 				t.Fatal("stale grant")
 			}

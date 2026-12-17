@@ -89,7 +89,11 @@ exit 0
     assert old != pointer.read_text() and settings.read_text() == "CUDE_PORT=7432\n"
     for action in ("start", "status", "restart", "dashboard", "stop"):
         run("hub", action)
+    run("hub", "bot", "list")
+    run("hub", "bot", "unknown", fail=True)
+    run("hub", "bot", "set", "unexpected", fail=True)
     calls = (home / "calls").read_text()
+    assert "exec -T hub /cude bot-control list" in calls
     assert "up --build --detach --wait" in calls and "--project-name cudeclitest" in calls
     assert "--volumes" not in calls
     print("PASS Installer and simulated Compose lifecycle including a failed update")

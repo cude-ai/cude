@@ -7,5 +7,6 @@ For a suspected vulnerability, use **Security → Report a vulnerability** on Gi
 - Run one trusted organization per hub. Keep the hub on loopback or behind a trusted HTTPS proxy. Protect the private administrator link and the entire data volume.
 - All members can operate registered machines and manage development resources. Use trusted runners under dedicated accounts. Keep secrets out of instructions, tasks and examples.
 - Check every change against the intended repository and revision. Treat generated code, repository content and provider responses as untrusted input.
+- Only the Hub operator may provision [temporary bot credentials](docs/bot-preflight.md) through the private container socket. Keep credential material out of Runner workspaces and command arguments. Independently revoke credentials at the provider when finished.
 - This is a developer preview. Binaries are unsigned. Build from a reviewed revision and keep independent backups of the hub and runner data before upgrades.
 - Cude has no responsibility for releases or environments. Project owners manage downstream automation outside Cude.
