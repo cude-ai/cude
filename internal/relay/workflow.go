@@ -117,6 +117,7 @@ type Action struct {
 	WorkflowID, ModelID                       string
 	WorkflowRevision                          uint64
 	grantGeneration                           uint64
+	verifiedFeature                           string
 	ResourceKeys                              []string `json:",omitempty"`
 	Steps                                     []string `json:",omitempty"`
 	Sources                                   []Source `json:",omitempty"`

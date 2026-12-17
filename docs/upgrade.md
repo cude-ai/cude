@@ -4,7 +4,11 @@ The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each in
 
 ## Fresh installation
 
-Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The CLI uses `~/.cude` by default. A fresh installation does not import other installations.
+Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The management CLI stores settings in `~/.local/share/cude`. The native runner uses `~/.cude` for its private data by default. A fresh installation does not import other installations.
+
+## Upgrade from 0.10
+
+Back up both data directories and stop active work. Run `cude update` on each machine, `cude hub update` on the hub and `cude runner update` on each runner. Restart runners with `cude runner start`. Unconfirmed features now require fresh access to every linked repository at acceptance. Existing completed features retain their original evidence. To stay on a specific version, extract the tagged source and use `bash install.sh --source .` and `cude hub update --source .` from that directory.
 
 ## Upgrade from 0.9
 
