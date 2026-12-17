@@ -532,7 +532,30 @@ export function TaskWorkspace({
           </nav>
         )}
         {chat ? (
-          <TaskConversation task={t} s={s} locked={locked} go={go} form={conversation(t)} />
+          <>
+            {review && t.Code && s.SupportsDecisions && (
+              <div className={between + " my-3 rounded-lg border p-3"}>
+                <div className="grid gap-1">
+                  <strong>Draft decision</strong>
+                  <p className="text-sm">Messages cannot approve or reject a draft.</p>
+                </div>
+                <div className={line}>
+                  <Button size="sm" onClick={() => move(t.ID, listMode, true)}>
+                    Review changes
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={locked}
+                    onClick={() => show("feedback")}
+                  >
+                    Request changes
+                  </Button>
+                </div>
+              </div>
+            )}
+            <TaskConversation task={t} s={s} locked={locked} go={go} form={conversation(t)} />
+          </>
         ) : (
           <div className="mt-4 grid min-w-0 gap-4">
             {!!t.DependsOn?.length && !code && (
@@ -988,7 +1011,8 @@ function TaskDialog({
   const [submitted, setSubmitted] = useState(false)
   const [revision] = useState(current?.DraftRevision || current?.Workspace?.Revision)
   const changed =
-    panel === "approve" && revision !== (current?.DraftRevision || current?.Workspace?.Revision)
+    (panel === "approve" || panel === "feedback") &&
+    revision !== (current?.DraftRevision || current?.Workspace?.Revision)
   const copy = {
     new: ["New task", "Add this task to the project backlog."],
     edit: [
@@ -1065,7 +1089,7 @@ function TaskDialog({
         panel === "feedback" ? "changes" : panel,
         feedback.trim(),
         panel === "run" && !current?.Output ? source.checkout : undefined,
-        panel === "approve" ? revision : undefined,
+        panel === "approve" || (panel === "feedback" && s.SupportsDecisions) ? revision : undefined,
       )
   }
   const planning = ready(s, "Product Owner")
@@ -1167,7 +1191,7 @@ function TaskDialog({
                     Select required tasks. Each draft needs approval and passing checks.
                   </p>
                   <ListTable
-                    label="Available prerequisites"
+                    label="Prerequisites"
                     rows={options}
                     rowKey={(task) => task.ID}
                     searchText={(task) => task.Title}

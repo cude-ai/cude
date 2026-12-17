@@ -81,7 +81,7 @@ func TestProjectCancelReadOnlyAndReopen(t *testing.T) {
 	if restored.state.readOnlyProject() || before != encoded(restored.state.Tasks) {
 		t.Fatal("Changed draft, review or conversation")
 	}
-	must(t, restored, Action{Op: "reject", TaskID: "two", Text: "Include tests"})
+	must(t, restored, Action{Op: "reject", TaskID: "two", DraftRevision: restored.state.Tasks[1].revision(), Text: "Include tests"})
 }
 func TestProjectArchiveInactiveAndRestore(t *testing.T) {
 	r := statusFixture(t)

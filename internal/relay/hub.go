@@ -375,15 +375,20 @@ func (h *hub) handler() http.Handler {
 				return
 			}
 			var a Action
-			if decoder.Decode(&a) != nil || a.RecordPermit != "" || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
+			if decoder.Decode(&a) != nil || a.Heads != nil || (a.Manifest != "" && (a.Op != "authorizeMerge" || !hashPattern.MatchString(a.Manifest))) || a.RecordPermit != "" || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
 				(a.Checkout != nil && a.Op != "task") ||
-				(a.DraftRevision != "" && (a.Op != "accept" || !revisionID.MatchString(a.DraftRevision))) ||
+				(a.DraftRevision != "" && ((a.Op != "accept" && a.Op != "reject") || !revisionID.MatchString(a.DraftRevision))) ||
 				len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
 				w.WriteHeader(400)
 				return
 			}
-			if a.Op == "verification" && person.Role != adminRole {
+			if (a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
 				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			if (a.Op == "authorizeMerge" || a.Op == "reviewHeads" || a.Op == "acceptance") && h.records == nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Use the PostgreSQL-backed Hub to record approval decisions."})
 				return
 			}
 			if !validCLIAction(a) || len(a.Recipient) > 180 || len(a.MessageID) > 64 || (a.Op != "askTask" && (a.Recipient != "" || a.MessageID != "")) {
@@ -396,7 +401,7 @@ func (h *hub) handler() http.Handler {
 					out.Encode(map[string]string{"Error": err.Error()})
 					return
 				}
-			} else if a.Op == "checkMerge" || a.Op == "confirmFeature" {
+			} else if a.Op == "reviewHeads" || a.Op == "authorizeMerge" || a.Op == "checkMerge" || a.Op == "confirmFeature" {
 				if err := h.checkMerge(r.Context(), &a); err != nil {
 					w.WriteHeader(409)
 					out.Encode(map[string]string{"Error": err.Error()})
@@ -418,6 +423,11 @@ func (h *hub) handler() http.Handler {
 			if m.fetch != "" || m.RecordProblem != "" {
 				w.WriteHeader(409)
 				out.Encode(map[string]string{"Error": "Wait for project import or resolve the storage warning on this machine."})
+				return
+			}
+			if h.records != nil && !m.State.SupportsDecisions && (featureAction(a.Op) || a.Op == "acceptance" || a.Op == "accept" || a.Op == "reject") {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Update Cude Runner before changing review decisions."})
 				return
 			}
 			if a.Op == "task" && h.records != nil && (!m.State.SupportsDependencies || m.State.Plan == nil || m.State.Plan.ID != a.PlanID) {
@@ -487,6 +497,12 @@ func (h *hub) handler() http.Handler {
 					w.WriteHeader(409)
 					out.Encode(map[string]string{"Error": "Select fresh resources in Integrations and use a v0.5 or newer runner."})
 					return
+				}
+				if a.Op == "saveFeature" {
+					a.Choice = ""
+				}
+				if h.records != nil && a.Op == "saveFeature" && m.State.SupportsDecisions {
+					a.Choice = "managed"
 				}
 				if err := h.catalog.prepare(m.State, &a); err != nil {
 					w.WriteHeader(409)

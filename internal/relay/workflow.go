@@ -40,6 +40,7 @@ func writePrivate(path string, b []byte) error {
 }
 
 type Plan struct {
+	Acceptance                      string    `json:",omitempty"`
 	Verification                    string    `json:",omitempty"`
 	Features                        []Feature `json:",omitempty"`
 	Workflow                        *Workflow `json:",omitempty"`
@@ -88,6 +89,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsDecisions                                   bool              `json:",omitempty"`
 	SupportsDependencies                                bool              `json:",omitempty"`
 	SupportsRecords                                     bool              `json:",omitempty"`
 	Transfer                                            *board            `json:",omitempty"`
@@ -121,6 +123,8 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
+	Heads                                     []string `json:",omitempty"`
+	Manifest                                  string   `json:",omitempty"`
 	DependsOn                                 []string
 	RecordPermit                              string                `json:",omitempty"`
 	Output                                    string                `json:",omitempty"`
@@ -218,6 +222,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsEvaluation = true
 	s.SupportsRecords = true
 	s.SupportsDependencies = true
+	s.SupportsDecisions = true
 	s.BusyProjectID = ""
 	s.SupportsTools = true
 	s.InteractiveLogin = o.Interactive && terminalActive()
@@ -608,6 +613,11 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	}
 	if s.Phase != "active" {
 		return invalid
+	}
+	if a.Op == "acceptance" {
+		s.Plan.Acceptance = a.Choice
+		r.message("Feature acceptance policy updated for new scopes")
+		return nil
 	}
 	if a.Op == "verification" {
 		s.Plan.Verification = a.Choice

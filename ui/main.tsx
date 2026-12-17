@@ -36,6 +36,7 @@ import { attach, emptyCatalog } from "./agent-data"
 import { TeamEditor } from "./team"
 import { PairMachine } from "./pairing"
 import { MachineDetails } from "./agents"
+import { Approvals } from "./approvals"
 import { ProjectHistory } from "./project-history"
 import { Verification } from "./verification"
 import { Features } from "./features"
@@ -107,6 +108,7 @@ async function request<T>(path: string, data: unknown = {}): Promise<T> {
 }
 
 type ProjectSection =
+  | "approvals"
   | "history"
   | "verification"
   | "features"
@@ -188,7 +190,10 @@ function readRoute(): Route {
       page,
       id,
       section:
-        section === "verification" || section === "resources" || section === "pipeline"
+        section === "approvals" ||
+        section === "verification" ||
+        section === "resources" ||
+        section === "pipeline"
           ? section
           : "tasks",
     }
@@ -699,6 +704,7 @@ function App() {
       if (
         page === "tasks" &&
         (route.section === "features" ||
+          route.section === "approvals" ||
           route.section === "verification" ||
           route.section === "history") &&
         route.id === "sample~demo-01" &&
@@ -706,7 +712,7 @@ function App() {
       ) {
         if (scene === "empty" && next.Plan && route.section !== "history") {
           next.Plan.Features = []
-          if (route.section === "verification") next.Tasks = []
+          if (route.section === "verification" || route.section === "approvals") next.Tasks = []
           const target: Route = { page, id: route.id, section: route.section }
           setRoute(target)
           remember(target, true)
@@ -1179,6 +1185,7 @@ function App() {
                           ? [
                               { id: "features", label: "Features" },
                               { id: "tasks", label: "Tasks" },
+                              { id: "approvals", label: "Approvals" },
                               { id: "verification", label: "Verification" },
                               { id: "history", label: "History" },
                               { id: "pipeline", label: "Development pipeline" },
@@ -1217,6 +1224,32 @@ function App() {
                       openDevelopment={openDevelopment}
                       resources={resourcesFor(connections)}
                     />
+                  ) : page === "tasks" && s.Plan && route.section === "approvals" ? (
+                    <Approvals
+                      resources={resourcesFor(connections)}
+                      key={s.ID + "~" + s.Current.ID}
+                      s={s}
+                      stale={stale}
+                      locked={locked || readOnly}
+                      admin={viewer?.Role === "Admin"}
+                      managed={!!owner?.Records?.[s.Current.ID]}
+                      dispatch={(a) =>
+                        owner && current?.active && !readOnly
+                          ? perform(owner, a)
+                          : Promise.resolve(false)
+                      }
+                      open={(task, feature) => {
+                        const target: Route = {
+                          page: "tasks",
+                          id: route.id,
+                          section: task ? "tasks" : "features",
+                          task,
+                          feature,
+                        }
+                        remember(target)
+                        setRoute(target)
+                      }}
+                    />
                   ) : page === "tasks" && s.Plan && route.section === "verification" ? (
                     <Verification
                       key={s.ID + "~" + s.Current.ID}
@@ -1244,6 +1277,8 @@ function App() {
                     />
                   ) : page === "tasks" && s.Plan && route.section === "features" ? (
                     <Features
+                      admin={viewer?.Role === "Admin"}
+                      approvals={() => selectProjectSection("approvals")}
                       key={s.ID + "~" + s.Current.ID + "~" + (route.feature || "")}
                       s={s}
                       locked={locked || readOnly}

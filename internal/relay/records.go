@@ -317,6 +317,9 @@ func validateBoard(b board) error {
 	owned := map[string]bool{}
 	features := map[string]bool{}
 	for _, f := range b.Plan.Features {
+		if !f.validDecision(b.Tasks) {
+			return recordInvalid
+		}
 		if f.ID == "" || features[f.ID] || len(f.Changes) != len(f.Evidence) || len(f.Changes) > maxChanges || f.Confirmed && !f.ready(b.Tasks) {
 			return recordInvalid
 		}

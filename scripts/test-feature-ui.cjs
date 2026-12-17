@@ -17,7 +17,7 @@ async function test() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) errors.push("unexpected network request")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR20-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR21-v1.0.html")).href
     const click = async (selector) => {
       await p.click(selector)
       await wait()
@@ -61,7 +61,7 @@ async function test() {
         assert.deepEqual(issues, [], width + " " + name + " " + issues)
         if ((width === 1440 || width === 390) && process.env.CAPTURE_DIR)
           await p.screenshot({
-            path: path.join(process.env.CAPTURE_DIR, "DR20-" + name + "-" + width + ".png"),
+            path: path.join(process.env.CAPTURE_DIR, "DR21-" + name + "-" + width + ".png"),
             fullPage: name !== "form",
           })
       }
@@ -92,7 +92,12 @@ async function test() {
       await wait()
       await button("Verify merge 87")
       await visible("2 of 2 verified")
-      await press("Confirm acceptance")
+      await press("Open approvals")
+      await press("Review revisions")
+      await press("Accept and authorize")
+      await p.goBack()
+      await visible("2 of 2 verified")
+      await press("Verify and complete")
       await press("Complete feature")
       await visible("Completed")
       await press("All features")

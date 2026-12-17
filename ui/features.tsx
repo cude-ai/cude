@@ -21,6 +21,8 @@ import type { SharedResource } from "./connection-data"
 import { progress } from "./feature-data"
 
 type Props = {
+  admin: boolean
+  approvals: () => void
   s: State
   selected?: string
   locked: boolean
@@ -42,7 +44,16 @@ function FeatureStatus({ value }: { value: string }) {
   return <Tag v={variant}>{value}</Tag>
 }
 
-export function Features({ s, selected, locked, resources, dispatch, open }: Props) {
+export function Features({
+  admin,
+  approvals,
+  s,
+  selected,
+  locked,
+  resources,
+  dispatch,
+  open,
+}: Props) {
   const rows = s.Plan?.Features || []
   const tasks = s.Tasks || []
   const current = rows.find((f) => f.ID === selected)
@@ -94,6 +105,10 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
   }
   const stats = (f: Feature) => progress(f, tasks)
   const details = current && stats(current)
+  const checksOpen =
+    !!current?.Acceptance &&
+    !__PREVIEW__ &&
+    !s.Evaluation?.Scopes.some((row) => row.FeatureID === current.ID && !row.Reasons?.length)
   const needed = current && tasks.filter((t) => current.TaskIDs?.includes(t.ID))
   const changes =
     current?.Changes?.map((change, index) => ({
@@ -319,15 +334,30 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
             <p className="max-w-xl text-sm">
               {current.Confirmed
                 ? "All required tasks, merges and acceptance criteria are confirmed."
-                : details.ready
-                  ? "Review the merged revisions against the acceptance criteria."
-                  : "Approve all required tasks and verify every merge before confirming acceptance."}
+                : current.Acceptance && !current.Decision
+                  ? "Review the request revisions in Approvals before confirming the feature."
+                  : details.ready
+                    ? checksOpen
+                      ? "Resolve outstanding requirements in Verification first."
+                      : current.Decision?.AcceptedAt
+                        ? "Acceptance recorded. Verify the merged revisions to finish."
+                        : "Review the merged revisions against the acceptance criteria."
+                    : "Approve all required tasks and verify every merge before confirming acceptance."}
             </p>
-            {!current.Confirmed && (
-              <Button disabled={readonly || !details.ready} onClick={() => confirm(s.Version)}>
-                <Check />
-                Confirm acceptance
+            {!current.Confirmed && current.Acceptance && !current.Decision ? (
+              <Button variant="outline" onClick={approvals}>
+                Open approvals
               </Button>
+            ) : (
+              !current.Confirmed && (
+                <Button
+                  disabled={!admin || readonly || checksOpen || !details.ready}
+                  onClick={() => confirm(s.Version)}
+                >
+                  <Check />
+                  {current.Decision?.AcceptedAt ? "Verify and complete" : "Confirm acceptance"}
+                </Button>
+              )
             )}
           </footer>
         </>
@@ -422,7 +452,7 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
       )}
       {accept !== undefined && current && (
         <Modal
-          title="Confirm acceptance?"
+          title={current.Decision?.AcceptedAt ? "Verify all merges?" : "Confirm acceptance?"}
           desc="Check that the listed revisions satisfy every acceptance criterion. This locks the feature scope."
           close={() => confirm(undefined)}
         >
@@ -433,7 +463,7 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
               Cancel
             </Button>
             <Button
-              disabled={readonly || s.Version !== accept}
+              disabled={!admin || readonly || s.Version !== accept}
               onClick={() => submit({ Op: "confirmFeature", FeatureID: current.ID })}
             >
               Complete feature

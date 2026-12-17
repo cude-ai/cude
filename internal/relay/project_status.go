@@ -39,6 +39,23 @@ func (s State) validateProjectAction(a Action) error {
 	if err := s.validateDependencies(a); err != nil {
 		return err
 	}
+	if a.Op == "acceptance" && (!s.SupportsDecisions || s.Phase != "active" || s.Plan == nil || a.PlanID != s.Current.ID || a.PlanID != s.Plan.ID || (a.Choice != "combined" && a.Choice != "separate")) {
+		return versionConflict
+	}
+	if a.Op == "reject" && s.SupportsDecisions {
+		if s.Plan == nil || s.Plan.ID != a.PlanID || s.Current.ID != a.PlanID {
+			return versionConflict
+		}
+		found := false
+		for _, t := range s.Tasks {
+			if t.ID == a.TaskID && t.matchesReview(a.DraftRevision) {
+				found = true
+			}
+		}
+		if !found {
+			return versionConflict
+		}
+	}
 	if a.Output != "" && (!s.SupportsEvaluation || (a.Op != "add" && a.Op != "edit") || (a.Output != "document" && a.Output != "report")) {
 		return versionConflict
 	}

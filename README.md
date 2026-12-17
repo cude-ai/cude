@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.15.0-preview.1 • Developer preview**
+**Self-hosted agent workspace • 0.16.0-preview.1 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -125,10 +125,11 @@ Review the suggested development workflow. You can choose a different saved revi
 
 1. Open a project and choose **Features → New feature**. Define its outcome, priority and acceptance criteria. Link required tasks. Each task belongs to at most one feature.
 2. Add every required GitHub pull request or GitLab merge request, with its shared repository, request number and intended target branch. Link the code tasks covered by each request. Mark the changes that reach the final target. A draft can be saved before the requests exist.
-3. Approve local task drafts. In your Git provider, review and merge each change manually. Use **Verify merge** in Cude to read the provider record. The GitHub App needs read access to pull requests. The existing GitLab registration uses `read_api`.
-4. Review the merged revisions against all acceptance criteria and choose **Confirm acceptance**. The hub rechecks every request and its repository access before locking the feature. A changed record requires a new review. At least one approved task and one verified change are required. Saving edits to an unconfirmed scope resets its merge checks. The provider verifies merge facts. The human reviewer must verify that the changes cover the requested work.
+3. Approve the required local drafts. In **Projects → Approvals**, choose **Check revisions** and inspect the repository, target and commit of every request. An administrator records the decision. [Acceptance modes](docs/approvals.md) apply to newly saved scopes on the PostgreSQL Hub.
+4. Merge the reviewed revisions in the repository. Cude uses read-only GitHub pull request and GitLab API permissions. Use **Verify merge** for each request. Resolve remaining requirements in **Verification**.
+5. Under the combined policy, choose **Verify and complete**. With separate acceptance, confirm the product outcome after integration. The Hub reads every merge again before completing the feature.
 
-Open **Projects → Verification** to compare current task status with revision checks. The comparison never closes tasks or changes archive eligibility. Missing checks and unlinked changes stay unresolved. The default **Hybrid** policy applies to newly saved scopes. Admins can choose **Strict** or **Autonomous** per project. These choices show the next review step. Cude never dispatches a reviewer automatically in this preview.
+Open **Projects → Verification** to compare current task status with revision checks. For new managed scopes, outstanding checks block completion. Existing scopes retain their previous rules. Missing checks and unlinked changes stay unresolved. The default **Hybrid** policy applies to newly saved scopes. Admins can choose **Strict** or **Autonomous** per project. These choices show the next review step. Cude never dispatches a reviewer automatically in this preview.
 
 See [feature verification](docs/features.md) for limitations and the scope of integration access.
 
@@ -144,7 +145,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Upgrade the hub and Cude Runner together to 0.15.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Upgrade the hub and Cude Runner together to 0.16.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
@@ -166,7 +167,7 @@ Use one trusted team and trusted machines per hub. Keep unrelated organizations 
 
 ## Local previews
 
-Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR20-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
+Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR21-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
 
 ## Source and documentation
 

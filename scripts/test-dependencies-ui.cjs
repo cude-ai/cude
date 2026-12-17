@@ -18,10 +18,10 @@ async function test() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) errors.push("unexpected network request")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR20-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR21-v1.0.html")).href
     const table = 'section[aria-label="Task prerequisites"]'
     const preview = 'select[aria-label="Preview state"]'
-    const search = 'input[aria-label="Search available prerequisites"]'
+    const search = 'input[aria-label="Search prerequisites"]'
     const waitText = (text) =>
       p.waitForFunction((t) => document.body.innerText.includes(t), {}, text)
     const button = async (text) => {
