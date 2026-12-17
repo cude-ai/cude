@@ -16,6 +16,7 @@ import (
 )
 
 type machine struct {
+	readers         map[string]*executionReader
 	heads           map[string]recordHead
 	fetch           string
 	Records         map[string]recordRef `json:",omitempty"`
@@ -76,11 +77,12 @@ func (h *hub) known(hash string) bool {
 }
 
 type response struct {
-	Fetch   string `json:",omitempty"`
-	Jump    string
-	Command *Action
-	Cancel  bool
-	StopRef string `json:",omitempty"`
+	ReadExecutions []executionRead `json:",omitempty"`
+	Fetch          string          `json:",omitempty"`
+	Jump           string
+	Command        *Action
+	Cancel         bool
+	StopRef        string `json:",omitempty"`
 }
 
 func (h *hub) handler() http.Handler {
@@ -143,6 +145,14 @@ func (h *hub) handler() http.Handler {
 				return
 			}
 			out.Encode(h.tools)
+			return
+		}
+		if r.URL.Path == "/api/execution-report" {
+			if key == "" {
+				w.WriteHeader(401)
+				return
+			}
+			h.receiveExecutions(w, decoder, key)
 			return
 		}
 		if r.URL.Path == "/api/poll" {
@@ -211,7 +221,7 @@ func (h *hub) handler() http.Handler {
 			if s.Attempt != m.jump {
 				m.jump = ""
 			}
-			reply := response{Jump: m.jump, Command: m.next, Cancel: m.cancel, StopRef: m.stopRef, Fetch: m.fetch}
+			reply := response{ReadExecutions: m.executionReads(), Jump: m.jump, Command: m.next, Cancel: m.cancel, StopRef: m.stopRef, Fetch: m.fetch}
 			h.mu.Unlock()
 			out.Encode(reply)
 			return
@@ -263,6 +273,10 @@ func (h *hub) handler() http.Handler {
 		}
 		if r.URL.Path == "/api/mcp-access" {
 			h.access.mcpAccess(w, person, decoder)
+			return
+		}
+		if r.URL.Path == "/api/executions" {
+			h.executions(w, r, decoder)
 			return
 		}
 		h.workspaceAPI(w, r, decoder, person, "")

@@ -165,7 +165,7 @@ func (g bundleGit) run(input string, args ...string) (string, error) {
 		return "", bundleRepository
 	}
 	err := cmd.Wait()
-	if e := stopGroup(cmd); e != nil && !errors.Is(e, os.ErrProcessDone) {
+	if e := cmd.Cancel(); e != nil && !errors.Is(e, os.ErrProcessDone) {
 		return "", errRunCleanup
 	}
 	if err != nil {

@@ -274,6 +274,7 @@ export function fixture(): Machine {
         model("gemini", "gemini", "", "Gemini default"),
         model("gemini35-flash", "gemini", "gemini-3.5-flash", "Gemini 3.5 Flash"),
       ],
+      ShareExecutions: routeParams().get("runner") !== "private",
       SupportsConversation: true,
       SupportsProjectStatus: true,
       SupportsFeatures: true,

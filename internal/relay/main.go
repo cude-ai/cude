@@ -83,6 +83,7 @@ func (r *runner) loop(ctx context.Context, key string) error {
 		json.Unmarshal([]byte(encoded(s)), &frozen)
 		updates <- update{value: frozen}
 	}
+	readSlots := make(chan struct{}, maxExecutionReaders)
 	startup := r.o.Tools
 	var current State
 	json.Unmarshal([]byte(encoded(r.state)), &current)
@@ -129,6 +130,7 @@ func (r *runner) loop(ctx context.Context, key string) error {
 				disconnected = true
 				continue
 			}
+			serveExecutionReads(ctx, r.o, key, current, answer.ReadExecutions, readSlots)
 			if disconnected {
 				fmt.Println("Connected.")
 				disconnected = false
@@ -287,6 +289,7 @@ func Run() error {
 	flags.BoolVar(&o.Interactive, "interactive-login", false, "allow the private hub to open native subscription sign-in in this terminal")
 	rawTools := flags.String("tools", "", "optional comma-separated tools to install after pairing: claude,codex,gemini,opencode")
 	if mode == "start" || mode == "join" {
+		flags.BoolVar(&o.ShareExecutions, "share-executions", false, "let workspace members read local project execution history and measurements on demand")
 		flags.Func("worktree-repo", "repository ID and trusted full clone, e.g. github:123=/path/to/clone", o.addWorktreeRepo)
 	}
 	flags.Parse(args[2:])

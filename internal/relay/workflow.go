@@ -93,6 +93,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	ShareExecutions                                     bool              `json:",omitempty"`
 	SupportsGitPlan                                     bool              `json:",omitempty"`
 	SupportsKnowledge                                   bool              `json:",omitempty"`
 	SupportsDecisions                                   bool              `json:",omitempty"`
@@ -228,6 +229,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsWorkspaces = true
 	s.SupportsEvaluation = true
 	s.SupportsRecords = true
+	s.ShareExecutions = o.ShareExecutions
 	s.SupportsDependencies = true
 	s.SupportsDecisions = true
 	s.SupportsGitPlan = true

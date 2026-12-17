@@ -16,6 +16,7 @@ import (
 
 // All provider targets come from the local operator. Panel actions never carry paths, hosts or arguments.
 type options struct {
+	ShareExecutions                                     bool
 	WorktreeRepos                                       map[string]string
 	Interactive                                         bool
 	Tools                                               []string
@@ -104,7 +105,7 @@ func cliProbe(parent context.Context, dir, account, name string, args []string, 
 	if err = cmd.Start(); err != nil {
 		return nil, err
 	}
-	defer stopGroup(cmd)
+	defer cmd.Cancel()
 	data, err := io.ReadAll(io.LimitReader(out, 1024*1024+1))
 	if err != nil || len(data) > 1024*1024 {
 		cancel()

@@ -62,6 +62,7 @@ for (const preview of [true, false]) {
       "maya@northwind.example",
       "id.northwind.example",
       "SampleLibrary02",
+      "1789012345000000000",
     ].some((sample) => js.includes(sample))
   ) {
     throw new Error("Offline review data reached the hub bundle.")

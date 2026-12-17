@@ -20,8 +20,13 @@ func manage(args []string) error {
 }
 
 func managedStart(args []string) bool {
-	if len(args) != 3 || args[1] != "runner" || args[2] != "start" {
+	if len(args) < 3 || args[1] != "runner" || args[2] != "start" {
 		return false
+	}
+	for _, flag := range args[3:] {
+		if flag != "--share-executions" && flag != "--pair" {
+			return false
+		}
 	}
 	dir := os.Getenv("CUDE_HOME")
 	if dir == "" {

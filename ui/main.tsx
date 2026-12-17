@@ -38,6 +38,7 @@ import { PairMachine } from "./pairing"
 import { MachineDetails } from "./agents"
 import { Knowledge } from "./knowledge"
 import { Approvals } from "./approvals"
+import { Executions } from "./executions"
 import { Metrics } from "./metrics"
 import { ProjectHistory } from "./project-history"
 import { Verification } from "./verification"
@@ -82,9 +83,10 @@ if (!__PREVIEW__) {
   clean.searchParams.delete("login")
   history.replaceState(null, "", clean)
 }
-async function request<T>(path: string, data: unknown = {}): Promise<T> {
+async function request<T>(path: string, data: unknown = {}, signal?: AbortSignal): Promise<T> {
   if (__PREVIEW__) throw new Error("offline")
   const res = await fetch("/api/" + path, {
+    signal,
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -112,6 +114,7 @@ async function request<T>(path: string, data: unknown = {}): Promise<T> {
 type ProjectSection =
   | "knowledge"
   | "approvals"
+  | "executions"
   | "metrics"
   | "history"
   | "verification"
@@ -122,6 +125,8 @@ type ProjectSection =
   | "team"
 type Route = {
   flows?: WorkflowPage
+  run?: string
+  before?: string
   revision?: number
   feature?: string
   task?: string
@@ -184,6 +189,14 @@ function readRoute(): Route {
   const id = q.get("project") || q.get("machine") || ""
   if (page === "tasks") {
     const section = q.get("panel")
+    if (section === "executions")
+      return {
+        page,
+        id,
+        section,
+        run: q.get("run") || undefined,
+        before: q.get("before") || undefined,
+      }
     if (section === "history")
       return {
         page,
@@ -215,6 +228,8 @@ function remember(route: Route, replace = false) {
   for (const k of [
     "project",
     "revision",
+    "run",
+    "before",
     "screen",
     "task",
     "feature",
@@ -366,6 +381,7 @@ function App() {
       __PREVIEW__ ||
       route.section === "verification" ||
       route.section === "knowledge" ||
+      route.section === "executions" ||
       route.section === "metrics" ||
       route.section === "history" ||
       !["setup", "tasks"].includes(page) ||
@@ -721,6 +737,7 @@ function App() {
       if (
         page === "tasks" &&
         (route.section === "features" ||
+          route.section === "executions" ||
           route.section === "metrics" ||
           route.section === "knowledge" ||
           route.section === "approvals" ||
@@ -901,6 +918,10 @@ function App() {
       )}
     </>
   )
+  const recordsOpen =
+    page === "tasks" &&
+    !!current &&
+    (route.section === "executions" || route.section === "history" || route.section === "metrics")
   const hasSidebar =
     !inaccessible &&
     state !== "loading" &&
@@ -911,15 +932,14 @@ function App() {
       page === "integrations" ||
       (!unavailable &&
         (page === "machine" ||
-          (projectDetail &&
-            (current?.active || route.section === "history" || route.section === "metrics")) ||
+          (projectDetail && (current?.active || recordsOpen)) ||
           ((page === "team" || page === "setup") && !current))))
-  const recordsOpen =
-    page === "tasks" && !!current && (route.section === "history" || route.section === "metrics")
   const section = page === "team" ? "team" : page === "setup" ? "setup" : route.section || "tasks"
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [
+    route.run,
+    route.before,
     route.feature,
     route.panel,
     route.settings,
@@ -930,7 +950,7 @@ function App() {
     chosen,
   ])
   const selectProjectSection = (next: ProjectSection | "setup") => {
-    if (next === section && !route.feature && !route.revision) return
+    if (next === section && !route.feature && !route.revision && !route.run && !route.before) return
     if (
       recordsOpen &&
       next !== "history" &&
@@ -1212,6 +1232,7 @@ function App() {
                               { id: "approvals", label: "Approvals" },
                               { id: "knowledge", label: "Knowledge" },
                               { id: "verification", label: "Verification" },
+                              { id: "executions", label: "Executions" },
                               { id: "metrics", label: "Metrics" },
                               { id: "history", label: "History" },
                               { id: "pipeline", label: "Development pipeline" },
@@ -1224,7 +1245,27 @@ function App() {
                   }
                 >
                   {!recordsOpen && runtimeNotices}
-                  {recordsOpen && route.section === "metrics" ? (
+                  {recordsOpen && route.section === "executions" ? (
+                    <Executions
+                      key={JSON.stringify([current!.key, route.run, route.before])}
+                      row={current!}
+                      request={request}
+                      state={state}
+                      run={route.run}
+                      before={route.before}
+                      select={(run, before) => {
+                        const q = routeParams()
+                        if (run) q.set("run", run)
+                        else q.delete("run")
+                        if (before) q.set("before", before)
+                        else q.delete("before")
+                        for (const key of [...q.keys()])
+                          if (key.startsWith("list_attempts_")) q.delete(key)
+                        setRoute({ ...route, run, before })
+                        writeRouteParams(q)
+                      }}
+                    />
+                  ) : recordsOpen && route.section === "metrics" ? (
                     <Metrics
                       key={current!.host.Records?.[current!.project.ID]?.ID || current!.key}
                       row={current!}

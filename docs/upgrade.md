@@ -6,9 +6,9 @@ The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each in
 
 Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The management CLI stores settings in `~/.local/share/cude`. The native runner uses `~/.cude` for its private data by default. A fresh installation does not import other installations.
 
-## Upgrade from 0.19 to 0.20.0-preview.1
+## Upgrade from 0.19 or the first 0.20 preview to 0.20.0-preview.2
 
-Finish active work. Back up Hub data, PostgreSQL and each Runner directory. Update the CLI, Hub and Runners together. Retain the current enrollment and data directory. No database migration or local repository binding is required. New [execution records](agent-execution.md#inspect-local-executions) begin with the first eligible action after upgrading. The Runner preserves leftover job directories on restart. Inspect warnings before retrying interrupted work. Include the local execution history in backups.
+Finish active work. Back up Hub data, PostgreSQL and each Runner directory. Update the CLI, Hub and Runners together. Retain the current enrollment and data directory. No database migration or local repository binding is required. New [execution records](agent-execution.md#inspect-local-executions) begin with the first eligible action after upgrading. The Runner preserves leftover job directories on restart. Inspect warnings before retrying interrupted work. Include the local execution history in backups. Existing records stay readable on the Runner. Sharing is disabled by default. To enable [the Executions page](agent-execution.md#view-executions-in-the-workspace) for one session, use `cude runner start --share-executions` after updating all components.
 
 ## Upgrade from 0.14 through 0.18
 

@@ -400,7 +400,7 @@ func TestHubRunnerRoundTrip(t *testing.T) {
 	if err := h.register(digest(key)); err != nil {
 		t.Fatal(err)
 	}
-	o := options{Dir: directory(t), Name: "runner", Hub: ts.URL, GitLabHost: "gitlab.com"}
+	o := options{Dir: directory(t), Name: "runner", ShareExecutions: true, Hub: ts.URL, GitLabHost: "gitlab.com"}
 	r := &runner{o: o}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -442,6 +442,14 @@ func TestHubRunnerRoundTrip(t *testing.T) {
 	active := waitFor("active")
 	if active.Current.Name != "Pilot" || active.Path == "" {
 		t.Fatal("setup failed")
+	}
+	x := sampleExecution(t, o.Dir, active.ID, active.Current.ID)
+	var page executionPage
+	if err := post(ctx, ts.URL, "executions", h.admin, executionQuery{Machine: active.ID, Project: active.Current.ID, Run: x.ID}, &page); err != nil || len(page.Runs) != 1 || page.Runs[0].ID != x.ID {
+		t.Fatal("end-to-end execution read", err)
+	}
+	if os.Getenv("CUDE_TEST_EXECUTION_BROWSER") == "1" {
+		checkExecutionBrowser(t, o.Dir, ts.URL, h.admin, active.ID, active.Current.ID, x.ID)
 	}
 	cancel()
 	if err := <-done; err != nil {
