@@ -17,7 +17,7 @@ async function check() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) errors.push("Network access in preview")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.1.html")).href
     const open = async (query) => {
       await p.goto("about:blank")
       await p.goto(file + "#page=" + query + "&mode=" + (p.viewport().width < 500 ? "dark" : "light"))

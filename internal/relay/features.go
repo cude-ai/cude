@@ -38,6 +38,25 @@ var revisionID = regexp.MustCompile(`^([a-f0-9]{40}|[a-f0-9]{64})$`)
 var invalidFeature = errors.New("Check the feature title, priority, acceptance criteria and scope.")
 var invalidChange = errors.New("Choose a shared repository, target branch and a unique request number.")
 
+const maxChanges = 20
+
+func validChangeRef(ch ChangeRef) bool {
+	ref := ch.Branch
+	if ch.Number < 1 || ch.Number > 2147483647 || !repositoryID.MatchString(ch.Repository) ||
+		!validText(ref, 240) || ref == "@" || ref == "HEAD" || strings.HasPrefix(ref, "-") ||
+		strings.HasSuffix(ref, ".") || strings.ContainsAny(ref, " ~^:?*[\\") ||
+		strings.Contains(ref, "..") || strings.Contains(ref, "@{") ||
+		strings.ContainsFunc(ref, func(r rune) bool { return r < 32 || r == 127 }) {
+		return false
+	}
+	for _, part := range strings.Split(ref, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+	return true
+}
+
 func (e *MergeEvidence) valid() bool {
 	if e == nil || !revisionID.MatchString(e.Head) || !revisionID.MatchString(e.Commit) {
 		return false
@@ -99,7 +118,7 @@ func (s State) validateFeature(a Action) error {
 		return invalidFeature
 	}
 	d := a.Draft
-	if d == nil || !validText(strings.TrimSpace(d.Title), 120) || strings.ContainsAny(d.Title, "\r\n\t") || !validText(strings.TrimSpace(d.Criteria), 1600) || !slices.Contains([]string{"P1", "P2", "P3"}, d.Priority) || len(d.TaskIDs) > 30 || len(d.Changes) > 20 || (f == nil && len(s.Plan.Features) >= 100) {
+	if d == nil || !validText(strings.TrimSpace(d.Title), 120) || strings.ContainsAny(d.Title, "\r\n\t") || !validText(strings.TrimSpace(d.Criteria), 1600) || !slices.Contains([]string{"P1", "P2", "P3"}, d.Priority) || len(d.TaskIDs) > 30 || len(d.Changes) > maxChanges || (f == nil && len(s.Plan.Features) >= 100) {
 		return invalidFeature
 	}
 	used := map[string]bool{}
@@ -123,7 +142,7 @@ func (s State) validateFeature(a Action) error {
 	}
 	for _, ch := range d.Changes {
 		key := fmt.Sprintf("%s/%d", ch.Repository, ch.Number)
-		if links[key] || ch.Number < 1 || ch.Number > 2147483647 || !repositoryID.MatchString(ch.Repository) || !validText(ch.Branch, 240) || strings.ContainsAny(ch.Branch, " \r\t\n~^:?*[\\") || strings.Contains(ch.Branch, "..") || (s.Plan.Kind == "connected" && !slices.Contains(s.Plan.ResourceKeys, ch.Repository)) {
+		if links[key] || !validChangeRef(ch) || (s.Plan.Kind == "connected" && !slices.Contains(s.Plan.ResourceKeys, ch.Repository)) {
 			return invalidChange
 		}
 		if !slices.ContainsFunc(a.Sources, func(src Source) bool { return src.Key == ch.Repository }) {

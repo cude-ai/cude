@@ -20,7 +20,7 @@ async function render() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push("network")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.1.html")).href
     const load = async (w, h = 940, query = "#page=tasks&project=sample~demo-01") => {
       await p.setViewport({ width: w, height: h })
       await p.goto("about:blank")
@@ -240,7 +240,7 @@ async function render() {
       await check()
     }
     console.log("PASS List, details and draft layouts from 320 to 1920 px, separate header and rail")
-    await p.goto(pathToFileURL(path.resolve("ui/preview/cude-DR16-viewports-v1.0.html")).href)
+    await p.goto(pathToFileURL(path.resolve("ui/preview/cude-DR16-viewports-v1.1.html")).href)
     await wait(550)
     assert.equal(p.frames().length, 3)
     for (const frame of p.frames().slice(1)) assert(await frame.$("#add-feature"))

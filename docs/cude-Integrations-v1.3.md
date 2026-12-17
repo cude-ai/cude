@@ -1,4 +1,4 @@
-# cude 0.10.0-preview.1 · Organization integrations and development pipelines
+# cude 0.11.0-preview.1 · Organization integrations and development pipelines
 
 **Operator guide · v1.3 · 17 December 2026**
 

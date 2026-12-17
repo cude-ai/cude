@@ -158,7 +158,7 @@ func (h *hub) handler() http.Handler {
 			}
 			m.State = s
 			m.seen = time.Now()
-			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || len(m.next.Sources) > 0 && m.next.grantGeneration != h.integrations.generation.Load())) {
+			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || !h.grantCurrent(s, m.next))) {
 				m.next = nil
 			}
 			if s.Busy == "" {
@@ -327,9 +327,7 @@ func (h *hub) handler() http.Handler {
 				w.WriteHeader(400)
 				return
 			}
-			if a.Op == "checkMerge" {
-				h.integrations.mu.Lock()
-				defer h.integrations.mu.Unlock()
+			if a.Op == "checkMerge" || a.Op == "confirmFeature" {
 				if err := h.checkMerge(r.Context(), &a); err != nil {
 					w.WriteHeader(409)
 					out.Encode(map[string]string{"Error": err.Error()})
@@ -344,7 +342,7 @@ func (h *hub) handler() http.Handler {
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			m := h.machines[a.Machine]
-			if m == nil || m.State.Version != a.Version || time.Since(m.seen) >= 12*time.Second || m.next != nil {
+			if m == nil || m.State.Version != a.Version || time.Since(m.seen) >= 12*time.Second || m.next != nil || !h.grantCurrent(m.State, &a) {
 				w.WriteHeader(409)
 				return
 			}

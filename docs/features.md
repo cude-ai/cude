@@ -24,4 +24,8 @@ For example, a feature can require a client pull request targeting `main` and a 
 
 A project qualifies for completion only if it has at least one feature, every feature is confirmed and every task is covered. Completed and canceled projects can be archived. Existing archived records remain available. Handle regressions after acceptance as new work.
 
+At final acceptance the hub re-reads every linked request with the current organization permissions. The source head, merge commit, merge time, target repository, branch and request must match the evidence that was reviewed. A changed project scope or permission grant invalidates the pending decision. Up to four requests run at once with a ten-second total deadline. Failed or incomplete checks leave the feature open.
+
+If access expired, refresh **Integrations → Development** and confirm the same repository is shared. If a revision changed, save the scope again to discard the earlier checks, verify each request and review the new revisions before confirming. Repeated acceptance never overwrites a completed feature.
+
 Checks are explicit snapshots. Cude does not monitor later reverts or branch rewrites. A saved scope is the reviewer's declaration of the complete set of changes. Branch protection and merge decisions remain with the provider. Keep a backup of the runner's project data and the hub volume. Read the [upgrade notes](upgrade.md) before updating. For provider setup see the [integration guide](cude-Integrations-v1.3.md).

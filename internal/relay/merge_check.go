@@ -4,54 +4,150 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 var unmerged = errors.New("No verified merge into the requested branch. Check the request number, repository, branch and merge status.")
 
-// Resolve one immutable change reference before the normal version-checked dispatch.
-// Hold no machine lock during provider I/O. The caller holds the integration lock.
+func (p *Plan) featureFingerprint(id string) string {
+	return digest(encoded(struct {
+		Kind      string
+		Resources []string
+		Feature   *Feature
+	}{p.Kind, p.ResourceKeys, p.feature(id)}))
+}
+
+// Recheck both the organization grant and the feature seen during the provider
+// reads. A runner can poll again before dispatch, even with the same version.
+func (h *hub) grantCurrent(s State, a *Action) bool {
+	if (len(a.Sources) > 0 || a.verifiedFeature != "") && a.grantGeneration != h.integrations.generation.Load() {
+		return false
+	}
+	if a.verifiedFeature == "" {
+		return true
+	}
+	return s.SupportsIntegrations && s.Plan != nil && s.Plan.ID == a.PlanID &&
+		s.validateFeature(*a) == nil && a.verifiedFeature == s.Plan.featureFingerprint(a.FeatureID)
+}
+
+type mergeRead struct {
+	source   Source
+	change   ChangeRef
+	observed *MergeEvidence
+}
+
+// Take one snapshot of the active grants. Access tokens stay in this request.
+// The mutex protects credential renewal, never the subsequent repository reads.
+func (b *integrationStore) prepareMergeReads(ctx context.Context, plan *Plan, changes []ChangeRef, a *Action) ([]mergeRead, map[string]string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	available := b.sources()
+	if plan.Kind == "connected" {
+		available = forProject(available, plan.ResourceKeys)
+	}
+	reads := make([]mergeRead, len(changes))
+	keys := make([]string, len(changes))
+	for i, ch := range changes {
+		if !validChangeRef(ch) {
+			return nil, nil, invalidChange
+		}
+		sources := forProject(available, []string{ch.Repository})
+		if len(sources) != 1 {
+			return nil, nil, errors.New("Refresh the shared repository in Development integrations and try again.")
+		}
+		keys[i] = ch.Repository
+		reads[i] = mergeRead{source: sources[0], change: ch}
+	}
+	a.Sources = forProject(available, keys)
+	access := map[string]string{}
+	for _, src := range a.Sources {
+		if _, ok := access[src.Provider]; ok {
+			continue
+		}
+		x, err := b.renew(ctx, src.Provider, b.data.Connections[src.Provider])
+		if err != nil {
+			return nil, nil, invalidConnection
+		}
+		access[src.Provider] = x.Auth.Access
+	}
+	a.grantGeneration = b.generation.Load()
+	return reads, access, nil
+}
+
 func (h *hub) checkMerge(ctx context.Context, a *Action) error {
 	h.mu.Lock()
 	m := h.machines[a.Machine]
-	if m == nil || m.State.Version != a.Version || m.next != nil || m.State.Busy != "" || time.Since(m.seen) >= 12*time.Second || m.State.validateFeature(*a) != nil {
+	if m == nil || !m.State.SupportsIntegrations || m.State.Version != a.Version || m.next != nil || m.State.Busy != "" || time.Since(m.seen) >= 12*time.Second || m.State.validateFeature(*a) != nil {
 		h.mu.Unlock()
 		return versionConflict
 	}
 	plan := m.State.Plan
-	change := plan.feature(a.FeatureID).Changes[a.ChangeIndex]
+	feature := plan.feature(a.FeatureID)
+	a.verifiedFeature = plan.featureFingerprint(a.FeatureID)
+	changes := feature.Changes
+	if a.Op == "checkMerge" {
+		changes = changes[a.ChangeIndex : a.ChangeIndex+1]
+	}
 	h.mu.Unlock()
-	if change.Number < 1 || !repositoryID.MatchString(change.Repository) || (plan.Kind == "connected" && !slices.Contains(plan.ResourceKeys, change.Repository)) {
+	if len(changes) == 0 || len(changes) > maxChanges {
 		return invalidChange
 	}
-	b := h.integrations
-	sources := forProject(b.sources(), []string{change.Repository})
-	if len(sources) != 1 {
-		return errors.New("Refresh the shared repository in Development integrations and try again.")
-	}
-	src := sources[0]
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	x, err := b.renew(ctx, src.Provider, b.data.Connections[src.Provider])
-	if err != nil {
-		return invalidConnection
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	evidence, err := b.mergeRecord(ctx, src, x.Auth.Access, change)
+	b := h.integrations
+	reads, access, err := b.prepareMergeReads(ctx, plan, changes, a)
 	if err != nil {
 		return err
 	}
-	a.Sources = sources
-	a.Merge = evidence
-	a.grantGeneration = b.generation.Load()
+	// Bound simultaneous reads within this synchronous request. Never send
+	// partial evidence or silently replace a revision after human review.
+	var wg sync.WaitGroup
+	errs := make([]error, len(reads))
+	for start := range min(4, len(reads)) {
+		wg.Go(func() {
+			for i := start; i < len(reads); i += 4 {
+				row := &reads[i]
+				if b.generation.Load() != a.grantGeneration {
+					errs[i] = versionConflict
+					return
+				}
+				row.observed, errs[i] = b.mergeRecord(ctx, row.source, access[row.source.Provider], row.change)
+				if errs[i] != nil {
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if ctx.Err() != nil {
+		return errors.New("Merge verification timed out. No changes were accepted. Try again.")
+	}
+	for i, read := range reads {
+		if errs[i] != nil {
+			return errs[i]
+		}
+		if !read.observed.valid() {
+			return unmerged
+		}
+		if a.Op == "confirmFeature" && *read.observed != *feature.Evidence[i] {
+			return errors.New("A merge record changed. Save the scope again, verify all merges and review the new revisions.")
+		}
+	}
+	if a.Op == "checkMerge" {
+		a.Merge = reads[0].observed
+	}
 	return nil
 }
 
 // Only the configured provider and previously selected numeric repository ID can address a request.
 func (b *integrationStore) mergeRecord(ctx context.Context, src Source, access string, ch ChangeRef) (*MergeEvidence, error) {
-	if !repositoryID.MatchString(src.Key) || ch.Repository != src.Key || ch.Number <= 0 || access == "" {
+	if !validChangeRef(ch) || ch.Repository != src.Key || access == "" {
 		return nil, invalidChange
 	}
 	provider, id, _ := strings.Cut(src.Key, ":")

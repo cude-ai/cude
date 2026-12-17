@@ -1,8 +1,10 @@
 package relay
 
 import (
+	"context"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -101,6 +103,8 @@ func TestFeatureMergeReads(t *testing.T) {
 	}
 	r := statusFixture(t)
 	s := &r.state
+	s.Plan.Kind = "connected"
+	s.Plan.ResourceKeys = []string{"github:1", "gitlab:1"}
 	d := verifiedFixture().FeatureDraft
 	d.Changes = append(d.Changes, ChangeRef{"gitlab:1", "develop", 7})
 	must(t, r, Action{Op: "saveFeature", Draft: &d, Sources: b.sources()})
@@ -138,7 +142,82 @@ func TestFeatureMergeReads(t *testing.T) {
 			t.Fatal("Partial merge accepted")
 		}
 	}
-	must(t, r, Action{Op: "confirmFeature", FeatureID: a.FeatureID})
+	confirm := Action{Op: "confirmFeature", Version: s.Version, PlanID: "first", Machine: s.ID, FeatureID: a.FeatureID}
+	m.State = *s
+	// A grant must still exist when the reviewer confirms, even when both
+	// individual checks previously succeeded.
+	provider := b.client.Transport.(providerTransport)
+	x := b.data.Connections["gitlab"]
+	if err := b.put("gitlab", connection{}, true); err != nil {
+		t.Fatal(err)
+	}
+	b.client.Transport = providerTransport(func(*http.Request) string { t.Error("Missing grant must fail before provider reads"); return "{}" })
+	apiCheck(t, h, "action", h.admin, confirm, 409)
+	if err := b.put("gitlab", x, true); err != nil {
+		t.Fatal(err)
+	}
+	for field, replacement := range map[string]string{sampleProof().Head: strings.Repeat("c", 40), sampleProof().Commit: strings.Repeat("f", 40), sampleProof().MergedAt: "2026-12-17T11:13:10Z"} {
+		b.client.Transport = providerTransport(func(req *http.Request) string {
+			data := provider(req)
+			if req.URL.Path == "/api/v4/projects/1/merge_requests/7" {
+				return strings.ReplaceAll(data, field, replacement)
+			}
+			return data
+		})
+		apiCheck(t, h, "action", h.admin, confirm, 409)
+		if m.next != nil {
+			t.Fatal("Changed merge dispatched")
+		}
+	}
+	b.client.Transport = providerTransport(func(req *http.Request) string {
+		if req.URL.Path == "/repos/org/api/pulls/22" {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			if err := b.put("gitlab", connection{}, true); err != nil {
+				t.Error(err)
+			}
+		}
+		return provider(req)
+	})
+	apiCheck(t, h, "action", h.admin, confirm, 409)
+	if m.next != nil {
+		t.Fatal("Revoked access reused")
+	}
+	if err := b.put("gitlab", x, true); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	cancel()
+	canceled := confirm
+	if h.checkMerge(ctx, &canceled) != context.DeadlineExceeded {
+		t.Fatal("Expired check accepted")
+	}
+	var calls atomic.Int32
+	b.client.Transport = providerTransport(func(req *http.Request) string {
+		calls.Add(1)
+		return provider(req)
+	})
+	apiCheck(t, h, "action", h.admin, confirm, 200)
+	if calls.Load() != 2 || m.next == nil || len(m.next.Sources) != 2 || strings.Contains(encoded(m.next), "demo-access") {
+		t.Fatal("Missing or unsafe final checks")
+	}
+	originalKeys := s.Plan.ResourceKeys
+	s.Plan.ResourceKeys = []string{"github:1"}
+	if h.grantCurrent(*s, m.next) {
+		t.Fatal("Changed project repository binding dispatched")
+	}
+	s.Plan.ResourceKeys = originalKeys
+	before := s.Plan.Features[0].Revision
+	s.Plan.Features[0].Revision++
+	if h.grantCurrent(*s, m.next) {
+		t.Fatal("Changed feature dispatched")
+	}
+	s.Plan.Features[0].Revision = before
+	if !h.grantCurrent(*s, m.next) {
+		t.Fatal("Unchanged feature rejected")
+	}
+	must(t, r, *m.next)
+	m.next = nil
 	if s.Projects[0].Stats.Completed != 1 || command(r, Action{Op: "archiveProject"}) == nil {
 		t.Fatal("Unassigned tasks must remain open")
 	}
@@ -167,6 +246,19 @@ func TestUnverifiedMergeStates(t *testing.T) {
 		b.client.Transport = providerTransport(func(*http.Request) string { return encoded(data) })
 		if _, err := b.mergeRecord(t.Context(), src, "demo-access", ch); err == nil {
 			t.Fatalf("Accepted %s", edit)
+		}
+	}
+}
+
+func TestFeatureRepositoryRefs(t *testing.T) {
+	for _, ref := range []string{"main", "release/v2.0", "fix/issue-1", "dev/東京"} {
+		if !validChangeRef(ChangeRef{"github:9", ref, 1}) {
+			t.Errorf("Rejected branch %q", ref)
+		}
+	}
+	for _, ref := range []string{"", "HEAD", "-b", "@", ".hidden", "@{x}", "x..y", "x\\y", "a/*.js", "a/", "/x", "x//y", "x/.a", "a.lock/b", "x.", "main\x01", "main\x7f", "x:y"} {
+		if validChangeRef(ChangeRef{"gitlab:42", ref, 2}) {
+			t.Errorf("Accepted invalid branch %q", ref)
 		}
 	}
 }
