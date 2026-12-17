@@ -26,6 +26,10 @@ Exercise direct links, back and forward, refresh, keyboard focus and the mobile 
 
 Run `node scripts/test-settings-ui.cjs` using the same browser environment as the project tests. Set `CUDE_TEST_SSO_BROWSER=1` for `go test -race -count=1 ./...` to run the hosted SSO browser test in addition to the protocol tests. It uses disposable loopback servers, a synthetic provider, short-lived test material and Chromium. Do not pass real credentials. Do not print authentication fragments, callback parameters, cookies or client secrets.
 
+## Execution history tests
+
+Run `node scripts/test-executions-ui.cjs` with the same browser environment for 320, 390, 1024 and 1440 px, keyboard, routing and state checks. Optionally point `CAPTURE_DIR` at an empty directory for synthetic screenshots. Run `CUDE_TEST_EXECUTION_BROWSER=1 go test -race -count=1 -run TestHubRunnerRoundTrip ./internal/relay` to exercise the built application against a temporary Hub and native Runner. This test passes only disposable loopback settings to the child process.
+
 ## Record lists
 
 Use [ListTable](ui/list-table.tsx) for page, section and dialog collections. Use the same search, domain filters, summary, table headings, row dividers, empty state and reset behavior throughout. Keep stable IDs, draft edits and selection independent of the filtered index. Validate the compiled CSS and preserve header relationships when cells stack on narrow screens.

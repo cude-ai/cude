@@ -40,7 +40,7 @@ class Hub(BaseHTTPRequestHandler):
             assert len(data["Key"]) == 64
             self.send(b"true")
         elif self.path == "/api/poll":
-            assert data["Name"] == "Test Runner" and data["SupportsFeatures"]
+            assert data["Name"] == "Test Runner" and data["SupportsFeatures"] and data["ShareExecutions"]
             received.set()
             self.send(b"{}")
         else:
@@ -110,7 +110,7 @@ exit 0
     run("runner", "install", "--hub", url, "--worktree-repo", "github:1=/first",
         "--worktree-repo", "github:1=/second", fail=True)
     run("agent", "install", "--hub", url, "--name", "Test Runner", "--data", str(base/"runner-data"),
-        "--worktree-repo", "github:1="+str(base/"repo with spaces"))
+        "--share-executions", "--worktree-repo", "github:1="+str(base/"repo with spaces"))
     assert json.loads(run("runner", "executions", "--limit", "3"))["runs"] == []
     run("runner", "executions", "--limit", "0", fail=True)
     assert run("runner", "version") == run("version")

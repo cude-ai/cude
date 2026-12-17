@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -18,7 +19,9 @@ import (
 // A job owns its child process group, never the user's interactive CLI.
 func isolate(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	c.Cancel = func() error { return stopGroup(c) }
+	// Context cancellation and post-Wait cleanup may both run. Signal the
+	// group only once, even if its leader has already been reaped.
+	c.Cancel = sync.OnceValue(func() error { return stopGroup(c) })
 	c.WaitDelay = 2 * time.Second
 }
 func stopGroup(c *exec.Cmd) error {
@@ -26,7 +29,9 @@ func stopGroup(c *exec.Cmd) error {
 		return nil
 	}
 	err := syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
-	if err == syscall.ESRCH {
+	// On macOS a group exiting during the signal can return EPERM. Only
+	// treat it as gone when the kernel confirms there is no such group.
+	if err == syscall.ESRCH || err == syscall.EPERM && syscall.Kill(-c.Process.Pid, 0) == syscall.ESRCH {
 		return os.ErrProcessDone
 	}
 	return err
@@ -87,7 +92,7 @@ func (s session) call(ctx context.Context, input string, args ...string) ([]byte
 		return nil, err
 	}
 	err := cmd.Wait()
-	if e := stopGroup(cmd); e != nil && !errors.Is(e, os.ErrProcessDone) {
+	if e := cmd.Cancel(); e != nil && !errors.Is(e, os.ErrProcessDone) {
 		return nil, errRunCleanup
 	}
 	if input != "" {

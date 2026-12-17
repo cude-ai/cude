@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.20.0-preview.1
+version=0.20.0-preview.2
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -13,8 +13,8 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude hub install | update [--source DIR]
   cude hub start | stop | restart | status | dashboard | version
   cude hub bot list | set | remove | check | status  (JSON on stdin except list)
-  cude runner install --hub URL [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
-  cude runner update | start | version
+  cude runner install --hub URL [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
+  cude runner update | start [--pair] [--share-executions] | version
   cude runner auth [--data DIR] TOOL
   cude runner executions [--data DIR] [--runner ID] [--project ID] [--task ID] [--limit N]
   cude runner bundle --repo /path/to/clone --out /path/to/new.bundle [--data DIR] < plan.json
@@ -150,7 +150,7 @@ if [[ $op == install || $op == update ]]; then
           if grep -Fqx -- "${2%%=*}" "$work/repositories"; then fail "Specify each repository only once."; fi
           printf '%s\n' "${2%%=*}" >> "$work/repositories"
           printf '%s\0%s\0' "$1" "$2" >> "$work/args"; shift 2 ;;
-        --interactive-login) printf '%s\0' "$1" >> "$work/args"; shift ;;
+        --interactive-login|--share-executions) printf '%s\0' "$1" >> "$work/args"; shift ;;
         *) fail "Unexpected runner option. See cude help." ;;
       esac
     done
@@ -184,7 +184,9 @@ cleanup
 trap - EXIT
 case "$op" in
   start)
-    [[ $# == 0 || ( $# == 1 && $1 == --pair ) ]] || fail "Usage: cude runner start [--pair]"
+    for flag in "$@"; do
+      [[ $flag == --pair || $flag == --share-executions ]] || fail "Usage: cude runner start [--pair] [--share-executions]"
+    done
     args=(--hub "$(cat "$runner/hub")")
     while IFS= read -r -d '' item; do args+=("$item"); done < "$runner/args"
     exec "$binary" runner join "${args[@]}" "$@" ;;

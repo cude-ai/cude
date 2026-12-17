@@ -287,7 +287,7 @@ def check_parallel(first_id, second_id):
 def join(directory, name, pair=True):
     code = api("code") if pair else None
     proc = subprocess.Popen([str(exe), "runner", "join", "--hub", base, "--name", name,
-                             "--data", str(directory / name)],
+                             "--data", str(directory / name), "--share-executions"],
                             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                             env={"HOME": str(directory), "PATH": str(directory)})
     runners.append(proc)
@@ -399,7 +399,12 @@ esac
                 assert latest["cleanup"] == "removed" and latest["workspaceBytes"] == 0
                 assert latest["attempts"][0]["cpuMicros"] is not None
                 assert "Independent document" not in raw and "Decision and rationale" not in raw
-            print("PASS local execution history, resource measurements and workspace cleanup on both Runners")
+                project = latest["project"]
+                web = api("executions", Machine=runner_id, Project=project)
+                assert web["runs"][0] == latest and not web["partial"]
+                assert latest["id"] not in json.dumps(api("workspace"))
+                reject("executions", secrets.token_hex(32), Machine=runner_id, Project=project)
+            print("PASS local and web execution history, resource measurements and workspace cleanup on both Runners")
             records = api("records", **query)
             metrics = api("metrics", **query)
             assert metrics["Last"] == records["Entries"][0]["Revision"] and metrics["Runs"] == 1

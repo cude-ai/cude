@@ -1,6 +1,6 @@
 # Agent Execution & Workspace Management
 
-The scope for [milestone 0.20](roadmap.md) was approved on 17 December 2026. The first preview adds Runner-local execution records and optional Git worktrees. The [operator guide](operator.md#repository-workspaces) covers repository selection and review.
+The scope for [milestone 0.20](roadmap.md) was approved on 17 December 2026. The 0.20 developer previews implement the seven checks below. Preview 1 introduced local execution records and optional Git worktrees. Preview 2 adds the project execution pages and fixes duplicate process group signals during cancellation. The [operator guide](operator.md#repository-workspaces) covers repository selection and review.
 
 ## Who controls the machine
 
@@ -21,7 +21,7 @@ cude runner executions --runner RUNNER_ID --project PROJECT_ID --task TASK_ID
 
 Replace the example IDs with the original identifiers. The filters are optional and combine with one another. The JSON result lists the newest runs first. The default limit is 20 and the allowed range is 1–100. `more` indicates another matching record. `unreadableRecords` counts unreadable records encountered while scanning. Preserve those files for inspection.
 
-A task run, task conversation or task suggestion creates a private JSON file under `executions/` in Runner data. Records stay local until the owner removes them. No prompt, response body, command line, credential or local clone path is stored in this history. A run groups its agent attempts, including quota fallback and manual switches. An attempt can succeed even when a later validation blocks the draft. A task outcome of `review` means a human still needs to review the result. The history supplies no evidence of a merge.
+A task run, task conversation or task suggestion creates a private JSON file under `executions/` in Runner data. The Runner keeps these records until its owner removes them. Web access is off by default. No prompt, response body, command line, credential or local clone path is stored in this history. A run groups its agent attempts, including quota fallback and manual switches. An attempt can succeed even when a later validation blocks the draft. A task outcome of `review` means a human still needs to review the result. The history supplies no evidence of a merge.
 
 | Field | Measurement |
 | --- | --- |
@@ -31,6 +31,22 @@ A task run, task conversation or task suggestion creates a private JSON file und
 | `workspaceBytes` | Logical regular-file bytes remaining at run cleanup, including private Git metadata when present. Excludes the original clone and symlink targets. |
 
 A missing reading is `null`. Zero is a measured value. These readings describe the individual invocation or temporary directory. They do not measure total VM usage or impose limits.
+
+## View executions in the workspace
+
+On a managed installation, finish active work, stop the idle Runner and start it with the following flag for one session.
+
+```sh
+cude runner start --share-executions
+```
+
+Open **Projects → your project → Executions**. Each page shows up to 20 runs, newest first. Search within the page by task, model, agent, run ID, repository or commit. Filter by outcome and workspace type. Choose **Older executions** to continue. Open a row for its own link, attempt order, agent revisions, model switches, measurements and cleanup. The task title comes from the current board when available. Use the run ID and task ID to identify a specific record. A page showing a running job refreshes five seconds after each response. A completed page updates on manual refresh.
+
+For a persistent setting, include `--share-executions` with the other flags on `runner install`. To remove that saved preference, stop the idle Runner and repeat the installation using the same Hub, data directory and other flags, omitting `--share-executions`. The native binary also accepts the flag on `runner join` and `runner start`. Omitting the flag on the next start of a session-only installation disables web reads. The local CLI works in either mode.
+
+Enabling sharing lets authenticated members of the trusted workspace read existing and new execution metadata for projects registered on this Runner. For each page the Hub sends a short-lived request to the enrolled Runner. The Runner checks its own project list and reads only records for its enrollment and the requested project. The Hub checks the sender and response against the original request. The Hub does not persist the results or include them in workspace polling, project history or MCP. A disconnected Runner cannot answer these requests. A read does not run a task or use the development slot.
+
+The detail page sums CPU time and displays the largest peak resident memory across model attempts. If any attempt lacks a reading, the corresponding total is unavailable. Individual readings remain visible. Workspace files and session files are measured separately. Review **Check files** on the Runner before retrying an interrupted run. Execution data is diagnostic and cannot satisfy an approval or a merge requirement.
 
 ## Use a local Git worktree
 
@@ -66,6 +82,20 @@ Before retrying, inspect the last saved board revision, check for active process
 | Crash recovery | Interrupt the Runner and restart it. Identify incomplete attempts and leftover workspaces. Preserve uncertain or active work and report what needs attention. Repeated recovery must neither duplicate work nor record success for an interrupted run. |
 | Execution history | Trace each attempt to its project, task, agent and Runner. Record start, end, outcome and cleanup status without recording credential values. |
 | Resource monitoring | Show available CPU, memory and disk usage with the measurement scope. Distinguish missing measurements from zero. Monitoring is informational and never throttles or stops a job. |
+
+## Verification
+
+Run the [contribution checks](../CONTRIBUTING.md) on a disposable installation. The following tests cover the milestone.
+
+| Test | Evidence |
+| --- | --- |
+| `TestExecutionIdentityAndUsage` and `TestTaskWorktrees` | Reused task IDs, fallback attempts, measured and missing values, separate SHA-1 and SHA-256 worktrees, preserved checkout and validated resume |
+| `TestExecutionStopsOnlyTaskGroup` and `TestExecutionCleanupOwnership` | Child cancellation, independent process survival, directory replacement and file preservation |
+| `TestExecutionCrashRecovery` | Exclusive lock, retained leftovers, interrupted records and repeatable recovery |
+| `TestWebExecutionPage` and `TestWebExecutionAccess` | Project and enrollment boundaries, read cancellation, disabled sharing, late replies, replay and record validation |
+| `TestHubRunnerRoundTrip` with `CUDE_TEST_EXECUTION_BROWSER=1` | Built Hub UI and native Runner, pagination, missing versus zero readings and navigation during refresh |
+| `node scripts/test-executions-ui.cjs` | Offline desktop and mobile layouts, keyboard navigation, filters, links, disabled sharing, interruption and stale data |
+| `python3 scripts/test-docker.py` | Two enrolled Runners with matching CLI and web measurements in a disposable Compose installation |
 
 ## Boundaries
 

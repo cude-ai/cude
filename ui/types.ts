@@ -147,6 +147,7 @@ export type Machine = {
   State: State
 }
 export type State = {
+  ShareExecutions?: boolean
   SupportsKnowledge?: boolean
   SupportsDecisions?: boolean
   SupportsDependencies?: boolean

@@ -1,4 +1,4 @@
-# cude 0.20.0-preview.1 operator guide
+# cude 0.20.0-preview.2 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
 
@@ -205,6 +205,10 @@ Each setup writes `projects/<plan-id>/agents.json` and a board under the data di
 
 The default **Standalone module** mode drafts one JavaScript module at a time. Selected models can receive shared resource metadata, the goal, task, criteria, feedback, previous notes and current module. The baseline is the starter module or the most recently accepted standalone module. An Explore project initially has an empty baseline. cude does not automatically ingest existing code. Inspect generated code before use. Approving a draft saves `accepted-<task-id>.mjs`. Drafts are never automatically executed, merged or deployed. Applying and testing a reviewed change in a real repository remains a separate decision.
 
+## Execution history
+
+Run `cude runner executions --limit 5` locally. To allow workspace members to read existing and future execution records from an online Runner, start it with `cude runner start --share-executions`. Open **Executions** within the project, then open a run to inspect model attempts and cleanup. See [sharing, measurement scope and recovery](agent-execution.md#view-executions-in-the-workspace). This option is independent of repository access and VM permissions.
+
 ## Repository workspaces
 
 Before upgrading, check each existing GitHub and GitLab grant. Any member of a trusted hub can request a task against a shared repository if the provider permits file reads. Remove any selection you cannot share with the whole team, trusted runners and configured model providers. Back up hub and runner data. Upgrade both components together. Older runners cannot start repository tasks and downgrading with new boards can lose fields. Existing custom agent specs stay intact. Update any instructions that require only JavaScript output.
@@ -242,7 +246,7 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 ## Project status
 
-Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.20.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
+Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.20.0-preview.2. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
 
 Choose the project by name and machine. The hub addresses it by runner ID and project ID. The runner can change status on a saved board without switching its current board. The status survives reconnects and restarts.
 
@@ -263,7 +267,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use the matching 0.20.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
+Use the matching 0.20.0-preview.2 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
