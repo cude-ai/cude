@@ -1,11 +1,18 @@
-export type Panel = "sso" | "users" | "invitations"
+export type Panel = "sso" | "users" | "invitations" | "mcp"
 export const pages = [
   { id: "sso", label: "Single Sign On" },
   { id: "users", label: "Users" },
   { id: "invitations", label: "Invitations" },
+  { id: "mcp", label: "MCP" },
 ] as const
 export type Role = "Admin" | "Member"
-export type Actor = { ID: string; Name: string; Email: string; Role: Role; Method: "Local" | "OIDC" }
+export type Actor = {
+  ID: string
+  Name: string
+  Email: string
+  Role: Role
+  Method: "Local" | "OIDC"
+}
 export type SystemActor = { ID: "system"; Name: "System"; Email: ""; Role: ""; Method: "System" }
 export type Entry = { At: string; Text: string; ProjectID?: string; Actor?: Actor | SystemActor }
 export type User = Actor & { LastLogin: string; Disabled: boolean }

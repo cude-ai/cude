@@ -84,11 +84,16 @@ type response struct {
 func (h *hub) handler() http.Handler {
 	web, _ := fs.Sub(ui.Assets, "dist")
 	static := http.FileServer(http.FS(web))
+	remote := sync.OnceValue(h.mcpHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'")
+		if r.URL.Path == "/mcp" {
+			remote().ServeHTTP(w, r)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/auth/") {
 			h.access.authHTTP(w, r)
 			return
@@ -254,282 +259,296 @@ func (h *hub) handler() http.Handler {
 				return
 			}
 		}
-		audit := func(text string) bool {
-			if h.access.record(person, text) != nil {
-				accessError(w, accessFailure.Error())
-				return false
-			}
-			return true
+		if r.URL.Path == "/api/mcp-access" {
+			h.access.mcpAccess(w, person, decoder)
+			return
 		}
-		switch r.URL.Path {
-		case "/api/records", "/api/metrics":
-			h.history(w, r, decoder)
-		case "/api/settings":
-			h.access.settings(w, r, person, decoder)
-		case "/api/logout":
-			h.access.signOut(w, r, person)
-		case "/api/subscriptions":
-			var p ToolPreferences
-			if decoder.Decode(&p) != nil || !p.valid() {
-				w.WriteHeader(400)
-				return
-			}
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			if p.Version != h.tools.Version {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Defaults changed. Review the latest provider settings."})
-				return
-			}
-			p.Version++
-			if writePrivate(filepath.Join(h.dir, "tool-defaults.json"), []byte(encoded(p))) != nil {
-				w.WriteHeader(500)
-				return
-			}
-			h.tools = p
-			if !audit("Updated subscription defaults") {
-				return
-			}
-			out.Encode(p)
-		case "/api/integrations":
-			h.integrationsAPI(w, r, decoder, person)
-		case "/api/revoke":
-			var req struct{ Machine string }
-			if decoder.Decode(&req) != nil {
-				w.WriteHeader(400)
-				return
-			}
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			if err := h.revoke(req.Machine); err != nil {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": err.Error()})
-				return
-			}
-			if !audit("Revoked machine · " + req.Machine) {
-				return
-			}
-			out.Encode(true)
-		case "/api/agents":
-			var change AgentChange
-			if decoder.Decode(&change) != nil {
-				w.WriteHeader(400)
-				return
-			}
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			if err := h.changeAgent(change); err != nil {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": err.Error()})
-				return
-			}
-			if !audit("Agent catalog · " + change.Op) {
-				return
-			}
-			out.Encode(h.catalog)
-		case "/api/workspace", "/api/list":
-			h.mu.Lock()
-			list := []machine{}
-			for _, m := range h.machines {
-				item := *m
-				item.Online = time.Since(m.seen) < 12*time.Second
-				item.Pending = m.next != nil || m.cancel || m.fetch != ""
-				if h.records != nil {
-					item.projectIndex()
-					if m.RecordProblem != "" {
-						item.State.Phase = "choose"
-						item.State.Plan = nil
-						item.State.Current = Project{}
-						item.State.Tasks = nil
-						item.State.Error = m.RecordProblem
-					}
-				}
-				list = append(list, item)
-			}
-			tools := h.tools
-			catalog := h.catalog
-			h.mu.Unlock()
-			if r.URL.Path == "/api/workspace" {
-				for i := range list {
-					prepareEvaluation(&list[i])
-				}
-				out.Encode(map[string]any{"Viewer": person, "Activity": h.access.recent(), "ToolDefaults": tools, "Catalog": catalog, "Machines": list, "Downloads": h.downloads != ""})
-			} else {
-				out.Encode(list)
-			}
-		case "/api/code":
-			h.mu.Lock()
-			h.pairActor = person
-			h.code = token(16)
-			h.expires = time.Now().Add(5 * time.Minute)
-			code := h.code
-			h.mu.Unlock()
-			if !audit("Created a machine pairing code") {
-				return
-			}
-			out.Encode(code)
-		case "/api/action":
-			if !h.storageHealthy(r.Context()) {
-				w.WriteHeader(503)
-				out.Encode(map[string]string{"Error": recordUnavailable.Error()})
-				return
-			}
-			var a Action
-			if decoder.Decode(&a) != nil || a.Heads != nil || (a.Manifest != "" && (a.Op != "authorizeMerge" || !hashPattern.MatchString(a.Manifest))) || a.RecordPermit != "" || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
-				(a.Checkout != nil && a.Op != "task") ||
-				(a.DraftRevision != "" && ((a.Op != "accept" && a.Op != "reject") || !revisionID.MatchString(a.DraftRevision))) ||
-				len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
-				w.WriteHeader(400)
-				return
-			}
-			if (a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
-				w.WriteHeader(http.StatusForbidden)
-				return
-			}
-			if (a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "reviewHeads" || a.Op == "acceptance") && h.records == nil {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Use the PostgreSQL-backed Hub to record approval decisions."})
-				return
-			}
-			if !validCLIAction(a) || len(a.Recipient) > 180 || len(a.MessageID) > 64 || (a.Op != "askTask" && (a.Recipient != "" || a.MessageID != "")) {
-				w.WriteHeader(400)
-				return
-			}
-			if a.Checkout != nil {
-				if err := h.prepareCheckout(r.Context(), &a); err != nil {
-					w.WriteHeader(409)
-					out.Encode(map[string]string{"Error": err.Error()})
-					return
-				}
-			} else if a.Op == "reviewHeads" || a.Op == "authorizeMerge" || a.Op == "checkMerge" || a.Op == "confirmFeature" {
-				if err := h.checkMerge(r.Context(), &a); err != nil {
-					w.WriteHeader(409)
-					out.Encode(map[string]string{"Error": err.Error()})
-					return
-				}
-			} else if a.Op == "saveFeature" || a.Op == "connected" || a.Op == "planTasks" || a.Op == "task" || a.Op == "install" {
-				h.integrations.mu.Lock()
-				defer h.integrations.mu.Unlock()
-				a.Sources = h.integrations.sources()
-				a.grantGeneration = h.integrations.generation.Load()
-			}
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			m := h.machines[a.Machine]
-			if m == nil || m.State.Version != a.Version || time.Since(m.seen) >= 12*time.Second || m.next != nil || !h.grantCurrent(m.State, &a) {
-				w.WriteHeader(409)
-				return
-			}
-			if m.fetch != "" || m.RecordProblem != "" {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Wait for project import or resolve the storage warning on this machine."})
-				return
-			}
-			if h.records != nil && !m.State.SupportsDecisions && (featureAction(a.Op) || a.Op == "acceptance" || a.Op == "accept" || a.Op == "reject") {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Update Cude Runner before changing review decisions."})
-				return
-			}
-			if a.Op == "task" && h.records != nil && (!m.State.SupportsDependencies || m.State.Plan == nil || m.State.Plan.ID != a.PlanID) {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Open the current project on an updated Runner first."})
-				return
-			}
-			if !m.State.SupportsWorkflows && (a.Op == "install" || a.Op == "connected" || a.Op == "ready" || a.Op == "explore" || a.Op == "task" || a.Op == "planTasks") {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Update Cude Runner before starting a project or workflow."})
-				return
-			}
-			if a.Op == "archiveProject" && !m.State.SupportsFeatures {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Update Cude Runner to verify project completion."})
-				return
-			}
-			if cliAction(a.Op) && !m.State.SupportsTools {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Update Cude Runner to manage tools."})
-				return
-			}
-			if a.Op == "connectCLI" && !m.State.InteractiveLogin {
-				w.WriteHeader(409)
-				out.Encode(map[string]string{"Error": "Enable interactive sign-in on this runner first."})
-				return
-			}
-			a.AuditRef = h.access.reference(a.Machine, person)
-			if a.Op == "stopProjectJob" {
-				if !m.State.SupportsProjectStatus || a.PlanID == "" || a.PlanID != m.State.BusyProjectID || a.PlanID != m.State.Current.ID || m.State.Busy == "" || m.cancel {
-					w.WriteHeader(409)
-					return
-				}
-				if !audit("Requested job stop · " + m.State.Name) {
-					return
-				}
-				m.cancel = true
-				m.stopRef = a.AuditRef
-			} else if a.Op == "next" && m.State.Attempt == a.Choice && a.Choice != "" && m.State.Next != "" && m.State.Busy != "" {
-				if !audit("Requested a model switch · " + m.State.Name) {
-					return
-				}
-				m.jump = a.Choice
-			} else if a.Op == "cancel" && m.State.Busy != "" {
-				if !audit("Requested job stop · " + m.State.Name) {
-					return
-				}
-				m.cancel = true
-				m.stopRef = a.AuditRef
-			} else if m.State.Busy == "" && a.Op != "cancel" {
-				if !m.State.SupportsIntegrations {
-					a.Sources = nil
-				}
-				if a.Op == "connected" {
-					a.Sources = forProject(a.Sources, a.ResourceKeys)
-				} else if m.State.Plan != nil && m.State.Plan.Kind == "connected" {
-					a.Sources = forProject(a.Sources, m.State.Plan.ResourceKeys)
-				}
-				if a.Op == "saveFeature" && a.Draft != nil {
-					keys := []string{}
-					for _, ch := range a.Draft.Changes {
-						keys = append(keys, ch.Repository)
-					}
-					a.Sources = forProject(a.Sources, keys)
-				}
-				if a.Op == "connected" && (len(a.Sources) == 0 || len(a.Sources) != len(a.ResourceKeys)) {
-					w.WriteHeader(409)
-					out.Encode(map[string]string{"Error": "Select fresh resources in Integrations and use a v0.5 or newer runner."})
-					return
-				}
-				if a.Op == "saveFeature" {
-					a.Choice = ""
-				}
-				if h.records != nil && a.Op == "saveFeature" && m.State.SupportsDecisions {
-					a.Choice = "managed"
-				}
-				if err := h.catalog.prepare(m.State, &a); err != nil {
-					w.WriteHeader(409)
-					out.Encode(map[string]string{"Error": err.Error()})
-					return
-				}
-				if !audit("Requested " + actionLabel(a.Op) + " · " + m.State.Name) {
-					return
-				}
-				if h.records != nil {
-					ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-					err := h.records.authorize(ctx, m, &a, person)
-					cancel()
-					if err != nil {
-						w.WriteHeader(http.StatusConflict)
-						out.Encode(map[string]string{"Error": err.Error()})
-						return
-					}
-				}
-				m.next = &a
-			} else {
-				w.WriteHeader(409)
-				return
-			}
-			out.Encode(true)
-		default:
-			w.WriteHeader(404)
-		}
+		h.workspaceAPI(w, r, decoder, person, "")
 	})
+}
+
+// The browser and the MCP adapter use the same domain handlers and version checks.
+// Only the verified server-side actor reaches this entry point.
+func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json.Decoder, person Actor, clientID string) {
+	out := json.NewEncoder(w)
+	audit := func(text string) bool {
+		if clientID != "" {
+			text = "MCP · " + clientID + " · " + text
+		}
+		if h.access.record(person, text) != nil {
+			accessError(w, accessFailure.Error())
+			return false
+		}
+		return true
+	}
+	switch r.URL.Path {
+	case "/api/records", "/api/metrics":
+		h.history(w, r, decoder)
+	case "/api/settings":
+		h.access.settings(w, r, person, decoder)
+	case "/api/logout":
+		h.access.signOut(w, r, person)
+	case "/api/subscriptions":
+		var p ToolPreferences
+		if decoder.Decode(&p) != nil || !p.valid() {
+			w.WriteHeader(400)
+			return
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if p.Version != h.tools.Version {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Defaults changed. Review the latest provider settings."})
+			return
+		}
+		p.Version++
+		if writePrivate(filepath.Join(h.dir, "tool-defaults.json"), []byte(encoded(p))) != nil {
+			w.WriteHeader(500)
+			return
+		}
+		h.tools = p
+		if !audit("Updated subscription defaults") {
+			return
+		}
+		out.Encode(p)
+	case "/api/integrations":
+		h.integrationsAPI(w, r, decoder, person)
+	case "/api/revoke":
+		var req struct{ Machine string }
+		if decoder.Decode(&req) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if err := h.revoke(req.Machine); err != nil {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": err.Error()})
+			return
+		}
+		if !audit("Revoked machine · " + req.Machine) {
+			return
+		}
+		out.Encode(true)
+	case "/api/agents":
+		var change AgentChange
+		if decoder.Decode(&change) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if err := h.changeAgent(change); err != nil {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": err.Error()})
+			return
+		}
+		if !audit("Agent catalog · " + change.Op) {
+			return
+		}
+		out.Encode(h.catalog)
+	case "/api/workspace", "/api/list":
+		h.mu.Lock()
+		list := []machine{}
+		for _, m := range h.machines {
+			item := *m
+			item.Online = time.Since(m.seen) < 12*time.Second
+			item.Pending = m.next != nil || m.cancel || m.fetch != ""
+			if h.records != nil {
+				item.projectIndex()
+				if m.RecordProblem != "" {
+					item.State.Phase = "choose"
+					item.State.Plan = nil
+					item.State.Current = Project{}
+					item.State.Tasks = nil
+					item.State.Error = m.RecordProblem
+				}
+			}
+			list = append(list, item)
+		}
+		tools := h.tools
+		catalog := h.catalog
+		h.mu.Unlock()
+		if r.URL.Path == "/api/workspace" {
+			for i := range list {
+				prepareEvaluation(&list[i])
+			}
+			out.Encode(map[string]any{"Viewer": person, "Activity": h.access.recent(), "ToolDefaults": tools, "Catalog": catalog, "Machines": list, "Downloads": h.downloads != ""})
+		} else {
+			out.Encode(list)
+		}
+	case "/api/code":
+		h.mu.Lock()
+		h.pairActor = person
+		h.code = token(16)
+		h.expires = time.Now().Add(5 * time.Minute)
+		code := h.code
+		h.mu.Unlock()
+		if !audit("Created a machine pairing code") {
+			return
+		}
+		out.Encode(code)
+	case "/api/action":
+		if !h.storageHealthy(r.Context()) {
+			w.WriteHeader(503)
+			out.Encode(map[string]string{"Error": recordUnavailable.Error()})
+			return
+		}
+		var a Action
+		if decoder.Decode(&a) != nil || a.Heads != nil || (a.Manifest != "" && (a.Op != "authorizeMerge" || !hashPattern.MatchString(a.Manifest))) || a.RecordPermit != "" || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
+			(a.Checkout != nil && a.Op != "task") ||
+			(a.DraftRevision != "" && ((a.Op != "accept" && a.Op != "reject") || !revisionID.MatchString(a.DraftRevision))) ||
+			len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
+			w.WriteHeader(400)
+			return
+		}
+		if (a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if (a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "reviewHeads" || a.Op == "acceptance") && h.records == nil {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Use the PostgreSQL-backed Hub to record approval decisions."})
+			return
+		}
+		if !validCLIAction(a) || len(a.Recipient) > 180 || len(a.MessageID) > 64 || (a.Op != "askTask" && (a.Recipient != "" || a.MessageID != "")) {
+			w.WriteHeader(400)
+			return
+		}
+		if a.Checkout != nil {
+			if err := h.prepareCheckout(r.Context(), &a); err != nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+		} else if a.Op == "reviewHeads" || a.Op == "authorizeMerge" || a.Op == "checkMerge" || a.Op == "confirmFeature" {
+			if err := h.checkMerge(r.Context(), &a); err != nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+		} else if a.Op == "saveFeature" || a.Op == "connected" || a.Op == "planTasks" || a.Op == "task" || a.Op == "install" {
+			h.integrations.mu.Lock()
+			defer h.integrations.mu.Unlock()
+			a.Sources = h.integrations.sources()
+			a.grantGeneration = h.integrations.generation.Load()
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		m := h.machines[a.Machine]
+		if m == nil || m.State.Version != a.Version || time.Since(m.seen) >= 12*time.Second || m.next != nil || !h.grantCurrent(m.State, &a) {
+			w.WriteHeader(409)
+			return
+		}
+		if m.fetch != "" || m.RecordProblem != "" {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Wait for project import or resolve the storage warning on this machine."})
+			return
+		}
+		if h.records != nil && !m.State.SupportsDecisions && (featureAction(a.Op) || a.Op == "acceptance" || a.Op == "accept" || a.Op == "reject") {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Update Cude Runner before changing review decisions."})
+			return
+		}
+		if a.Op == "task" && h.records != nil && (!m.State.SupportsDependencies || m.State.Plan == nil || m.State.Plan.ID != a.PlanID) {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Open the current project on an updated Runner first."})
+			return
+		}
+		if !m.State.SupportsWorkflows && (a.Op == "install" || a.Op == "connected" || a.Op == "ready" || a.Op == "explore" || a.Op == "task" || a.Op == "planTasks") {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Update Cude Runner before starting a project or workflow."})
+			return
+		}
+		if a.Op == "archiveProject" && !m.State.SupportsFeatures {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Update Cude Runner to verify project completion."})
+			return
+		}
+		if cliAction(a.Op) && !m.State.SupportsTools {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Update Cude Runner to manage tools."})
+			return
+		}
+		if a.Op == "connectCLI" && !m.State.InteractiveLogin {
+			w.WriteHeader(409)
+			out.Encode(map[string]string{"Error": "Enable interactive sign-in on this runner first."})
+			return
+		}
+		a.AuditRef = h.access.reference(a.Machine, person)
+		if a.Op == "stopProjectJob" {
+			if !m.State.SupportsProjectStatus || a.PlanID == "" || a.PlanID != m.State.BusyProjectID || a.PlanID != m.State.Current.ID || m.State.Busy == "" || m.cancel {
+				w.WriteHeader(409)
+				return
+			}
+			if !audit("Requested job stop · " + m.State.Name) {
+				return
+			}
+			m.cancel = true
+			m.stopRef = a.AuditRef
+		} else if a.Op == "next" && m.State.Attempt == a.Choice && a.Choice != "" && m.State.Next != "" && m.State.Busy != "" {
+			if !audit("Requested a model switch · " + m.State.Name) {
+				return
+			}
+			m.jump = a.Choice
+		} else if a.Op == "cancel" && m.State.Busy != "" {
+			if !audit("Requested job stop · " + m.State.Name) {
+				return
+			}
+			m.cancel = true
+			m.stopRef = a.AuditRef
+		} else if m.State.Busy == "" && a.Op != "cancel" {
+			if !m.State.SupportsIntegrations {
+				a.Sources = nil
+			}
+			if a.Op == "connected" {
+				a.Sources = forProject(a.Sources, a.ResourceKeys)
+			} else if m.State.Plan != nil && m.State.Plan.Kind == "connected" {
+				a.Sources = forProject(a.Sources, m.State.Plan.ResourceKeys)
+			}
+			if a.Op == "saveFeature" && a.Draft != nil {
+				keys := []string{}
+				for _, ch := range a.Draft.Changes {
+					keys = append(keys, ch.Repository)
+				}
+				a.Sources = forProject(a.Sources, keys)
+			}
+			if a.Op == "connected" && (len(a.Sources) == 0 || len(a.Sources) != len(a.ResourceKeys)) {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Select fresh resources in Integrations and use a v0.5 or newer runner."})
+				return
+			}
+			if a.Op == "saveFeature" {
+				a.Choice = ""
+			}
+			if h.records != nil && a.Op == "saveFeature" && m.State.SupportsDecisions {
+				a.Choice = "managed"
+			}
+			if err := h.catalog.prepare(m.State, &a); err != nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+			if !audit("Requested " + actionLabel(a.Op) + " · " + m.State.Name) {
+				return
+			}
+			if h.records != nil {
+				ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+				err := h.records.authorize(ctx, m, &a, person)
+				cancel()
+				if err != nil {
+					w.WriteHeader(http.StatusConflict)
+					out.Encode(map[string]string{"Error": err.Error()})
+					return
+				}
+			}
+			m.next = &a
+		} else {
+			w.WriteHeader(409)
+			return
+		}
+		out.Encode(true)
+	default:
+		w.WriteHeader(404)
+	}
 }

@@ -18,7 +18,7 @@ async function test() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) errors.push("unexpected network request")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR23-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR24-v1.0.html")).href
     const table = 'section[aria-label="Task prerequisites"]'
     const preview = 'select[aria-label="Preview state"]'
     const search = 'input[aria-label="Search prerequisites"]'

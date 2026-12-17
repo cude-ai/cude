@@ -42,6 +42,7 @@ type loginConfig struct {
 	Enabled                  bool
 }
 type accessFile struct {
+	MCP         []mcpGrant `json:",omitempty"`
 	Version     uint64
 	Config      loginConfig
 	Users       []userRecord
@@ -346,6 +347,9 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 	if text == "" {
 		accessError(w, "The requested change is unavailable. Check the current access list.")
 		return
+	}
+	if reset || changedID != "" {
+		next.MCP = slices.DeleteFunc(slices.Clone(next.MCP), func(g mcpGrant) bool { return g.Owner == changedID || reset && g.Owner != localAdmin.ID })
 	}
 	next.Version++
 	if a.commit(next, actor, text) != nil {

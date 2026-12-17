@@ -1,4 +1,4 @@
-# cude 0.18.0-preview.1 operator guide
+# cude 0.18.0-preview.2 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
 
@@ -66,6 +66,8 @@ The private dashboard link printed by the hub works before setup and remains ava
 Invite only trusted operators. Members can change development resources across the organization. The deployment has one trust boundary per hub. There are no project-specific permissions.
 
 Invitations last seven days. The sign-in link is shared and contains no invitation token. Send it through a channel you control. The address must be verified by the provider. The first matching sign-in atomically consumes a pending invitation and binds the account to a digest of issuer and subject. A new subject using the same address cannot take over an account. Changed email addresses require administrator review outside the automatic login flow. Revoke a pending invitation or renew an expired one from Invitations. Reissuing an invitation for a suspended user does not reactivate the account. Use **Users → Manage** instead. This release retains up to 5,000 invitation records per hub.
+
+MCP clients use the same Hub at `/mcp`. [Configure expiring tokens and check access](mcp.md). Route this path through the same HTTPS origin. Forward Authorization and MCP headers, disable caching and redact headers and bodies from logs. A backup may restore previously revoked token digests. Review and revoke restored grants before reconnecting clients.
 
 The hub stores encrypted access settings, user records, invitations and recent activity in `identity.bin` and uses `identity.key` in its private data directory. Back up these files together. Protect the entire directory against unauthorized reads. SSO secrets are write-only in the API. A new provider configuration terminates SSO sessions and in-flight sign-ins. Sessions expire after eight hours or on hub restart. Suspending a user or changing their role invalidates that user's existing sessions. A user cannot suspend or demote themselves. Account sign-out ends the cude session. The provider may still have its own session. Stopping running work requires a separate action.
 
@@ -240,7 +242,7 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 ## Project status
 
-Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.18.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
+Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.18.0-preview.2. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
 
 Choose the project by name and machine. The hub addresses it by runner ID and project ID. The runner can change status on a saved board without switching its current board. The status survives reconnects and restarts.
 
@@ -261,7 +263,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use the matching 0.18.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
+Use the matching 0.18.0-preview.2 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
@@ -275,4 +277,4 @@ The runner persists the newest 20 successful exchanges per task with its board a
 
 ## Offline review
 
-After `npm run build`, open the interactive preview or the two-width review under `ui/preview/` in a browser. The preview opens **Projects → Verification**. Try the results filter and project policy. Open the **Validate search queries** task and choose **Review draft** to see two changed files. Select **Request changes** to explore the next run. Choose **Features** in the project navigation. Open a feature to inspect its required tasks and merge checks. In **Settings**, choose **Single Sign On**. Explore **Users** and **Invitations**, then filter **Activities** by actor. Open **Projects**, cancel Catalog API, read its task history, archive the project and restore it from **Archived**. Choose **Reopen** to resume editing. Try the running example to inspect the two confirmations. On narrow screens, open **Project lists** to switch lists. Use **Integrations → Development** to test a sample Figma link and **AI** to inspect CLI subscriptions. Select a project to inspect its development pipeline, then choose the sample new project state to try setup. Both files contain synthetic data and keep changes in memory. They cannot pair a real runner, install a project or approve a real job.
+After `npm run build`, open the interactive preview or the two-width review under `ui/preview/` in a browser. The two-width review opens **Settings → MCP**. Try creating and revoking a synthetic token. In **Projects → Verification**, try the results filter and project policy. Open the **Validate search queries** task and choose **Review draft** to see two changed files. Select **Request changes** to explore the next run. Choose **Features** in the project navigation. Open a feature to inspect its required tasks and merge checks. In **Settings**, choose **Single Sign On**. Explore **Users** and **Invitations**, then filter **Activities** by actor. Open **Projects**, cancel Catalog API, read its task history, archive the project and restore it from **Archived**. Choose **Reopen** to resume editing. Try the running example to inspect the two confirmations. On narrow screens, open **Project lists** to switch lists. Use **Integrations → Development** to test a sample Figma link and **AI** to inspect CLI subscriptions. Select a project to inspect its development pipeline, then choose the sample new project state to try setup. Both files contain synthetic data and keep changes in memory. They cannot pair a real runner, install a project or approve a real job.

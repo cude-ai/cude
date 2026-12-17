@@ -156,7 +156,11 @@ function readRoute(): Route {
     page = "projects"
   if (page === "settings") {
     const panel = q.get("panel")
-    return { page, id: "", settings: panel === "users" || panel === "invitations" ? panel : "sso" }
+    return {
+      page,
+      id: "",
+      settings: panel === "users" || panel === "mcp" || panel === "invitations" ? panel : "sso",
+    }
   }
   if (page === "projects") return { page, id: "", archived: q.get("panel") === "archived" }
   if (page === "workflows") {
@@ -489,7 +493,12 @@ function App() {
   }
   const nav = (dest: Page, id = "", replace = false, integration?: IntegrationPage) => {
     navigationID.current++
-    const next = { page: dest, id, integration }
+    const next: Route = {
+      page: dest,
+      id,
+      integration,
+      settings: dest === "settings" && viewer?.Role === "Member" ? "mcp" : undefined,
+    }
     pending(null)
     fail("")
     create(false)
@@ -790,7 +799,7 @@ function App() {
     }
   }
   const projectDetail = (page === "tasks" || page === "team") && !!current
-  const panel = route.settings || "sso"
+  const panel = route.settings || (viewer?.Role === "Member" ? "mcp" : "sso")
   const title =
     page === "settings"
       ? pages.find((p) => p.id === panel)!.label
@@ -954,7 +963,6 @@ function App() {
   return (
     <WorkspaceShell
       account={viewer ? <Account person={viewer} logout={logout} /> : null}
-      member={viewer?.Role === "Member"}
       {...{ state, go, choose, dark, toggle, width, page }}
       detail={title}
       routeKey={
@@ -992,6 +1000,8 @@ function App() {
               person={viewer}
               panel={panel}
               update={update}
+              request={request}
+              state={state}
               locked={blocked}
               select={(settings) => {
                 const target = { ...route, settings }

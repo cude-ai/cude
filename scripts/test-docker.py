@@ -195,6 +195,37 @@ def check_directory(first_id, second_id):
     return query, records
 
 
+def mcp_document(host):
+    grant = api("mcp-access", Op="create", Name="Compose smoke", Scope="work", Days=1)
+
+    def call(name, **args):
+        data = dict(jsonrpc="2.0", id=1, method="tools/call",
+                    params=dict(name="cude_" + name, arguments=args))
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                   "Authorization": "Bearer " + grant["Secret"], "MCP-Protocol-Version": "2025-11-25"}
+        req = urllib.request.Request(base + "/mcp", json.dumps(data).encode(), headers)
+        with urllib.request.urlopen(req, timeout=5) as res:
+            result = json.load(res)["result"]
+        assert not result.get("isError"), name
+        return result["structuredContent"]
+
+    try:
+        machine = next(m for m in call("machines")["machines"] if m["id"] == host)
+        board = dict(machine=host, project=machine["current"])
+        version = machine["version"]
+        assert call("add_task", **board, version=version, title="Independent document",
+                    criteria="Review", output="document", priority="P2")["accepted"]
+        machines = wait_for(lambda ms: any(m["State"]["ID"] == host and not m["Pending"]
+                                           and m["State"]["Version"] > version for m in ms))
+        state = next(m["State"] for m in machines if m["State"]["ID"] == host)
+        assert not state["Error"]
+        assert call("tasks", **board)["tasks"][-1]["id"] == state["Tasks"][-1]["ID"]
+        print("PASS MCP task round trip with subscription Runner and database")
+        return state
+    finally:
+        api("mcp-access", Op="revoke", ID=grant["Keys"][-1]["ID"])
+
+
 def check_parallel(first_id, second_id):
     catalog = api("workspace")["Catalog"]
     states = {m["State"]["ID"]: m["State"] for m in api("workspace")["Machines"]}
@@ -205,7 +236,7 @@ def check_parallel(first_id, second_id):
     action(first_id, "setWorkflow", WorkflowID="solo", WorkflowRevision=1)
     jobs = []
     for host in (first_id, second_id):
-        state = action(host, "add", Text="Independent document", Output="document", Priority="P2")
+        state = mcp_document(host) if host == first_id else action(host, "add", Text="Independent document", Output="document", Priority="P2")
         task = state["Tasks"][-1]
         if host == first_id:
             state = action(host, "knowledge", Note=dict(Title="Page size", Kind="Contract",
