@@ -1,4 +1,4 @@
-# cude 0.13.0-preview.1 operator guide
+# cude 0.14.0-preview.1 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
 
@@ -240,7 +240,7 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 ## Project status
 
-Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.13.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
+Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.14.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
 
 Choose the project by name and machine. The hub addresses it by runner ID and project ID. The runner can change status on a saved board without switching its current board. The status survives reconnects and restarts.
 
@@ -261,7 +261,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use the matching 0.13.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
+Use the matching 0.14.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
@@ -271,7 +271,7 @@ Use the matching 0.13.0-preview.1 hub and Cude Runner. Back up the data director
 
 Each request can send the selected spec, the project goal, this task's title, priority, status, criteria, feedback, generated code or the repository patch, agent results, your question and up to six recent question/answer pairs to the assigned provider. Earlier replies from other agents on this task are included. Other task conversations, integration payloads and provider credentials are excluded from that context. Planning and development prompts do not automatically include the chat. Never paste secrets. Providers may have separate retention policies.
 
-The runner persists the newest 20 successful exchanges per task with its board and active state. A pair includes the question, answer (up to 4,000 UTF-8 bytes), time, agent ID and name, spec revision, CLI and model. The hub receives active board data through the existing authenticated channel. The activity feed records operation and model information without message bodies. This window does not erase historical backups. The offline review keeps example messages only in page memory.
+The runner persists the newest 20 successful exchanges per task with its board and active state. A pair includes the question, answer (up to 4,000 UTF-8 bytes), time, agent ID and name, spec revision, CLI and model. The Hub receives active board data through the existing authenticated channel. With [project history](project-history.md) enabled, the encrypted snapshot of each revision can retain older exchanges after they leave the active window. The activity feed records operation and model information without message bodies. This window does not erase historical backups. The offline review keeps example messages only in page memory.
 
 ## Offline review
 

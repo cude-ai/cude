@@ -6,6 +6,10 @@ The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each in
 
 Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The management CLI stores settings in `~/.local/share/cude`. The native runner uses `~/.cude` for its private data by default. A fresh installation does not import other installations.
 
+## Upgrade from 0.13
+
+Read the [storage and recovery guide](project-history.md). Stop idle Runners and preserve the original Hub volume and Runner directories. Update the management CLI first, then the Hub, then each Runner. Keep the existing enrollment. Wait for project imports to finish and compare task counts, feature scopes and acceptance before resuming work. Future upgrades must preserve both persistent volumes. Never use an older binary with migrated data.
+
 ## Upgrade from 0.11 or 0.12
 
 Back up Hub and Runner data and finish any active job. Update the management CLI on every machine with `cude update`. Run `cude hub update` on the Hub. Stop each idle Runner, run `cude runner update` and reconnect with `cude runner start`. Keep the same data directories and enrollment.

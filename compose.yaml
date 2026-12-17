@@ -1,10 +1,37 @@
 name: cude
 services:
+  database:
+    image: postgres:17-alpine
+    network_mode: none
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cude
+      POSTGRES_INITDB_ARGS: --auth-local=peer
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        export POSTGRES_PASSWORD="$$(head -c 32 /dev/urandom | base64)"
+        exec docker-entrypoint.sh postgres -c listen_addresses= -c hba_file=/etc/cude/pg_hba.conf
+    volumes:
+      - project-data:/var/lib/postgresql/data
+      - database-socket:/var/run/postgresql
+      - ./database/01-role.sql:/docker-entrypoint-initdb.d/01-role.sql:ro
+      - ./database/pg_hba.conf:/etc/cude/pg_hba.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test $$(cat /proc/1/comm) = postgres && pg_isready -h /var/run/postgresql -U cude -d cude"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   hub:
+    depends_on:
+      database:
+        condition: service_healthy
     build: .
     ports:
       - "127.0.0.1:${CUDE_PORT:-7411}:7341"
     environment:
+      CUDE_DATABASE_URL: "host=/var/run/postgresql user=cude dbname=cude sslmode=disable connect_timeout=3"
       CUDE_PORT: "${CUDE_PORT:-7411}"
       CUDE_PUBLIC_URL: "${CUDE_PUBLIC_URL:-}"
       CUDE_GITHUB_CLIENT_ID: "${CUDE_GITHUB_CLIENT_ID:-}"
@@ -30,6 +57,7 @@ services:
       - no-new-privileges:true
     volumes:
       - hub-data:/var/lib/cude
+      - database-socket:/var/run/postgresql:ro
     healthcheck:
       test: ["CMD", "/cude", "health"]
       interval: 5s
@@ -37,4 +65,6 @@ services:
       retries: 10
       start_period: 3s
 volumes:
+  project-data:
+  database-socket:
   hub-data:

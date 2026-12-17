@@ -20,7 +20,7 @@ async function render() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push("network")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR18-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR19-v1.0.html")).href
     const load = async (w, h = 940, query = "#page=tasks&project=sample~demo-01") => {
       await p.setViewport({ width: w, height: h })
       await p.goto("about:blank")
@@ -82,7 +82,7 @@ async function render() {
         await check()
         if (process.env.CAPTURE_DIR)
           await p.screenshot({
-            path: path.join(process.env.CAPTURE_DIR, "DR18-" + name + "-" + width + ".png"),
+            path: path.join(process.env.CAPTURE_DIR, "DR19-" + name + "-" + width + ".png"),
           })
       }
       await load(
@@ -288,11 +288,11 @@ async function render() {
     console.log(
       "PASS List, details and draft layouts from 320 to 1920 px, separate header and rail",
     )
-    await p.goto(pathToFileURL(path.resolve("ui/preview/cude-DR18-viewports-v1.0.html")).href)
+    await p.goto(pathToFileURL(path.resolve("ui/preview/cude-DR19-viewports-v1.0.html")).href)
     await wait(550)
     assert.equal(p.frames().length, 3)
     for (const frame of p.frames().slice(1))
-      assert(await frame.$('[aria-label="Task verification"]'))
+      assert(await frame.$('[aria-label="Project revisions"]'))
     await press("Features")
     await wait(450)
     for (const frame of p.frames().slice(1)) assert(await frame.$("#add-feature"))

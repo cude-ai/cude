@@ -122,7 +122,13 @@ export type Plan = {
   Kind: string
   Evidence?: { Tools: string[]; Findings: { Source: string; Detail: string; Status: string }[] }
 }
-export type Machine = { Online: boolean; Pending: boolean; State: State }
+export type Machine = {
+  Records?: Record<string, { ID: string; Revision: number }>
+  RecordProblem?: string
+  Online: boolean
+  Pending: boolean
+  State: State
+}
 export type State = {
   SupportsEvaluation?: boolean
   Evaluation?: Evaluation

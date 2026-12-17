@@ -129,6 +129,7 @@ func (r *runner) loop(ctx context.Context, key string) error {
 		case <-timer.C:
 			var answer response
 			err := post(ctx, r.o.Hub, "poll", key, current, &answer)
+			current.Transfer = nil
 			timer.Reset(1300 * time.Millisecond)
 			if err != nil {
 				if errors.Is(err, errRevoked) && cancel == nil {
@@ -154,6 +155,11 @@ func (r *runner) loop(ctx context.Context, key string) error {
 				if answer.Cancel {
 					stopJob(jobStop(answer.StopRef))
 				}
+				continue
+			}
+			if answer.Fetch != "" {
+				current.Transfer = r.transfer(answer.Fetch)
+				timer.Reset(0)
 				continue
 			}
 			if answer.Command == nil && len(startup) > 0 {
@@ -200,6 +206,7 @@ func (r *runner) loop(ctx context.Context, key string) error {
 						r.state.Error = err.Error()
 						r.message(err.Error())
 					}
+					r.state.RecordPermit = a.RecordPermit
 					r.state.Version++
 					r.state.Busy = ""
 					r.state.Engines = runtimes(r.o.Dir)
@@ -332,6 +339,17 @@ func Run() error {
 		h = newHub(o.Dir)
 		if h.catalogErr != nil {
 			return h.catalogErr
+		}
+		if dsn := os.Getenv("CUDE_DATABASE_URL"); dsn != "" {
+			start, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err = openRecords(start, h, dsn)
+			cancel()
+			if err != nil {
+				return err
+			}
+			defer h.records.db.Close()
+		} else if _, e := os.Stat(filepath.Join(o.Dir, "records.bound")); *container || !os.IsNotExist(e) {
+			return recordUnavailable
 		}
 		bind := "127.0.0.1"
 		if *container {

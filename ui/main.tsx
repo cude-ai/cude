@@ -36,6 +36,7 @@ import { attach, emptyCatalog } from "./agent-data"
 import { TeamEditor } from "./team"
 import { PairMachine } from "./pairing"
 import { MachineDetails } from "./agents"
+import { ProjectHistory } from "./project-history"
 import { Verification } from "./verification"
 import { Features } from "./features"
 import { TaskWorkspace } from "./task-workspace"
@@ -59,7 +60,8 @@ if (__PREVIEW__ && !routeParams().has("page")) {
   const q = routeParams()
   q.set("page", "tasks")
   q.set("project", "sample~demo-01")
-  q.set("panel", "verification")
+  q.set("panel", "history")
+  q.set("runner", "offline")
   writeRouteParams(q, true)
 }
 const params = routeParams()
@@ -104,9 +106,17 @@ async function request<T>(path: string, data: unknown = {}): Promise<T> {
   return res.json()
 }
 
-type ProjectSection = "verification" | "features" | "tasks" | "pipeline" | "resources" | "team"
+type ProjectSection =
+  | "history"
+  | "verification"
+  | "features"
+  | "tasks"
+  | "pipeline"
+  | "resources"
+  | "team"
 type Route = {
   flows?: WorkflowPage
+  revision?: number
   feature?: string
   task?: string
   section?: ProjectSection
@@ -164,6 +174,15 @@ function readRoute(): Route {
   const id = q.get("project") || q.get("machine") || ""
   if (page === "tasks") {
     const section = q.get("panel")
+    if (section === "history")
+      return {
+        page,
+        id,
+        section,
+        revision: /^[1-9][0-9]{0,12}$/.test(q.get("revision") || "")
+          ? Number(q.get("revision"))
+          : undefined,
+      }
     if (section === "features") return { page, id, section, feature: q.get("feature") || undefined }
     return {
       page,
@@ -180,6 +199,7 @@ function remember(route: Route, replace = false) {
   const query = routeParams()
   for (const k of [
     "project",
+    "revision",
     "screen",
     "task",
     "feature",
@@ -211,6 +231,7 @@ function remember(route: Route, replace = false) {
       )
     )
       query.delete(name)
+  if (route.revision) query.set("revision", String(route.revision))
   if (route.feature) query.set("feature", route.feature)
   if (route.task) query.set("task", route.task)
   query.set("page", route.page)
@@ -329,6 +350,7 @@ function App() {
     if (
       __PREVIEW__ ||
       route.section === "verification" ||
+      route.section === "history" ||
       !["setup", "tasks"].includes(page) ||
       state !== "full"
     )
@@ -627,6 +649,12 @@ function App() {
     await perform(owner, a, target)
   }
   const openProject = (row: ProjectRow) => {
+    if ((!row.host.Online || row.host.RecordProblem) && row.host.Records?.[row.project.ID]) {
+      const target: Route = { page: "tasks", id: row.key, section: "history" }
+      setRoute(target)
+      remember(target)
+      return
+    }
     if (
       row.active ||
       !row.host.Online ||
@@ -670,11 +698,13 @@ function App() {
       prefer("")
       if (
         page === "tasks" &&
-        (route.section === "features" || route.section === "verification") &&
+        (route.section === "features" ||
+          route.section === "verification" ||
+          route.section === "history") &&
         route.id === "sample~demo-01" &&
         scene !== "new"
       ) {
-        if (scene === "empty" && next.Plan) {
+        if (scene === "empty" && next.Plan && route.section !== "history") {
           next.Plan.Features = []
           if (route.section === "verification") next.Tasks = []
           const target: Route = { page, id: route.id, section: route.section }
@@ -855,8 +885,9 @@ function App() {
       page === "integrations" ||
       (!unavailable &&
         (page === "machine" ||
-          (projectDetail && current?.active) ||
+          (projectDetail && (current?.active || route.section === "history")) ||
           ((page === "team" || page === "setup") && !current))))
+  const historyOpen = page === "tasks" && !!current && route.section === "history"
   const section = page === "team" ? "team" : page === "setup" ? "setup" : route.section || "tasks"
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -871,7 +902,18 @@ function App() {
     chosen,
   ])
   const selectProjectSection = (next: ProjectSection | "setup") => {
-    if (next === section && !route.feature) return
+    if (next === section && !route.feature && !route.revision) return
+    if (
+      historyOpen &&
+      next !== "history" &&
+      !current!.active &&
+      owner?.Online &&
+      !owner.RecordProblem &&
+      next === "tasks"
+    ) {
+      openProject(current!)
+      return
+    }
     const target: Route = {
       page: next === "setup" || next === "team" ? next : "tasks",
       id: route.id,
@@ -1064,7 +1106,7 @@ function App() {
                 Back to {sectionOf(page)}
               </Button>
             </div>
-          ) : projectDetail && !current?.active ? (
+          ) : projectDetail && !current?.active && route.section !== "history" ? (
             <div className="grid justify-items-start gap-4">
               <h1>{current!.project.Name}</h1>
               <p>{current!.project.Goal}</p>
@@ -1097,7 +1139,15 @@ function App() {
               </Button>
             </div>
           ) : (
-            <div key={page === "machine" ? s.ID : s.ID + ":" + s.Phase + ":" + s.Current.ID}>
+            <div
+              key={
+                historyOpen
+                  ? route.id
+                  : page === "machine"
+                    ? s.ID
+                    : s.ID + ":" + s.Phase + ":" + s.Current.ID
+              }
+            >
               {page === "machine" ? (
                 <MachineDetails
                   key={s.ID + (__PREVIEW__ ? state : "")}
@@ -1130,6 +1180,7 @@ function App() {
                               { id: "features", label: "Features" },
                               { id: "tasks", label: "Tasks" },
                               { id: "verification", label: "Verification" },
+                              { id: "history", label: "History" },
                               { id: "pipeline", label: "Development pipeline" },
                               { id: "team", label: "Team" },
                               { id: "resources", label: "Resources" },
@@ -1139,8 +1190,24 @@ function App() {
                     />
                   }
                 >
-                  {runtimeNotices}
-                  {page === "team" ? (
+                  {!historyOpen && runtimeNotices}
+                  {historyOpen ? (
+                    <ProjectHistory
+                      key={current!.host.Records?.[current!.project.ID]?.ID || current!.key}
+                      row={current!}
+                      revision={route.revision}
+                      request={request}
+                      state={state}
+                      select={(revision) => {
+                        const target = { ...route, revision }
+                        setRoute(target)
+                        const q = routeParams()
+                        if (revision) q.set("revision", String(revision))
+                        else q.delete("revision")
+                        writeRouteParams(q)
+                      }}
+                    />
+                  ) : page === "team" ? (
                     <TeamEditor {...props} version={catalog.Version} save={saveTeam} />
                   ) : page === "setup" ? (
                     <Setup
