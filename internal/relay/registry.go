@@ -56,5 +56,6 @@ func (h *hub) revoke(id string) error {
 		return errors.New("Could not remove the registration.")
 	}
 	delete(h.machines, id)
+	h.bots.drop(func(k botScope) bool { return k.Machine == id })
 	return nil
 }

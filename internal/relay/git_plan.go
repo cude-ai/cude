@@ -62,6 +62,7 @@ func (old board) permitsGitSettings(next board, change recordChange) bool {
 }
 
 type gitProposal struct {
+	generation      uint64
 	Policy          gitPolicy `json:"policy"`
 	Machine         string    `json:"machine"`
 	Project         string    `json:"project"`
@@ -157,34 +158,35 @@ func (h *hub) gitCandidate(machineID, project, task string, version uint64, revi
 
 // Re-read the pinned branch using the current organization grant. No patch,
 // provider credentials or file contents are returned to the calling client.
-func (h *hub) planGit(parent context.Context, machineID, project, task string, version uint64, revision string) (any, error) {
+func (h *hub) planGit(parent context.Context, machineID, project, task string, version uint64, revision string) (gitProposal, error) {
 	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	p, t, plan, err := h.gitCandidate(machineID, project, task, version, revision)
 	if err != nil {
-		return nil, err
+		return gitProposal{}, err
 	}
 	b := h.integrations
 	var a Action
 	access, err := b.repositoryAccess(ctx, plan, []string{p.Repository}, &a)
 	if err != nil || len(a.Sources) != 1 {
-		return nil, invalidConnection
+		return gitProposal{}, invalidConnection
 	}
 	src := a.Sources[0]
 	snap, err := b.readSnapshot(ctx, src, access[src.Provider], t.Workspace.CheckoutRequest, a.grantGeneration)
 	if err != nil {
-		return nil, unreadableSource
+		return gitProposal{}, unreadableSource
 	}
 	if snap.Commit != p.Base {
-		return nil, movedCheckout
+		return gitProposal{}, movedCheckout
 	}
 	if _, err = verifiedReplacements(t, snap); err != nil {
-		return nil, err
+		return gitProposal{}, err
 	}
 	current, _, _, err := h.gitCandidate(machineID, project, task, version, revision)
 	if err != nil || current.Fingerprint != p.Fingerprint || a.grantGeneration != b.generation.Load() || ctx.Err() != nil {
-		return nil, versionConflict
+		return gitProposal{}, versionConflict
 	}
+	p.generation = a.grantGeneration
 	return p, nil
 }
 

@@ -21,6 +21,7 @@ The client discovers typed arguments with `tools/list`. Prefix each name below w
 | Read only | Review work and track progress | `team`, `tasks`, `task`, `features`, `verification`, [`git_plan`](git-planning.md), `approvals`, `knowledge`, `history`, `metrics` |
 | Development | Manage work | `open_project`, `add_task`, `edit_task`, `suggest_tasks`, `resolve_suggestion`, `request_changes`, `save_feature`, `check_requests`, `set_workflow` |
 | Development | Work with a Runner | `run_task`, `ask_agent`, `stop_job`, `next_model`, `refresh_auth` |
+| Management (Admin only) | Verify a provisioned sandbox bot with an approved plan fingerprint | [`git_preflight`](bot-preflight.md) |
 | Management (Admin only) | Configure projects and machines | `plan_project`, `install_project`, `project_status`, `save_reference`, `project_policy`, `manage_cli` |
 | Management (Admin only) | Configure agents and teams | `save_agent`, `assign_agent`, `save_workflow`, `set_team` |
 

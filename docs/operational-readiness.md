@@ -11,6 +11,7 @@ Cude remains a developer preview. Run these checks on a disposable test host, wi
 | Update and restart | The test removes the isolated copy and starts the original installation through the CLI update path. It checks the same history before and after reconnecting the original Runner. The CLI test simulates failed and interrupted Compose commands, checks the original source pointer and private settings and exercises the following successful update. |
 | Access | Verify the old admin link is invalid and one revoked Runner cannot reconnect or read records. Verify OIDC membership and expiry against the local test issuer. |
 | Compatibility | Exercise existing boards without knowledge, ID collisions across Runners, same-board retries, stale grants and disabled legacy actions. The Hub rejects revisions that remove or rewrite saved project references. |
+| Sandbox bot | Check approved revisions with a dedicated identity. The private control socket and read-only HTTP fixtures cover the automated checks. Record [live sandbox evidence](bot-preflight.md) separately before enabling any writes. |
 | Provider failures | Use simulated tools and HTTP fixtures for quota fallback, failed authentication, invalid responses, stale decisions and partial merges. Never use customer repositories or accounts. |
 
 Run from a clean checkout with the Node and Go versions from CI, Docker Compose v2 and a dedicated Docker context.

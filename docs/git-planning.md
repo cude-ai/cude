@@ -28,6 +28,10 @@ Use a Management token owned by an administrator on the PostgreSQL Hub. Call `cu
 
 Branch names include a hash of the Runner, project, repository and destination. Task branches include the approved revision. Feature branches include the scope revision. Proposals can change as task workspaces are added. Refresh before review. No existing request or feature decision is modified. For multi-repository work, inspect each task against its own source. A preview never establishes that a feature branch exists, a provider permits the operation or a merge is safe.
 
+## Sandbox identity and protection checks
+
+0.19.0-preview.2 adds [Cude Bot preflight](bot-preflight.md). On a managed Hub, an operator can provision a temporary read-only GitHub App or GitLab project bot binding. The CLI and Management MCP clients can check the current proposal fingerprint against provider evidence. No repository write is enabled.
+
 ## Remaining 0.19 acceptance work
 
 - Verify a distinct GitHub App installation and GitLab service identity against designated disposable repositories. Keep current read-only connections unchanged. Verify least privilege, service identity, protected branches, credential renewal, revocation and independent reviews.
@@ -35,4 +39,4 @@ Branch names include a hash of the Runner, project, repository and destination. 
 - Exercise review replies, conflict recovery, changed request heads and partial completion across repositories. Require fresh authorization and provider checks against the exact reviewed manifest before any bot merge.
 - Keep the existing verified-completion rules. A successful request, local commit or approval cannot complete the feature. Downstream operations remain exclusively with the project owner.
 
-The local Git test uses an empty temporary repository with no remotes. HTTP tests use synthetic GitHub and GitLab responses. These tests do not certify live write access.
+The local Git test uses two independent working copies and a temporary bare repository with file-only transport. It compares native patch application with reconstructed files under identical commit metadata, retries the same push and checks that a conflicting push leaves the destination and reviewer commit unchanged. HTTP tests use synthetic GitHub and GitLab responses. These tests do not certify live write access.

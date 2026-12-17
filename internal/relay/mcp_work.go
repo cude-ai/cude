@@ -247,6 +247,13 @@ func (t mcpTools) addWork() {
 }
 
 func (t mcpTools) addManagement() {
+	tool(t, "git_preflight", "Check the operator-provisioned sandbox bot, protected destination and review rules against a fresh cude_git_plan fingerprint. Admin only. Does not authorize or perform Git writes.", true, func(ctx context.Context, q gitPreflightInput) (any, error) {
+		principal, ok := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
+		if !ok || principal.scope != "manage" || principal.actor.Role != adminRole {
+			return nil, errToolFields
+		}
+		return t.h.gitPreflight(ctx, q, principal.actor, principal.id)
+	})
 	tool(t, "plan_project", "Use new to leave the current board. Then use ready (template api or worker), connected (shared resource keys) or explore. Use back to discard a proposal or recommend with a model ID to request advice.", false, func(ctx context.Context, q struct {
 		machineInput
 		Version   uint64   `json:"version"`

@@ -30,6 +30,7 @@ type machine struct {
 	stopRef         string
 }
 type hub struct {
+	bots             botStore
 	records          *recordStore
 	access           *accessStore
 	pairActor        Actor
@@ -59,6 +60,7 @@ func newHub(dir string) *hub {
 	if h.catalogErr == nil {
 		h.access, h.catalogErr = openAccess(dir)
 		h.integrations.access = h.access
+		h.integrations.bots = &h.bots
 	}
 	return h
 }

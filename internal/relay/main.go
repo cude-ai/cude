@@ -234,6 +234,9 @@ func validURL(raw string) bool {
 }
 func Run() error {
 	args := os.Args
+	if len(args) == 3 && args[1] == "bot-control" {
+		return runBotControl(botSocket, args[2], os.Stdin, os.Stdout)
+	}
 	if len(args) > 1 && (managedStart(args) || args[1] == "update" || args[1] == "agent" || (args[1] == "hub" && len(args) > 2 && !strings.HasPrefix(args[2], "-")) || (args[1] == "runner" && len(args) > 2 && (args[2] == "install" || args[2] == "update"))) {
 		return manage(args[1:])
 	}
@@ -359,6 +362,11 @@ func Run() error {
 				return err
 			}
 			defer os.Remove(containerKey)
+			control, err := h.startBotControl(botSocket)
+			if err != nil {
+				return err
+			}
+			defer control.Close()
 		}
 		l, err := net.Listen("tcp", fmt.Sprintf("%s:%d", bind, o.Port))
 		if err != nil {

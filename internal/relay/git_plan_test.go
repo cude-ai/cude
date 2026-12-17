@@ -120,41 +120,47 @@ func TestGitPatchReplay(t *testing.T) {
 	}
 }
 
+func mockPlanProvider(t *testing.T, provider string) (*hub, State, *SourceSnapshot, *string, *string, *bool) {
+	t.Helper()
+	h := integrationFixture(t)
+	s, src := gitFixture(t, provider+":1")
+	h.machines[s.ID] = &machine{State: s, seen: time.Now()}
+	b := h.integrations
+	x := connection{Config: b.settings[provider].fingerprint(), Auth: credentials{Access: "demo-access"}, selection: selection{Resources: []Resource{{"1", "org", "lib"}}, Selected: []string{"1"}, Checked: time.Now()}}
+	if err := b.put(provider, x, true); err != nil {
+		t.Fatal(err)
+	}
+	commit := src.Commit
+	data := src.Files[0].Content
+	tree := strings.Repeat("f", 40)
+	invalidate := false
+	b.client.Transport = providerTransport(func(r *http.Request) string {
+		if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer demo-access" {
+			t.Fatal("unexpected provider operation")
+		}
+		blob := fmt.Sprintf("%x", sha1.Sum([]byte(fmt.Sprintf("blob %d\x00%s", len(data), data))))
+		switch u := r.URL.RequestURI(); u {
+		case "/repositories/1/branches/main", "/api/v4/projects/1/repository/branches/main":
+			return fmt.Sprintf(`{"name":"main","commit":{"id":%q,"sha":%q,"commit":{"tree":{"sha":%q}}}}`, commit, commit, tree)
+		case "/repositories/1/git/trees/" + tree + "?recursive=1":
+			return fmt.Sprintf(`{"sha":%q,"tree":[{"path":"src/lib.go","type":"blob","mode":"100644","sha":%q}]}`, tree, blob)
+		case "/repositories/1/git/blobs/" + blob, "/api/v4/projects/1/repository/files/src%2Flib.go?ref=" + commit:
+			if invalidate {
+				b.generation.Add(1)
+			}
+			return fmt.Sprintf(`{"file_path":"src/lib.go","blob_id":%q,"commit_id":%q,"encoding":"base64","content":%q,"size":%d,"sha":%q}`, blob, commit, base64.StdEncoding.EncodeToString([]byte(data)), len(data), blob)
+		default:
+			t.Fatal("unintended endpoint", u)
+		}
+		return ""
+	})
+
+	return h, s, src, &commit, &data, &invalidate
+}
 func TestGitPlanReadOnlyProviders(t *testing.T) {
 	for _, provider := range []string{"github", "gitlab"} {
 		t.Run(provider, func(t *testing.T) {
-			h := integrationFixture(t)
-			s, src := gitFixture(t, provider+":1")
-			h.machines[s.ID] = &machine{State: s, seen: time.Now()}
-			b := h.integrations
-			x := connection{Config: b.settings[provider].fingerprint(), Auth: credentials{Access: "demo-access"}, selection: selection{Resources: []Resource{{"1", "org", "lib"}}, Selected: []string{"1"}, Checked: time.Now()}}
-			if err := b.put(provider, x, true); err != nil {
-				t.Fatal(err)
-			}
-			commit := src.Commit
-			data := src.Files[0].Content
-			tree := strings.Repeat("f", 40)
-			invalidate := false
-			b.client.Transport = providerTransport(func(r *http.Request) string {
-				if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer demo-access" {
-					t.Fatal("unexpected provider operation")
-				}
-				blob := fmt.Sprintf("%x", sha1.Sum([]byte(fmt.Sprintf("blob %d\x00%s", len(data), data))))
-				switch u := r.URL.RequestURI(); u {
-				case "/repositories/1/branches/main", "/api/v4/projects/1/repository/branches/main":
-					return fmt.Sprintf(`{"name":"main","commit":{"id":%q,"sha":%q,"commit":{"tree":{"sha":%q}}}}`, commit, commit, tree)
-				case "/repositories/1/git/trees/" + tree + "?recursive=1":
-					return fmt.Sprintf(`{"sha":%q,"tree":[{"path":"src/lib.go","type":"blob","mode":"100644","sha":%q}]}`, tree, blob)
-				case "/repositories/1/git/blobs/" + blob, "/api/v4/projects/1/repository/files/src%2Flib.go?ref=" + commit:
-					if invalidate {
-						b.generation.Add(1)
-					}
-					return fmt.Sprintf(`{"file_path":"src/lib.go","blob_id":%q,"commit_id":%q,"encoding":"base64","content":%q,"size":%d,"sha":%q}`, blob, commit, base64.StdEncoding.EncodeToString([]byte(data)), len(data), blob)
-				default:
-					t.Fatal("unintended endpoint", u)
-				}
-				return ""
-			})
+			h, s, src, commit, data, invalidate := mockPlanProvider(t, provider)
 			key := mintMCP(t, h, "read")
 			handler := h.handler()
 			call := func() string {
@@ -164,17 +170,17 @@ func TestGitPlanReadOnlyProviders(t *testing.T) {
 			if !strings.Contains(result, `"writesEnabled":false`) || !strings.Contains(result, "sourceBranch") || strings.Contains(result, "demo-access") || strings.Contains(result, "package lib") {
 				t.Fatal("bad plan", result[:min(200, len(result))])
 			}
-			commit = strings.Repeat("b", 40)
+			*commit = strings.Repeat("b", 40)
 			if strings.Contains(call(), "sourceBranch") {
 				t.Fatal("branch moved")
 			}
-			commit = src.Commit
-			data = "different data"
+			*commit = src.Commit
+			*data = "different data"
 			if strings.Contains(call(), "sourceBranch") {
 				t.Fatal("wrong content")
 			}
-			data = src.Files[0].Content
-			invalidate = true
+			*data = src.Files[0].Content
+			*invalidate = true
 			if strings.Contains(call(), "sourceBranch") {
 				t.Fatal("stale grant")
 			}
@@ -242,46 +248,101 @@ func TestGitPlanningPermit(t *testing.T) {
 	}
 }
 
-// Exercise the generated branch and approved patch against a private local
-// repository only. This test never uses a network remote or user Git settings.
+// Two disposable working copies share a local bare repository. Git can
+// only use file transport and cannot read system or operator configuration.
 func TestGitPlanDisposableRepository(t *testing.T) {
-	git, err := exec.LookPath("git")
-	if err != nil {
+	git, e := exec.LookPath("git")
+	if e != nil {
 		t.Skip("git unavailable")
 	}
-	dir := t.TempDir()
-	run := func(input string, args ...string) string {
+	root := t.TempDir()
+	execute := func(dir, stdin string, success bool, args ...string) string {
 		cmd := exec.CommandContext(t.Context(), git, args...)
 		cmd.Dir = dir
-		cmd.Env = []string{"HOME=" + dir, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=Cude Bot", "GIT_AUTHOR_EMAIL=cude@example.invalid", "GIT_COMMITTER_NAME=Cude Bot", "GIT_COMMITTER_EMAIL=cude@example.invalid"}
-		cmd.Stdin = strings.NewReader(input)
-		data, e := cmd.CombinedOutput()
-		if e != nil {
-			t.Fatal(e, string(data))
+		cmd.Env = []string{
+			"HOME=" + root, "GIT_CONFIG_NOSYSTEM=1",
+			"GIT_CONFIG_GLOBAL=/dev/null",
+			"GIT_ALLOW_PROTOCOL=file",
+			"GIT_TERMINAL_PROMPT=0",
+			"GIT_AUTHOR_NAME=Cude Bot",
+			"GIT_COMMITTER_NAME=Cude Bot",
+			"GIT_AUTHOR_EMAIL=cude@example.invalid",
+			"GIT_COMMITTER_EMAIL=cude@example.invalid",
+			"GIT_AUTHOR_DATE=2026-01-03T01:02:03Z",
+			"GIT_COMMITTER_DATE=2026-01-03T01:02:03Z",
 		}
-		return strings.TrimSpace(string(data))
+		cmd.Stdin = strings.NewReader(stdin)
+		out, err := cmd.CombinedOutput()
+		if success != (err == nil) {
+			t.Fatalf("git %s: %v %s", args[0], err, out)
+		}
+		return strings.TrimSpace(string(out))
 	}
-	s, src := gitFixture(t, "github:1")
-	run("", "init", "-b", "main", "--template=")
-	if e := writeSources(dir, src.Files); e != nil {
+	remote := filepath.Join(root, "review.git")
+	first := filepath.Join(root, "first")
+	second := filepath.Join(root, "second")
+	execute(root, "", true, "init", "--bare", "--template=", "--initial-branch=main", remote)
+	execute(root, "", true, "clone", "--template=", remote, first)
+	s, snapshot := gitFixture(t, "github:1")
+	if e := writeSources(first, snapshot.Files); e != nil {
 		t.Fatal(e)
 	}
-	run("", "add", "src/lib.go")
-	run("", "commit", "-m", "Baseline")
+	execute(first, "", true, "add", "src/lib.go")
+	execute(first, "", true, "commit", "-m", "Fixture baseline")
+	execute(first, "", true, "push", "origin", "HEAD:refs/heads/main")
+	execute(root, "", true, "clone", "--template=", remote, second)
+	snapshot.Commit = execute(first, "", true, "rev-parse", "HEAD")
 	task := &s.Tasks[0]
-	task.Workspace.Commit = run("", "rev-parse", "HEAD")
+	task.Workspace.Commit = snapshot.Commit
 	task.Workspace.Revision = task.revision()
 	task.ApprovedRevision = task.revision()
 	task.Check.Revision = task.revision()
-	p, _, e := s.gitCandidate("first", "one", 1, task.ApprovedRevision)
-	if e != nil {
-		t.Fatal(e)
+	plan, _, err := s.gitCandidate("first", "one", 1, task.ApprovedRevision)
+	if err != nil {
+		t.Fatal(err)
 	}
-	run("", "switch", "-c", p.Branch, p.Base)
-	run(task.Code, "apply", "--index", "-")
-	run("", "commit", "-m", p.CommitMessage)
-	result, e := os.ReadFile(filepath.Join(dir, "src/lib.go"))
-	if e != nil || digest(string(result)) != task.Check.Files["src/lib.go"] || run("", "rev-parse", "main") != p.Base || run("", "remote") != "" {
-		t.Fatal("invalid commit")
+	files, err := verifiedReplacements(*task, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := "refs/heads/" + plan.Branch
+	proposed := func(dir string) string {
+		execute(dir, "", true, "switch", "-c", plan.Branch, plan.Base)
+		if dir == first {
+			execute(dir, task.Code, true, "apply", "--index", "-")
+		} else {
+			if e := writeSources(dir, files); e != nil {
+				t.Fatal(e)
+			}
+			execute(dir, "", true, "add", "--", files[0].Path)
+		}
+		result, e := os.ReadFile(filepath.Join(dir, files[0].Path))
+		if e != nil || digest(string(result)) != task.Check.Files[files[0].Path] {
+			t.Fatal("unapproved file content")
+		}
+		execute(dir, "", true, "commit", "-m", plan.CommitMessage)
+		return execute(dir, "", true, "rev-parse", "HEAD")
+	}
+	// Compare native patch application with the Hub reconstruction under identical metadata.
+	id := proposed(first)
+	if id != proposed(second) {
+		t.Fatal("different replay commit")
+	}
+	execute(first, "", true, "push", "origin", "HEAD:"+ref)
+	execute(second, "", true, "push", "origin", "HEAD:"+ref)
+	if id != execute(remote, "", true, "rev-parse", ref) {
+		t.Fatal("replay changed head")
+	}
+	// A conflicting second attempt must leave both the reviewer and main untouched.
+	execute(second, "", true, "commit", "--allow-empty", "-m", "Independent review")
+	execute(second, "", true, "push", "origin", "HEAD:"+ref)
+	current := execute(second, "", true, "rev-parse", "HEAD")
+	execute(first, "", true, "commit", "--allow-empty", "-m", "Stale second author")
+	execute(first, "", false, "push", "origin", "HEAD:"+ref)
+	if current != execute(remote, "", true, "rev-parse", ref) || plan.Base != execute(remote, "", true, "rev-parse", "main") {
+		t.Fatal("protected head overwritten")
+	}
+	if execute(remote, "", true, "rev-list", "--count", ref) != "3" {
+		t.Fatal("unexpected commit count")
 	}
 }
