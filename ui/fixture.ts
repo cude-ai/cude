@@ -234,6 +234,7 @@ export function fixture(): Machine {
       SupportsProjectStatus: true,
       SupportsFeatures: true,
       SupportsWorkspaces: true,
+      SupportsDependencies: true,
       SupportsEvaluation: true,
       SupportsWorkflows: true,
       SupportsAgents: true,
@@ -516,6 +517,8 @@ export function simulate(
         ID: String(s.Tasks.length + 1),
         Title: a.Text || s.Ideas[0]?.Title || "New task",
         Output: a.Output,
+        DependsOn: a.DependsOn,
+        DependencyReady: false,
         Workspace: undefined,
         Check: undefined,
         Criteria: a.Criteria || s.Ideas[0]?.Criteria || "",
@@ -530,6 +533,8 @@ export function simulate(
       if (t) {
         Object.assign(t, {
           Output: a.Output,
+          DependsOn: a.DependsOn,
+          DependencyReady: false,
           Workspace: undefined,
           Code: "",
           Check: undefined,

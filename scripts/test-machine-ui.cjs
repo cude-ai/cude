@@ -2,7 +2,7 @@ const { readFileSync } = require("node:fs")
 const { strict: assert } = require("node:assert")
 const { JSDOM, VirtualConsole } = require("jsdom")
 const wait = (ms = 55) => new Promise((resolve) => setTimeout(resolve, ms))
-const preview = readFileSync("ui/preview/cude-DR19-v1.0.html", "utf8")
+const preview = readFileSync("ui/preview/cude-DR20-v1.0.html", "utf8")
 const hosted = readFileSync("ui/dist/index.html", "utf8").replace(
   '<script src="/app.js"></script>',
   () => "<script>" + readFileSync("ui/dist/app.js", "utf8") + "</script>",
@@ -50,7 +50,7 @@ async function test(offline, width, theme, entry = "machine") {
   const dom = new JSDOM(offline ? preview : hosted, {
     virtualConsole: logger,
     url: offline
-      ? "file:///cude-DR19-v1.0.html" +
+      ? "file:///cude-DR20-v1.0.html" +
         (entry === "machine"
           ? "#page=machine&machine=build&panel=auth"
           : entry === "landing"

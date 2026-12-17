@@ -265,6 +265,10 @@ export function TaskWorkspace({
   const chat = !!current && route.get("inspect") === "conversation"
   const solo = !!current && (!split || code)
   const blocker = rows.find((t) => ["review", "waiting", "running"].includes(t.Status))
+  const missing = (task: Task) =>
+    (task.DependsOn || []).filter(
+      (id) => !tasks.some((other) => other.ID === id && other.DependencyReady),
+    )
   const complete = rows.filter((t) => t.Status === "accepted").length
   const full = tasks.length >= 30
   const requestFocus = (id: string) =>
@@ -531,6 +535,37 @@ export function TaskWorkspace({
           <TaskConversation task={t} s={s} locked={locked} go={go} form={conversation(t)} />
         ) : (
           <div className="mt-4 grid min-w-0 gap-4">
+            {!!t.DependsOn?.length && !code && (
+              <section className="grid gap-2 rounded-lg border p-3" aria-label="Task prerequisites">
+                <div className={between}>
+                  <h3 className="text-sm font-semibold">Prerequisites</h3>
+                  <Tag v={missing(t).length ? "warning" : "success"}>
+                    {t.DependsOn.length - missing(t).length} of {t.DependsOn.length} ready
+                  </Tag>
+                </div>
+                {t.DependsOn.map((id) => {
+                  const parent = rows.find((item) => item.ID === id)
+                  return parent ? (
+                    <button
+                      className="flex min-h-10 items-center justify-between gap-2 rounded-md p-1 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                      key={id}
+                      type="button"
+                      onClick={() => move(id, listMode)}
+                    >
+                      <span>
+                        #{parent.number} · {parent.Title}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1">
+                        {parent.DependencyReady ? "Ready" : "Waiting"}
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </span>
+                    </button>
+                  ) : (
+                    <p key={id}>Task unavailable</p>
+                  )
+                })}
+              </section>
+            )}
             <Acceptance task={t} />
             {t.Decision && !review && t.Status !== "accepted" && (
               <section>
@@ -662,7 +697,12 @@ export function TaskWorkspace({
                       capacity returns.
                     </p>
                   )}
-                  {unavailable ? (
+                  {missing(t).length ? (
+                    <p>
+                      Each prerequisite needs an approved draft with passing checks before this task
+                      can start.
+                    </p>
+                  ) : unavailable ? (
                     <>
                       <p>Finish task #{blocker!.number} before starting this task.</p>
                       <div>
@@ -874,9 +914,11 @@ export function TaskWorkspace({
                                 ? "Resume"
                                 : t.Status === "running"
                                   ? "View progress"
-                                  : blocker
-                                    ? "Waiting for #" + blocker.number
-                                    : "Run agents"}
+                                  : missing(t).length
+                                    ? "Waiting for prerequisites"
+                                    : blocker
+                                      ? "Waiting for #" + blocker.number
+                                      : "Run agents"}
                         <ChevronRight className="size-4" />
                       </span>
                     ),
@@ -983,6 +1025,16 @@ function TaskDialog({
   }[panel]
   const [title, desc] = copy
   const editing = panel === "edit" ? current : undefined
+  const [dependencies, setDependencies] = useState<string[]>(() => editing?.DependsOn || [])
+  const options = (s.Tasks || []).filter((task) => task.ID !== editing?.ID)
+  const wouldCycle = (task: Task, seen = new Set<string>()): boolean => {
+    if (task.ID === editing?.ID) return true
+    if (seen.has(task.ID)) return false
+    seen.add(task.ID)
+    return (task.DependsOn || []).some((id) =>
+      s.Tasks.some((parent) => parent.ID === id && wouldCycle(parent, seen)),
+    )
+  }
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (locked || changed || (panel === "run" && !current?.Output && source.blocked)) return
@@ -1000,6 +1052,7 @@ function TaskDialog({
           Priority: field("priority"),
           Output: s.SupportsEvaluation ? (field("output") as Task["Output"]) : undefined,
           Criteria: field("criteria"),
+          DependsOn: s.SupportsDependencies ? dependencies : undefined,
         }))
       )
         return
@@ -1105,6 +1158,59 @@ function TaskDialog({
                   <option value="P3">P3 Low</option>
                 </NativeSelect>
               </label>
+              {s.SupportsDependencies && !!options.length && (
+                <details className="grid min-w-0 gap-3">
+                  <summary className="cursor-pointer py-2 font-medium">
+                    Prerequisites ({dependencies.length})
+                  </summary>
+                  <p className="mb-3">
+                    Select required tasks. Each draft needs approval and passing checks.
+                  </p>
+                  <ListTable
+                    label="Available prerequisites"
+                    rows={options}
+                    rowKey={(task) => task.ID}
+                    searchText={(task) => task.Title}
+                    filters={[
+                      {
+                        label: "Prerequisite status",
+                        all: "All statuses",
+                        value: (task) => (task.DependencyReady ? "Ready" : "Waiting"),
+                      },
+                    ]}
+                    columns={[
+                      {
+                        title: "Required task",
+                        cell: (task) => (
+                          <label className="flex min-h-9 items-center gap-2">
+                            <Checkbox
+                              checked={dependencies.includes(task.ID)}
+                              disabled={wouldCycle(task)}
+                              onCheckedChange={(value) =>
+                                setDependencies((prev) =>
+                                  value === true
+                                    ? [...prev, task.ID]
+                                    : prev.filter((id) => id !== task.ID),
+                                )
+                              }
+                            />
+                            {task.Title}
+                          </label>
+                        ),
+                      },
+                      {
+                        title: "Status",
+                        cell: (task) =>
+                          wouldCycle(task)
+                            ? "Would create a cycle"
+                            : task.DependencyReady
+                              ? "Ready"
+                              : "Waiting",
+                      },
+                    ]}
+                  />
+                </details>
+              )}
             </>
           ) : panel === "suggest" ? (
             <>

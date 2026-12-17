@@ -134,6 +134,43 @@ def check_directory(first_id, second_id):
     return query, records
 
 
+def check_parallel(first_id, second_id):
+    catalog = api("workspace")["Catalog"]
+    states = {m["State"]["ID"]: m["State"] for m in api("workspace")["Machines"]}
+    profile = next(p for p in states[second_id]["Models"] if p["ID"] == "codex")
+    for op in ("assign", "configure"):
+        catalog = api("agents", Op=op, Version=catalog["Version"], Machine=second_id,
+                      AgentID="developer", Profiles=[] if op == "assign" else [profile])
+    action(first_id, "setWorkflow", WorkflowID="solo", WorkflowRevision=1)
+    jobs = []
+    for host in (first_id, second_id):
+        state = action(host, "add", Text="Independent document", Output="document", Priority="P2")
+        task = state["Tasks"][-1]
+        jobs.append(dict(Machine=host, Version=state["Version"], Op="task", TaskID=task["ID"],
+                         PlanID=state["Current"]["ID"], CatalogVersion=catalog["Version"]))
+    for job in jobs:
+        assert api("action", **job)
+    wait_for(lambda ms: all(m["State"]["Busy"] for m in ms))
+    try:
+        api("action", **jobs[0])
+    except urllib.error.HTTPError as err:
+        assert err.code == 409
+    else:
+        raise AssertionError("A busy slot accepted a second task")
+    machines = wait_for(lambda ms: all(not m["Pending"] and not m["State"]["Busy"] for m in ms))
+    for job in jobs:
+        m = next(m for m in machines if m["State"]["ID"] == job["Machine"])
+        assert not m.get("RecordProblem") and not m["State"]["Error"]
+        result = m["State"]["Tasks"][-1]
+        assert result["ID"] == job["TaskID"] and result["Status"] == "review"
+        assert result["Check"]["Status"] == "pass"
+        ref = m["Records"][job["PlanID"]]
+        change = api("records", Machine=job["Machine"], ID=ref["ID"], Project=job["PlanID"])["Entries"][0]["Change"]
+        assert change["Generation"] == 1 and change["StartedAt"] and change["FinishedAt"]
+    print("PASS simultaneous isolated tasks, one slot per Runner and durable completion times")
+    return catalog
+
+
 def join(directory, name, pair=True):
     code = api("code") if pair else None
     proc = subprocess.Popen([str(exe), "runner", "join", "--hub", base, "--name", name,
@@ -193,6 +230,7 @@ try:
 [ "$1" = login ] && { echo Logged in using ChatGPT; exit 0; }
 input=$(/bin/cat)
 case "$input" in
+ *'Independent document'*) /bin/sleep 4; echo '{"text":"Reviewed","code":"Decision and rationale.","ok":true}' ;;
  *'Simulate unavailable connection'*) exit 7 ;;
  *'Add stock filter'*) echo '{"answer":"Check the stock boundary."}' ;;
  *) exit 1 ;;
@@ -227,6 +265,8 @@ esac
         if node:
             second_id = next(m["State"]["ID"] for m in machines if m["State"]["Name"] == "second")
             query, records = check_directory(machine_id, second_id)
+            catalog = check_parallel(machine_id, second_id)
+            records = api("records", **query)
         else:
             print("SKIP organization directory test requires Node.js 22+ on the host")
         for p in [first, second]:

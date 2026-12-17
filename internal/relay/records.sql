@@ -12,6 +12,18 @@ CREATE TABLE IF NOT EXISTS cude_projects (
     PRIMARY KEY (organization, project),
     UNIQUE (organization, machine, local_id)
 );
+CREATE TABLE IF NOT EXISTS cude_slots (
+    organization text NOT NULL,
+    machine text NOT NULL,
+    generation bigint NOT NULL CHECK (generation > 0),
+    project text NOT NULL,
+    task text NOT NULL,
+    started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    expires_at timestamptz NOT NULL,
+    finished_at timestamptz,
+    PRIMARY KEY (organization, machine),
+    FOREIGN KEY (organization, project) REFERENCES cude_projects(organization, project)
+);
 CREATE TABLE IF NOT EXISTS cude_revisions (
     organization text NOT NULL,
     project text NOT NULL,

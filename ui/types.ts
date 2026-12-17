@@ -84,6 +84,8 @@ export type TaskTurn = {
 export type Checkout = { Repository: string; Branch: string; Paths: string[] }
 export type OutputKind = "" | "document" | "report"
 export type Task = Idea & {
+  DependsOn?: string[]
+  DependencyReady?: boolean
   Output?: OutputKind
   DraftRevision?: string
   Check?: { Revision: string; Status: string; Label: string }
@@ -130,6 +132,7 @@ export type Machine = {
   State: State
 }
 export type State = {
+  SupportsDependencies?: boolean
   SupportsEvaluation?: boolean
   Evaluation?: Evaluation
   ID: string
@@ -170,6 +173,7 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  DependsOn?: string[]
   Output?: OutputKind
   Checkout?: Checkout
   DraftRevision?: string

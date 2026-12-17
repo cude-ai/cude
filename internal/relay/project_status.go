@@ -36,6 +36,9 @@ func (s State) readOnlyProject() bool {
 
 // Apply the same restrictions to a submitted command and to its execution.
 func (s State) validateProjectAction(a Action) error {
+	if err := s.validateDependencies(a); err != nil {
+		return err
+	}
 	if a.Output != "" && (!s.SupportsEvaluation || (a.Op != "add" && a.Op != "edit") || (a.Output != "document" && a.Output != "report")) {
 		return versionConflict
 	}
