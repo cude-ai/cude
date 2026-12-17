@@ -26,7 +26,7 @@ func TestOrganizationProjectIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	stats := s.Projects[0].Stats
-	if stats == nil || stats.Total != 4 || stats.Completed != 1 || stats.Review != 1 || stats.Attention != 1 || stats.Running != 1 || stats.Updated == "" || len(stats.Roles) != 3 {
+	if stats == nil || stats.Total != 4 || stats.Completed != 0 || stats.Approved != 1 || stats.Review != 1 || stats.Attention != 1 || stats.Running != 1 || stats.Updated == "" || len(stats.Roles) != 3 {
 		t.Fatal("Incorrect project summary")
 	}
 	if s.Projects[1].Stats != nil || strings.Contains(encoded(s.Projects), "secret-draft") {

@@ -1,0 +1,115 @@
+"""Test the public installer, isolated Compose calls and a native runner with a local test hub."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import tempfile
+import threading
+
+root = Path(__file__).resolve().parents[1]
+arch = {"x86_64": "amd64", "arm64": "arm64", "aarch64": "arm64"}[platform.machine()]
+asset = "cude-" + platform.system().lower() + "-" + arch
+received = threading.Event()
+damage = False
+
+
+class Hub(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def send(self, body):
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/downloads/SHA256SUMS":
+            self.send((hashlib.sha256(binary).hexdigest()+"  "+asset+"\n").encode())
+        elif self.path == "/downloads/"+asset:
+            self.send(b"bad" if damage else binary)
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/api/pair":
+            assert len(data["Key"]) == 64
+            self.send(b"true")
+        elif self.path == "/api/poll":
+            assert data["Name"] == "Test Runner" and data["SupportsFeatures"]
+            received.set()
+            self.send(b"{}")
+        else:
+            self.send_error(404)
+
+
+with tempfile.TemporaryDirectory() as work:
+    base = Path(work)
+    bindir = base / "tools"
+    home = base / "state"
+    cli = bindir / "cude"
+    env = dict(os.environ, CUDE_HOME=str(home), CUDE_BIN_DIR=str(bindir),
+               PATH=str(bindir)+":"+os.environ["PATH"], COMPOSE_PROJECT_NAME="cudeclitest")
+    subprocess.run(["bash", "install.sh", "--source", str(root)], cwd=root, env=env, check=True)
+
+    def run(*args, fail=False, extra=None):
+        proc = subprocess.run([str(cli), *args], env={**env, **(extra or {})}, cwd=work,
+                              text=True, capture_output=True, timeout=30)
+        assert bool(proc.returncode) == fail, (args, proc.stderr)
+        return proc.stdout
+
+    assert run("version").strip() == "cude " + json.loads((root / "package.json").read_text())["version"]
+    docker = bindir / "docker"
+    docker.write_text("""#!/bin/sh
+echo "$*" >> "$CUDE_HOME/calls"
+case "$*" in *"up --build"*) test -z "$TEST_FAIL" || exit 1 ;; esac
+exit 0
+""")
+    docker.chmod(0o700)
+    run("hub", "update", "--source", str(root), fail=True)
+    run("hub", "install", "--source", str(root))
+    pointer = home / "hub/current"
+    old = pointer.read_text()
+    settings = home / "hub/hub.env"
+    settings.write_text("CUDE_PORT=7432\n")
+    run("hub", "update", "--source", str(root), extra={"TEST_FAIL": "yes"}, fail=True)
+    assert pointer.read_text() == old
+    run("hub", "update", "--source", str(root))
+    assert old != pointer.read_text() and settings.read_text() == "CUDE_PORT=7432\n"
+    for action in ("start", "status", "restart", "dashboard", "stop"):
+        run("hub", action)
+    calls = (home / "calls").read_text()
+    assert "up --build --detach --wait" in calls and "--project-name cudeclitest" in calls
+    assert "--volumes" not in calls
+    print("PASS Installer and simulated Compose lifecycle including a failed update")
+    subprocess.run(["go", "build", "-trimpath", "-o", str(base/"native"), "./cmd/cude"], cwd=root, check=True)
+    binary = (base/"native").read_bytes()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Hub)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:"+str(server.server_port)
+    run("runner", "install", "--hub", "http://external.example", fail=True)
+    run("agent", "install", "--hub", url, "--name", "Test Runner", "--data", str(base/"runner-data"))
+    assert run("runner", "version") == run("version")
+    damage = True
+    run("runner", "update", fail=True)
+    assert (home/"runner/cude").read_bytes() == binary
+    damage = False
+    run("runner", "update")
+    proc = subprocess.Popen([str(cli), "runner", "start"], cwd=work, env=env, stdin=subprocess.PIPE,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        proc.stdin.write("synthetic-pairing-code\n")
+        proc.stdin.close()
+        assert received.wait(12), "Native runner failed to pair with the local hub"
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+        proc.wait(timeout=10)
+        server.shutdown()
+        server.server_close()
+    assert "synthetic-pairing-code" not in (home/"runner/args").read_text()
+    print("PASS Runner installation, checksum rejection, update, native enrollment and heartbeat")

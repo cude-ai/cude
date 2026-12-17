@@ -40,6 +40,7 @@ func writePrivate(path string, b []byte) error {
 }
 
 type Plan struct {
+	Features                        []Feature `json:",omitempty"`
 	Workflow                        *Workflow `json:",omitempty"`
 	ResourceKeys                    []string  `json:",omitempty"`
 	ID, Kind, Title, Reason, Engine string
@@ -79,6 +80,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsFeatures                                    bool              `json:",omitempty"`
 	SupportsProjectStatus                               bool              `json:",omitempty"`
 	BusyProjectID                                       string            `json:",omitempty"`
 	SupportsConversation                                bool              `json:",omitempty"`
@@ -104,10 +106,14 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
-	AuditRef                                  string    `json:",omitempty"`
-	Recipient                                 string    `json:",omitempty"`
-	MessageID                                 string    `json:",omitempty"`
-	Workflow                                  *Workflow `json:",omitempty"`
+	FeatureID                                 string         `json:",omitempty"`
+	ChangeIndex                               int            `json:",omitempty"`
+	Draft                                     *FeatureDraft  `json:",omitempty"`
+	Merge                                     *MergeEvidence `json:",omitempty"`
+	AuditRef                                  string         `json:",omitempty"`
+	Recipient                                 string         `json:",omitempty"`
+	MessageID                                 string         `json:",omitempty"`
+	Workflow                                  *Workflow      `json:",omitempty"`
 	WorkflowID, ModelID                       string
 	WorkflowRevision                          uint64
 	grantGeneration                           uint64
@@ -178,6 +184,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsWorkflows = true
 	s.SupportsConversation = true
 	s.SupportsProjectStatus = true
+	s.SupportsFeatures = true
 	s.BusyProjectID = ""
 	s.SupportsTools = true
 	s.InteractiveLogin = o.Interactive && terminalActive()
@@ -342,6 +349,13 @@ func (r *runner) develop(ctx context.Context, current *Task) error {
 			return errors.New("Unknown workflow step.")
 		}
 		input := map[string]any{"connected_resources": r.sources, "kind": p.Kind, "task": title, "project_goal": s.Current.Goal, "criteria": current.Criteria, "feedback": current.Decision, "base": source, "candidate": current.Code, "notes": current.Results}
+		for _, feature := range p.Features {
+			for _, id := range feature.TaskIDs {
+				if id == current.ID {
+					input["feature"] = map[string]string{"title": feature.Title, "acceptance_criteria": feature.Criteria}
+				}
+			}
+		}
 		var a struct {
 			Text, Code string
 			Ok         *bool
@@ -385,6 +399,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	}
 	if err := s.validateProjectAction(a); err != nil {
 		return err
+	}
+	if featureAction(a.Op) {
+		return r.applyFeature(a)
 	}
 	if projectChange(a.Op) {
 		return r.changeProject(a)

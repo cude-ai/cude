@@ -1,17 +1,17 @@
-# cude 0.7.0-preview.2 · Organization integrations and development pipelines
+# cude 0.10.0-preview.1 · Organization integrations and development pipelines
 
 **Operator guide · v1.3 · 17 December 2026**
 
 cude connects one trusted organization per self-hosted hub. The owner chooses which provider resources to share. A project can use several of those resources together. Machines run development agents using their assigned model profiles.
 
-**A development pipeline ends at human review and a local version.** cude has no control or resource API operation for launching external builds, changing infrastructure, merging code or releasing software. Existing provider automation is outside this application.
+**Development ends at verified merge and acceptance.** cude has no control or resource API operation for launching external builds, changing infrastructure, merging code or releasing software. Existing provider automation is outside this application.
 
 ## Get started
 
-1. Run `sh start.sh` from the extracted repository with Docker and Compose v2 available. Keep the private dashboard link secret. Open it on the machine hosting the hub.
+1. Run `cude hub install` with Docker and Compose v2 available. Keep the private dashboard link secret. Open it on the machine hosting the hub.
 2. Connect a machine from **Machines → Connect machine**. Verify your AI CLI in the machine details. Assign global agents and configure their model order under **Agents**. A provider connection does not log in an AI CLI.
 3. Open **Integrations → Development**. Choose **Connect** for a provider. The hub shows the provider-specific prerequisites, missing variable names and, for OAuth, the exact callback. Registration is a one-time operator step. You may prepare connections before pairing a machine.
-4. Save only the configuration for your chosen providers in a private `.env` beside `compose.yaml`. Restrict its file permissions. Run `sh start.sh` to pick up configuration changes, then open the new private dashboard link. This restarts the hub when the configuration changes. Native installations read process environment variables directly.
+4. Save only the configuration for your chosen providers in a private `~/.local/share/cude/hub/hub.env`. Restrict its file permissions. Run `cude hub restart` to pick up configuration changes, then open the new private dashboard link. This restarts the hub when the configuration changes. Native installations read process environment variables directly.
 5. Connect in the same browser tab. Complete consent on the provider's domain. Infisical verifies the configured machine identity directly. Authentication alone shares zero resources with agents.
 6. For Figma, add a file by link first. Filter by folder, group, owner or account. Select individual resources or all visible results, review the complete selection across groups, then choose **Save access**. Selecting a group captures its current visible members. Later additions require a new decision.
 7. Open **Projects → New project** and choose an execution machine. Choose the connected resources relevant to this project and select **Use integrations**. No provider CLI or local scan is required. Keep Cude Runner and the hub on the same release.
@@ -23,7 +23,7 @@ Docker defaults to `http://127.0.0.1:7411` in this preview. Native mode uses `ht
 
 ### GitHub
 
-Create a [GitHub App](https://github.com/settings/apps) with read-only repository Metadata permission. Leave unrelated permissions off. Disable webhooks for this integration. Configure the user authorization callback at `/oauth/github/callback` and install the app on selected repositories. The organization's owner may need to approve installation.
+Create a [GitHub App](https://github.com/settings/apps) with read-only repository Metadata permission. For merge verification, also grant read-only Pull requests permission. Leave unrelated permissions off. Disable webhooks for this integration. Configure the user authorization callback at `/oauth/github/callback` and install the app on selected repositories. The organization's owner may need to approve installation.
 
 Configure `CUDE_GITHUB_CLIENT_ID` and `CUDE_GITHUB_CLIENT_SECRET`. Use the client ID from the app registration. cude uses a user authorization code with S256 PKCE and requests `offline_access` for renewable access. It lists installations and repositories available to both the user and that installation. The owner picker can include individual accounts as well as organizations. No classic `repo` scope, installation private key or Actions permission is needed.
 
@@ -53,7 +53,7 @@ Create a server-side OAuth client in the Cloudflare dashboard using `client_secr
 
 1. Open **Integrations → Development → Figma → Connect**. Copy the full callback URL from this instance. Its path is `/oauth/figma/callback`. For example, an HTTPS hub at `https://hub.example.com` uses `https://hub.example.com/oauth/figma/callback`.
 2. Register an app in [Figma](https://www.figma.com/developers/apps). Add that exact redirect URL and enable only `file_metadata:read`. Follow Figma's availability and publishing rules for the intended accounts. The hub uses the authorization code flow with S256 PKCE. It exchanges and renews tokens server-side.
-3. Set `CUDE_FIGMA_CLIENT_ID` and `CUDE_FIGMA_CLIENT_SECRET` in the hub's private `.env`. Run `sh start.sh` and sign in from the dashboard. Do not copy client secrets or tokens into the dashboard or a runner.
+3. Set `CUDE_FIGMA_CLIENT_ID` and `CUDE_FIGMA_CLIENT_SECRET` in the hub's private `hub.env`. Run `cude hub restart` and sign in from the dashboard. Do not copy client secrets or tokens into the dashboard or a runner.
 4. Choose **Manage** and paste an HTTPS Figma file link. Select **Add file**. A link to a frame identifies its parent file. The browser sends the file key to the hub and discards URL parameters. The hub requests metadata from Figma, stores the key with encrypted integration data and assigns a random local identifier.
 5. Check the names and folders, then choose **Review access → Save access**. Adding a file preselects it in the draft. Only saved choices can reach agents. Linked projects use their chosen subset. File and folder names can reach model providers. The connector does not send the original Figma key, link, thumbnails or editor details to runners. It never requests layers, comments, images or write access.
 6. Use **Refresh** to check for changes. A failed refresh or a snapshot older than 24 hours pauses access. A renamed or moved file requires a new selection. If a link becomes inaccessible, remove it and refresh the remaining files. **Remove** forgets the local file and its grant. It leaves the original in Figma. Re-adding the same file creates a new local identifier. Reconnecting starts with an empty list.

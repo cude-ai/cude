@@ -4,7 +4,13 @@ The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each in
 
 ## Fresh installation
 
-Run `sh start.sh` from this release. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The CLI uses `~/.cude` by default. A fresh installation does not import other installations.
+Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The CLI uses `~/.cude` by default. A fresh installation does not import other installations.
+
+## Upgrade from 0.9
+
+Stop active work and back up the original Compose volume, private environment file and runner data. Set the same `COMPOSE_PROJECT_NAME` on the first managed install. Put the original private configuration in `$CUDE_HOME/hub/hub.env` before installation. The default `CUDE_HOME` is `~/.local/share/cude`. Use `cude hub install` once, then `cude hub update` for future revisions. The CLI keeps the source directory of previous builds. Remove obsolete source snapshots only after verifying the upgrade. Never delete the volume during updates.
+
+Install a matching managed runner against the same trusted URL, using the original `--data` path. Previously approved drafts remain locally approved. They do not gain merge evidence automatically. Existing archives are preserved. An older runner needs an update before archiving new projects.
 
 ## Existing Devrelay installation
 

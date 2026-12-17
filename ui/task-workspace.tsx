@@ -45,7 +45,7 @@ const states = {
   blocked: ["Blocked", "warning", AlertCircle],
   backlog: ["Backlog", "neutral", CircleDashed],
   waiting: ["Quota limit", "warning", Clock3],
-  accepted: ["Approved", "success", CircleCheck],
+  accepted: ["Approved locally", "success", CircleCheck],
   rejected: ["Changes requested", "warning", MessageSquare],
   running: ["Running", "info", Play],
   error: ["Error", "destructive", AlertCircle],
@@ -78,7 +78,10 @@ function StatusPill({ task }: { task: Task }) {
 function Priority({ p, full = false }: { p: string; full?: boolean }) {
   const Icon = p === "P1" ? SignalHigh : p === "P2" ? SignalMedium : SignalLow
   return (
-    <span className="inline-flex items-center gap-1 tabular-nums" title={priorityName(p) + " priority"}>
+    <span
+      className="inline-flex items-center gap-1 tabular-nums"
+      title={priorityName(p) + " priority"}
+    >
       <Icon aria-hidden="true" className="size-4" strokeWidth={2.5} />
       {p}
       {full && " " + priorityName(p)}
@@ -139,7 +142,10 @@ function Timeline({ task, s }: { task: Task; s: State }) {
           return (
             <li key={index} className="relative pl-9">
               {!last && (
-                <span className="absolute top-6 bottom-[-1.3rem] left-3 border-l" aria-hidden="true" />
+                <span
+                  className="absolute top-6 bottom-[-1.3rem] left-3 border-l"
+                  aria-hidden="true"
+                />
               )}
               <span
                 className={cn(
@@ -238,7 +244,9 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
   const tasks = s.Tasks || []
   const rows: Row[] = tasks
     .map((t, i) => ({ ...t, number: i + 1 }))
-    .sort((a, b) => order(a) - order(b) || a.Priority.localeCompare(b.Priority) || a.number - b.number)
+    .sort(
+      (a, b) => order(a) - order(b) || a.Priority.localeCompare(b.Priority) || a.number - b.number,
+    )
   const specific = route.get("task")
   const listMode = route.get("layout") === "list"
   const split = wide && !listMode
@@ -254,7 +262,8 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
       requestAnimationFrame(() => {
         const target = document.getElementById(id) || document.getElementById("task-heading")
         target?.focus({ preventScroll: true })
-        if (id.startsWith("item-") || id === "open-draft") target?.scrollIntoView({ block: "nearest" })
+        if (id.startsWith("item-") || id === "open-draft")
+          target?.scrollIntoView({ block: "nearest" })
         else window.scrollTo(0, 0)
       }),
     )
@@ -415,7 +424,9 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
                     aria-label="Previous task"
                     variant="ghost"
                     disabled={!index}
-                    onClick={() => move(visible[index - 1].ID, listMode, chat ? "conversation" : false)}
+                    onClick={() =>
+                      move(visible[index - 1].ID, listMode, chat ? "conversation" : false)
+                    }
                   >
                     <ChevronUp />
                   </Button>
@@ -426,7 +437,9 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
                     title="Next task"
                     variant="ghost"
                     disabled={index >= visible.length - 1}
-                    onClick={() => move(visible[index + 1].ID, listMode, chat ? "conversation" : false)}
+                    onClick={() =>
+                      move(visible[index + 1].ID, listMode, chat ? "conversation" : false)
+                    }
                   >
                     <ChevronDown />
                   </Button>
@@ -435,11 +448,18 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
             </div>
           )}
         </div>
-        <h2 tabIndex={-1} id="detail-title" className="mt-2 text-[1.4rem] leading-tight font-semibold">
+        <h2
+          tabIndex={-1}
+          id="detail-title"
+          className="mt-2 text-[1.4rem] leading-tight font-semibold"
+        >
           {t.Title}
         </h2>
         {!code && (
-          <nav aria-label="Task detail" className="mt-3 flex flex-wrap items-center gap-x-5 border-b">
+          <nav
+            aria-label="Task detail"
+            className="mt-3 flex flex-wrap items-center gap-x-5 border-b"
+          >
             {(["Overview", "Conversation"] as const).map((text, i) => {
               const active = chat === !!i
               const Icon = i ? MessageSquare : LayoutList
@@ -477,7 +497,11 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
               >
                 <FileCode2 className="size-4" />
                 <span className="sr-only @xl:not-sr-only">
-                  {review ? "Review draft" : t.Status === "accepted" ? "View version" : "View draft"}
+                  {review
+                    ? "Review draft"
+                    : t.Status === "accepted"
+                      ? "View version"
+                      : "View draft"}
                 </span>
               </button>
             )}
@@ -512,7 +536,10 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
                 >
                   {t.Code.split("\n").map((l, i) => (
                     <span className="grid grid-cols-[2.4rem_minmax(0,1fr)] gap-3 pr-3" key={i}>
-                      <span aria-hidden="true" className="text-right text-muted-foreground select-none">
+                      <span
+                        aria-hidden="true"
+                        className="text-right text-muted-foreground select-none"
+                      >
                         {i + 1}
                       </span>
                       <span>{l || " "}</span>
@@ -582,8 +609,8 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
                 <section className="grid gap-2.5 border-t pt-4">
                   {t.Status === "waiting" && (
                     <p>
-                      The model quota is exhausted. Resume from the first unfinished step when capacity
-                      returns.
+                      The model quota is exhausted. Resume from the first unfinished step when
+                      capacity returns.
                     </p>
                   )}
                   {unavailable ? (
@@ -657,12 +684,16 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
             </h1>
             <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground tabular-nums">
               <CircleCheck className="size-4" />
-              {complete} of {rows.length} approved
+              {complete} of {rows.length} approved locally
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {wide && (
-              <div aria-label="Task layout" role="group" className="mr-1 flex rounded-lg border p-0.5">
+              <div
+                aria-label="Task layout"
+                role="group"
+                className="mr-1 flex rounded-lg border p-0.5"
+              >
                 {(["List", "Split"] as const).map((text, i) => {
                   const Icon = i ? PanelRight : LayoutList
                   return (
@@ -707,7 +738,9 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
           </div>
         </div>
       )}
-      {full && !solo && <p className="mb-4 text-sm">This project has reached its limit of 30 tasks.</p>}
+      {full && !solo && (
+        <p className="mb-4 text-sm">This project has reached its limit of 30 tasks.</p>
+      )}
       {!tasks.length ? (
         <div className="grid justify-items-center gap-3 rounded-lg border py-14 text-center">
           <ListChecks className="size-7" />
@@ -725,7 +758,10 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
           rowKey={(t) => t.ID}
           scope={"projectTasks_" + s.ID + "_" + s.Current.ID}
           selectedKey={adjacent ? current?.ID : undefined}
-          className={cn((split || !wide) && "task-index", adjacent && "rounded-none border-0 border-r")}
+          className={cn(
+            (split || !wide) && "task-index",
+            adjacent && "rounded-none border-0 border-r",
+          )}
           searchText={(t) =>
             [
               t.Title,
@@ -736,8 +772,18 @@ export function TaskWorkspace({ s, locked, go, dispatch }: Props & { dispatch: D
             ].join(" ")
           }
           filters={[
-            { label: "Filter task status", all: "All statuses", value: (t) => statusOf(t.Status)[0] },
+            {
+              label: "Filter task status",
+              all: "All statuses",
+              value: (t) => statusOf(t.Status)[0],
+            },
             { label: "Filter task priority", all: "All priorities", value: (t) => t.Priority },
+            {
+              label: "Filter by feature",
+              all: "All features",
+              value: (t) =>
+                s.Plan?.Features?.find((f) => f.TaskIDs?.includes(t.ID))?.Title || "Unassigned",
+            },
           ]}
           segments={[
             { label: "All", match: () => true },
@@ -933,7 +979,9 @@ function TaskDialog({
                       key={op}
                       variant={op === "idea" ? "outline" : "ghost"}
                       onClick={async () => {
-                        if (!(await dispatch({ Op: op, Choice: String(i.i), Priority: i.Priority })))
+                        if (
+                          !(await dispatch({ Op: op, Choice: String(i.i), Priority: i.Priority }))
+                        )
                           return
                         if (s.Ideas.length <= 1) show("")
                       }}

@@ -14,7 +14,7 @@ go build -trimpath -o bin/cude ./cmd/cude
 docker compose config --quiet
 ```
 
-Run `python3 scripts/test-docker.py` with Docker available to test a clean installation. The script starts its own uniquely named Compose project on a temporary loopback port. It obtains a private link in memory, verifies the downloads, joins two disposable local runners, checks persistence and revocation, then removes only its own test project and volume. With Node.js 22+ on the host the script also installs three local template projects on two test runners, checks duplicate names and reopens an inactive board by ID. No active provider account is used. Do not run this test against a shared production Docker context.
+Run `python3 scripts/test-cli.py` to check the Bash installer, simulated Compose lifecycle and a native runner with a disposable local endpoint. After any edit to `internal/relay/manager.sh`, update its pinned SHA-256 in `install.sh`. Run `node scripts/test-feature-ui.cjs` for feature and pairing UI changes. Run `python3 scripts/test-docker.py` with Docker available to test a clean installation. The script starts its own uniquely named Compose project on a temporary loopback port. It obtains a private link in memory, verifies the downloads, joins two disposable local runners, checks persistence and revocation, then removes only its own test project and volume. With Node.js 22+ on the host the script also installs three local template projects on two test runners, checks duplicate names and reopens an inactive board by ID. No active provider account is used. Do not run this test against a shared production Docker context.
 
 ## Feature navigation
 

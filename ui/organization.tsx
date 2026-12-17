@@ -22,7 +22,7 @@ function ProjectStatus({ value }: { value: string }) {
       ? "success"
       : ["Offline", "Needs attention", "Unavailable"].includes(value)
         ? "warning"
-        : ["In review", "In progress"].includes(value)
+        : ["In review", "In progress", "Awaiting merge"].includes(value)
           ? "info"
           : "neutral"
   return <Tag v={tone}>{value}</Tag>
@@ -95,7 +95,9 @@ export function ProjectDirectory({
       ) : !list.length ? (
         <div className="grid justify-items-start gap-3 rounded-lg border p-6">
           <h2>Connect your first machine</h2>
-          <p>Projects need a place to run agents. You can set up shared agents and integrations now.</p>
+          <p>
+            Projects need a place to run agents. You can set up shared agents and integrations now.
+          </p>
           <Button disabled={locked} onClick={() => go("machines")}>
             <Server />
             View machines
@@ -158,10 +160,12 @@ export function ProjectDirectory({
             },
             { title: "Status", cell: (row) => <ProjectStatus value={row.status} /> },
             {
-              title: "Tasks done",
+              title: "Tasks complete",
               cell: ({ stats, project }) =>
                 stats ? (
-                  stats.Total ? (
+                  !stats.VerifiedScope ? (
+                    "Unverified"
+                  ) : stats.Total ? (
                     <div className="flex items-center gap-2 tabular-nums">
                       <Progress
                         className="h-1.5 min-w-8 max-w-24 bg-border"
@@ -314,7 +318,9 @@ function Feed({
             actor ? (
               <div className="grid gap-0.5 [overflow-wrap:anywhere]">
                 <span className="font-medium">{actor.Name}</span>
-                {actor.Email && actor.Email !== actor.Name && <p className="text-xs">{actor.Email}</p>}
+                {actor.Email && actor.Email !== actor.Name && (
+                  <p className="text-xs">{actor.Email}</p>
+                )}
               </div>
             ) : (
               <span className="text-muted-foreground">Unknown</span>
@@ -333,7 +339,11 @@ function Feed({
   )
 }
 
-export function Activities({ events, list, rows }: Pick<DirectoryProps, "events" | "list" | "rows">) {
+export function Activities({
+  events,
+  list,
+  rows,
+}: Pick<DirectoryProps, "events" | "list" | "rows">) {
   return (
     <div className="grid min-w-0 gap-6">
       <div>
@@ -356,13 +366,17 @@ export function MachineDirectory({
   machine,
   pair,
   catalog,
-}: Pick<DirectoryProps, "list" | "locked" | "machine"> & { pair: () => void; catalog: AgentCatalog }) {
+}: Pick<DirectoryProps, "list" | "locked" | "machine"> & {
+  pair: () => void
+  catalog: AgentCatalog
+}) {
   const machines = list.map(({ State: s, Online, Pending }) => ({
     s,
     status: !Online ? "Offline" : s.Busy || Pending ? "Working" : "Online",
     profiles:
-      s.Engines?.filter((e) => e.Installed && s.Auth?.[e.Key]?.Value === "ok").map((e) => e.Label) ||
-      [],
+      s.Engines?.filter((e) => e.Installed && s.Auth?.[e.Key]?.Value === "ok").map(
+        (e) => e.Label,
+      ) || [],
     count: catalog.Assignments.filter((a) => a.Machine === s.ID).length,
   }))
   return (
@@ -390,7 +404,9 @@ export function MachineDirectory({
           </>
         }
         searchText={({ s, profiles }) => [s.Name, s.Platform, ...profiles].join(" ")}
-        filters={[{ label: "Filter machine status", all: "All statuses", value: (row) => row.status }]}
+        filters={[
+          { label: "Filter machine status", all: "All statuses", value: (row) => row.status },
+        ]}
         columns={[
           {
             title: "Machine",

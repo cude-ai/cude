@@ -4,13 +4,53 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.9.0-preview.1 • Developer preview**
+**Self-hosted agent workspace • 0.10.0-preview.1 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
-Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR15-v1.0.html` locally with synthetic data. The website and your private hub have separate addresses.
+## Install the Cude CLI
 
-The offline review opens **Settings → Single Sign On**. Switch to **Users** to change a role or **Invitations** to create a sample invitation. Filter **Activities** by actor. Use only example information in the offline review. The responsive review in `ui/preview/cude-DR15-viewports-v1.0.html` compares desktop and mobile layouts. Both files keep changes in memory. Reload to reset the examples.
+Run this one command on the hub host and on each runner. The installer supports Bash on macOS and Linux. It requires curl and either sha256sum or shasum. It installs the management CLI in `~/.local/bin` without sudo or shell profile changes.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/main/install.sh | bash
+```
+
+If that directory is outside your PATH, use `export PATH="$HOME/.local/bin:$PATH"` in your shell or call `"$HOME/.local/bin/cude"` directly. To inspect the installer and install from a reviewed checkout, run `bash install.sh --source .` in the repository root.
+
+### Install the hub
+
+The hub host needs a running Docker engine, Compose v2 with `--wait` support and tar. The CLI downloads the public main branch and builds the hub and runner binaries. The first build needs internet access to image and package registries.
+
+```bash
+cude hub install
+```
+
+Open the private dashboard link shown in your terminal. Keep it secret. The default binding is `127.0.0.1:7411`. Use `cude hub install --source .` to build from a trusted checkout. One hub represents one organization. To preserve settings across updates, put integration settings in `~/.local/share/cude/hub/hub.env` and run `cude hub restart`. Keep this file private. The old Compose project name `cude` and its data volume are reused by default. See [upgrade notes](docs/upgrade.md) before moving existing installations.
+
+### Install a runner
+
+From **Machines → Connect machine**, use the URL for the runner's network. For a runner on the same host as the hub, use the commands below.
+
+```bash
+cude runner install --hub http://127.0.0.1:7411
+cude runner start
+```
+
+Generate a pairing code and paste it at the prompt. The code is used only on first connection. Keep the runner in the foreground. For a remote machine, use a trusted HTTPS hub or the SSH tunnel shown in the dashboard. The CLI detects Linux or macOS and AMD64 or ARM64. It downloads the native runner from your hub and verifies its SHA-256 checksum. Docker is only required on the hub host. The optional alias `cude agent` points to `cude runner`.
+
+### Update
+
+Back up the hub volume, runner data and private configuration first. Finish active work, stop the foreground runners and update the CLI on each machine. Update the hub before updating runners. A runner update uses the binaries provided by that hub.
+
+```bash
+cude update          # Update the management CLI on each machine
+cude hub update      # On the hub host
+cude runner update   # On each runner
+cude runner start    # Reconnect with the saved settings
+```
+
+CLI updates affect Cude itself. Cude never starts or manages the external pipelines or deployments of your projects. Project owners run those manually after merge.
 
 ## Organization workspace
 
@@ -19,20 +59,6 @@ Each hub represents one organization. The sidebar opens **Projects**, **Agents**
 This preview uses the Compose project `cude` and host port `7411` by default and reuses the data volume of the same Compose project. Back up the hub volume and runner directories before upgrading. Choose a separate Compose project and port for an isolated test. Use a separate runner directory, for example `--data "$HOME/.cude-test"`, when testing a second installation. Check existing shell overrides before starting. Avoid reusing a registry or joining an existing runner directory to a second hub.
 
 **Integrations** opens **AI** for subscription access and CLI installation defaults. Select **Development** to manage code repositories, design files and infrastructure. Each page has a separate address. Secondary navigation sits to the left of the page heading and content on desktop. Use the left drawer on narrow screens.
-
-## Start in one command
-
-From the repository root or the extracted release directory, with Docker running and Docker Compose v2 with `--wait` support or newer installed, run the following in a POSIX shell.
-
-```sh
-sh start.sh
-```
-
-Open the **private dashboard link** printed in your terminal. Treat the full URL as a password. The first build needs internet access to fetch the base images, Go modules and locked npm dependencies. Go and Node.js run inside the image build. No account, domain, database server or environment file is required for the hub.
-
-The command builds the UI and CLI from source, starts one hub, waits for health and retrieves a private URL. The hub listens on the Docker host's loopback interface at port 7411. To choose another port use `CUDE_PORT=7410 sh start.sh`. Keep using the same port for that installation. For multiple independent instances, also give each a different `COMPOSE_PROJECT_NAME`.
-
-The dashboard starts with no machines. Even on the Docker host, explicitly join a runner to use AI tools. The container has no access to host project folders, the Docker socket or provider login files.
 
 ## Invite the team with OpenID Connect
 
@@ -44,10 +70,9 @@ The dashboard starts with no machines. Even on the Docker host, explicitly join 
 ## Connect a machine
 
 1. Open **Machines → Connect machine**. For a remote machine, select **SSH tunnel** and enter the SSH destination of the hub host, such as `operator@hub.example.com`. The runner must already have SSH access to that host. Run the displayed tunnel command on the runner and leave it open. For a runner on the Docker host, select **This computer**.
-2. Select the runner platform. In a new, empty directory on the runner, download the CLI and check its SHA-256 digest with the commands in the panel. Continue only after a successful check. The hub serves matching Linux and macOS binaries for x86-64 and ARM64. They are unsigned development builds. A checksum from the same server checks integrity during transfer. Use a hub and source tree you trust.
-3. Choose any combination of Claude Code, Codex, Gemini CLI and OpenCode, or leave all unchecked. Review the terminal prompt option and start Cude Runner with the displayed `runner join` command on that machine. Add `--name build-01` or a scoped `--project /path/to/repo` if needed. The CLI asks for a one-time code. Select **Generate pairing code** and paste the code at the prompt. It expires in five minutes. Generating a new code replaces the previous one.
-4. Keep the runner and any tunnel running. Run the same join command to reconnect. The runner uses its local key for that exact hub origin. Use a distinct `--data` directory for a different hub or runner, particularly when reusing local tunnel ports.
-5. Under **Machines**, open the matching machine and select **CLI Auth** to verify the installed CLI sessions. Use **Integrations → AI** to start a separate sign-in on each selected interactive runner. Follow the prompts on each machine. Gemini verification sends a small request. A successful model invocation confirms profile access.
+2. Install the CLI on the runner. Choose Claude Code, Codex, Gemini CLI or OpenCode as needed. Review the terminal prompt option and use the generated `cude runner install --hub URL` command. Optionally add `--name build-01` or `--data /absolute/private/path`. Run `cude runner start`. The pairing code is single-use and expires after five minutes.
+3. Keep the runner and any tunnel running. Run `cude runner start` to reconnect. Use a distinct `CUDE_HOME` and `--data` directory for another hub or runner, particularly when reusing local tunnel ports. Choose only trusted hosts. The binaries are unsigned and the manifest is served from the same hub.
+4. Under **Machines**, open the matching machine and select **CLI Auth** to verify the installed CLI sessions. Use **Integrations → AI** to start a separate sign-in on each selected interactive runner. Follow the prompts on each machine. Gemini verification sends a small request. A successful model invocation confirms profile access.
 
 If you operate a trusted HTTPS reverse proxy, expose the hub at the root of its own HTTPS origin and preserve the Authorization header. Open the dashboard using the trusted HTTPS origin and its private fragment. The wizard will use that HTTPS origin. cude accepts HTTPS or loopback HTTP. It does not configure DNS, certificates or SSH access.
 
@@ -80,31 +105,40 @@ Review the suggested development workflow. You can choose a different saved revi
 
 5. Open **Conversation** on a task to ask one agent at a time. Review **Task context** before sending. The agent can use the current draft and recent replies from other agents on that task. Replies do not change a task, approve a draft or trigger a workflow. See [task conversations](docs/operator.md#task-conversations) for retention, sharing and recovery.
 
+## Track a feature through merge
+
+1. Open a project and choose **Features → New feature**. Define its outcome, priority and acceptance criteria. Link required tasks. Each task belongs to at most one feature.
+2. Add every required GitHub pull request or GitLab merge request, with its shared repository, request number and intended target branch. A draft can be saved before the requests exist.
+3. Approve local task drafts. In your Git provider, review and merge each change manually. Use **Verify merge** in Cude to read the provider record. The GitHub App needs read access to pull requests. The existing GitLab registration uses `read_api`.
+4. Review the merged revisions against all acceptance criteria and choose **Confirm acceptance**. This locks the feature. At least one approved task and one verified change are required. Saving edits to an unconfirmed scope resets its merge checks. The provider verifies merge facts. The human reviewer must verify that the changes cover the requested work.
+
+See [feature verification](docs/features.md) for limitations and the scope of integration access.
+
 ## Cancel or archive a project
 
 Use the action on the project row. Check the project and machine names in the confirmation.
 
 - **Cancel** makes an unfinished project read only. For a running job, confirm **Stop job** first and then decide whether to cancel the project.
-- **Archive** moves a completed or canceled project to **Projects → Archived**. A complete project has at least one task and every task is approved.
+- **Archive** moves a completed or canceled project to **Projects → Archived**. Completion requires at least one completed feature and coverage of every project task by completed features. A local approval alone never counts as a merge.
 - **Restore** returns the project to the regular list. A canceled project stays read only until you select **Reopen**.
 
 The runner keeps the files, tasks, drafts, conversation and approvals. Restoring or reopening a project does not start work. See the [operator guide](docs/operator.md#project-status) for upgrade and recovery instructions.
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.9.0-preview.1 for identity attribution on runner events. The original `cude join`, `cude start` and `cude auth` commands remain available. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.10.0-preview.1 for identity attribution on runner events. The original `cude join`, `cude start` and `cude auth` commands remain available. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
 | Goal | Command or action |
 | --- | --- |
-| Open the current dashboard again | `docker compose exec -T hub /cude dashboard` |
-| Check service health | `docker compose ps` |
-| Rotate the private dashboard link | `docker compose restart hub`, then retrieve the new link |
-| Stop the hub and retain its data | `docker compose down` |
-| Upgrade or restart after a stop | For a cude upgrade, back up data, replace the source tree and run `sh start.sh`. For older project names see [Upgrade notes](docs/upgrade.md) |
-| Remove access | **Machines → Access → Revoke access** on an idle machine. Use `runner join --pair` to create a fresh identity. |
-| Inspect the current build | `docker compose exec -T hub /cude version` |
+| Open the current dashboard again | `cude hub dashboard` |
+| Check service health | `cude hub status` |
+| Rotate the private dashboard link | `cude hub restart`, then retrieve the new link |
+| Stop the hub and retain its data | `cude hub stop` |
+| Upgrade or restart after a stop | For a cude upgrade, back up data, run `cude hub update`. For older project names see [Upgrade notes](docs/upgrade.md) |
+| Remove access | **Machines → Access → Revoke access** on an idle machine. Use `cude runner start --pair` to create a fresh identity. |
+| Inspect the current build | `cude hub version` |
 
 Hub data lives on the Compose volume `hub-data` under `/var/lib/cude/data`. The volume holds the machine registry, agent and workflow definitions, version history, model assignments and project team choices. When configured, it also holds encrypted provider state and its key. Protect the entire volume. Task boards, workspaces, private machine keys and accepted drafts stay under the runner data directory, normally `~/.cude`. Back up both while stopped. Do not remove the volume during routine upgrades. A new machine identity creates a separate project context. The old identity's offline assignments can be removed in Agents.
 
@@ -112,10 +146,15 @@ Hub data lives on the Compose volume `hub-data` under `/var/lib/cude/data`. The 
 
 Use one trusted team and trusted machines per hub. Keep unrelated organizations on separate installations. A registered runner reports task data, conversation history, generated drafts and status to the hub. CLI accounts and discovery tokens remain on the runner. Every member can initiate work on any registered machine and manage shared development resources. Admins also control organization access. There is no tenant isolation within a hub, concurrent execution on one machine, automated Git merge or production deployment. Code generation currently covers a single JavaScript module per project. Review generated code before use.
 
+## Local previews
+
+Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR16-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
+
 ## Source and documentation
 
 | Path | Purpose |
 | --- | --- |
+| `install.sh` and `internal/relay/manager.sh` | Management CLI installer, hub and runner lifecycle |
 | `cmd/cude` | Go entry point for hub, runner and local modes |
 | `internal/relay` | Enrollment, assignment, workflow, provider adapters and tests |
 | `packages/contracts` | Shared agent and workflow templates consumed by Go and TypeScript |

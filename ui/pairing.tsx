@@ -53,7 +53,6 @@ export function PairMachine({
   const secure = location.protocol === "https:"
   const [mode, select] = useState(secure ? "https" : "tunnel")
   const [target, setTarget] = useState("")
-  const [platform, setPlatform] = useState("linux-amd64")
   const [code, setCode] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("")
@@ -65,30 +64,16 @@ export function PairMachine({
         ? location.origin
         : "http://127.0.0.1:" + port
   const valid = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(target)
-  const file = "cude-" + platform
   const download =
-    "curl -fsS " +
-    host +
-    "/downloads/" +
-    file +
-    " -o " +
-    file +
-    "\n" +
-    "curl -fsS " +
-    host +
-    "/downloads/SHA256SUMS -o SHA256SUMS\n" +
-    "grep '  " +
-    file +
-    "$' SHA256SUMS | " +
-    (platform.startsWith("darwin") ? "shasum -a 256" : "sha256sum") +
-    " -c - && chmod +x " +
-    file
+    "curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/main/install.sh | bash"
+  const cli = downloads ? '"$HOME/.local/bin/cude"' : "cude"
   const command =
-    (downloads ? "./" + file : "cude") +
-    " runner join --hub " +
+    cli +
+    (downloads ? " runner install --hub " : " runner join --hub ") +
     host +
     (flag ? " --tools " + flag : "") +
-    (interactive ? " --interactive-login" : "")
+    (interactive ? " --interactive-login" : "") +
+    (downloads ? " &&\n" + cli + " runner start" : "")
   const issue = async () => {
     setBusy(true)
     setError("")
@@ -154,24 +139,7 @@ export function PairMachine({
         )}
         {(mode !== "tunnel" || valid) && (
           <>
-            {downloads && (
-              <>
-                <label className="grid gap-1 font-medium">
-                  Runner platform
-                  <NativeSelect value={platform} onChange={(e) => setPlatform(e.target.value)}>
-                    <option value="linux-amd64">Linux / x86-64</option>
-                    <option value="linux-arm64">Linux / ARM64</option>
-                    <option value="darwin-arm64">macOS / Apple Silicon</option>
-                    <option value="darwin-amd64">macOS / Intel</option>
-                  </NativeSelect>
-                </label>
-                <Command
-                  key={download}
-                  title="Download in a new directory and verify"
-                  value={download}
-                />
-              </>
-            )}
+            {downloads && <Command title="1. Install the Cude CLI" value={download} />}
             <fieldset className="grid gap-3 border-y py-4">
               <legend className="px-1 font-semibold">AI tools to install</legend>
               <p>
@@ -185,7 +153,9 @@ export function PairMachine({
                       aria-label={t.cli}
                       checked={chosen.includes(t.id)}
                       onCheckedChange={(v) =>
-                        setSelected(v === true ? [...chosen, t.id] : chosen.filter((id) => id !== t.id))
+                        setSelected(
+                          v === true ? [...chosen, t.id] : chosen.filter((id) => id !== t.id),
+                        )
                       }
                     />
                     {t.cli}
@@ -210,16 +180,18 @@ export function PairMachine({
                 <Checkbox checked={interactive} onCheckedChange={(v) => allow(v === true)} />
                 Allow sign-in prompts in this terminal
               </label>
-              <p>Complete subscription sign-in separately on this machine. Session files stay here.</p>
+              <p>
+                Complete subscription sign-in separately on this machine. Session files stay here.
+              </p>
             </fieldset>
             <Command
               key={command}
-              title={mode === "tunnel" ? "Join from another runner terminal" : "Start Cude Runner"}
+              title={downloads ? "2. Install and start Cude Runner" : "Connect Cude Runner"}
               value={command}
             />
             <p>
-              Keep Cude Runner open. Paste the code at its prompt. Use a separate data directory for each
-              runner.
+              Keep Cude Runner open. Paste the code at its prompt. Use a separate data directory for
+              each runner.
             </p>
             <div className={line}>
               <Button disabled={busy || __PREVIEW__} onClick={issue}>

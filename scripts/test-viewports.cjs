@@ -2,8 +2,8 @@ const { readFileSync } = require("node:fs")
 const { strict: assert } = require("node:assert")
 const { JSDOM, VirtualConsole } = require("jsdom")
 
-const main = readFileSync("ui/preview/cude-DR15-v1.0.html")
-const review = readFileSync("ui/preview/cude-DR15-viewports-v1.0.html", "utf8")
+const main = readFileSync("ui/preview/cude-DR16-v1.0.html")
+const review = readFileSync("ui/preview/cude-DR16-viewports-v1.0.html", "utf8")
 const wait = () => new Promise((resolve) => setTimeout(resolve, 125))
 const errors = []
 const logger = new VirtualConsole()
@@ -51,7 +51,7 @@ async function check() {
     ],
   )
   const buttons = Array.from(d.querySelectorAll("nav button"))
-  assert.equal(buttons.length, 13)
+  assert.equal(buttons.length, 15)
   for (const [i, button] of buttons.entries()) {
     button.click()
     await wait()
@@ -74,6 +74,8 @@ async function check() {
         "Validate search queries",
         "Handle duplicate results",
         "Paginate search results",
+        "Features",
+        "Consistent product names",
       ][i]
       const heading =
         doc.querySelector("#detail-title")?.textContent || doc.querySelector("h1")?.textContent || ""
@@ -88,7 +90,7 @@ async function check() {
   wrapper.window.close()
   assert.deepEqual(errors, [])
   console.log(
-    "PASS Offline comparison / identical release bytes, thirteen pages in two DOM viewports, task subpages and dark theme",
+    "PASS Offline comparison / identical release bytes, fifteen pages in two DOM viewports, task subpages and dark theme",
   )
 }
 check().catch((e) => {
