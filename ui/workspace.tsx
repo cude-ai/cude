@@ -74,7 +74,6 @@ type Props = {
   children: ReactNode
   routeKey: string
   account: ReactNode
-  member: boolean
 }
 export function WorkspaceShell({
   page,
@@ -88,7 +87,6 @@ export function WorkspaceShell({
   children,
   routeKey,
   account,
-  member,
 }: Props) {
   const [slim, collapse] = useState(page === "tasks" && routeParams().get("panel") !== "features"),
     [drawer, open] = useState(false)
@@ -130,29 +128,27 @@ export function WorkspaceShell({
   )
   const navigation = (compact = false) => (
     <nav aria-label="Organization" className="flex flex-col gap-1 px-2.5 py-3">
-      {menu
-        .filter(([key]) => key !== "settings" || !member)
-        .map(([key, title, Icon]) => (
-          <Button
-            variant="ghost"
-            key={key}
-            type="button"
-            aria-label={title}
-            aria-current={key === active ? "page" : undefined}
-            title={compact ? title : undefined}
-            className={cn(
-              "min-h-11 w-full gap-3 rounded-md text-sm font-medium hover:bg-muted",
-              compact ? "justify-center px-0" : "justify-start px-3",
-              active === key
-                ? "bg-muted text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            onClick={() => navigate(key)}
-          >
-            <Icon className="size-[18px]" aria-hidden="true" />
-            {!compact && title}
-          </Button>
-        ))}
+      {menu.map(([key, title, Icon]) => (
+        <Button
+          variant="ghost"
+          key={key}
+          type="button"
+          aria-label={title}
+          aria-current={key === active ? "page" : undefined}
+          title={compact ? title : undefined}
+          className={cn(
+            "min-h-11 w-full gap-3 rounded-md text-sm font-medium hover:bg-muted",
+            compact ? "justify-center px-0" : "justify-start px-3",
+            active === key
+              ? "bg-muted text-foreground"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+          onClick={() => navigate(key)}
+        >
+          <Icon className="size-[18px]" aria-hidden="true" />
+          {!compact && title}
+        </Button>
+      ))}
     </nav>
   )
   const details = __PREVIEW__ ? (
@@ -160,7 +156,7 @@ export function WorkspaceShell({
       <div>
         <Tag v="neutral">Design review</Tag>
       </div>
-      <span>DR-23 / v1.0 · {width} px</span>
+      <span>DR-24 / v1.0 · {width} px</span>
       <span>Offline preview · cude.ai</span>
     </div>
   ) : (
@@ -266,7 +262,7 @@ export function WorkspaceShell({
                   page === "settings" ||
                   page === "activities") && (
                   <span className="truncate text-[11px] text-muted-foreground">
-                    DR-23 v1.0 / {width}px
+                    DR-24 v1.0 / {width}px
                   </span>
                 )}
             </span>
@@ -291,7 +287,7 @@ export function WorkspaceShell({
               <>
                 {slim && (
                   <span className="hidden text-xs text-muted-foreground lg:block">
-                    DR-23 / v1.0 · {width} px / Offline review
+                    DR-24 / v1.0 · {width} px / Offline review
                   </span>
                 )}
                 <span className="hidden text-sm text-muted-foreground xl:block">Preview state</span>
@@ -346,7 +342,7 @@ export function WorkspaceShell({
         </main>
         {__PREVIEW__ && (
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4 text-xs text-muted-foreground lg:hidden">
-            <span>DR-23 / v1.0 · {width} px</span>
+            <span>DR-24 / v1.0 · {width} px</span>
             <span>Offline design review · cude.ai</span>
           </footer>
         )}

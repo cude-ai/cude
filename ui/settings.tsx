@@ -1,3 +1,4 @@
+import { MCPAccess, type MCPProps } from "./mcp-access"
 import { useState, useEffect, type ReactNode } from "react"
 import {
   Check,
@@ -89,7 +90,7 @@ export function SignIn({ result, onPreview }: { result: string | null; onPreview
             Try again
           </Button>
         )}
-        {__PREVIEW__ && <p className="text-xs">DR-23 v1.0 / {innerWidth}px / Offline preview</p>}
+        {__PREVIEW__ && <p className="text-xs">DR-24 v1.0 / {innerWidth}px / Offline preview</p>}
       </section>
     </main>
   )
@@ -731,6 +732,8 @@ function SettingsPage({
   )
 }
 export function Settings({
+  request,
+  state,
   panel,
   select,
   person,
@@ -738,6 +741,8 @@ export function Settings({
   locked,
 }: {
   panel: Panel
+  request: MCPProps["request"]
+  state: MCPProps["state"]
   select: (p: Panel) => void
   person: Actor
   update: UpdateAccess
@@ -751,13 +756,15 @@ export function Settings({
         <SectionNavigation<Panel>
           label="Settings pages"
           controls="settings-content"
-          items={pages}
+          items={person.Role === "Admin" ? pages : pages.filter((p) => p.id === "mcp")}
           current={panel}
           select={select}
         />
       }
     >
-      {person.Role !== "Admin" ? (
+      {panel === "mcp" ? (
+        <MCPAccess key={person.ID + person.Role} {...{ request, state, person, locked }} />
+      ) : person.Role !== "Admin" ? (
         <div className="grid gap-2">
           <h1>Settings</h1>
           <p role="alert">Only administrators can manage organization access.</p>
