@@ -170,6 +170,25 @@ func TestGitPlanReadOnlyProviders(t *testing.T) {
 			if !strings.Contains(result, `"writesEnabled":false`) || !strings.Contains(result, "sourceBranch") || strings.Contains(result, "demo-access") || strings.Contains(result, "package lib") {
 				t.Fatal("bad plan", result[:min(200, len(result))])
 			}
+			var reply struct {
+				Result struct {
+					Plan gitProposal `json:"structuredContent"`
+				}
+			}
+			if err := json.Unmarshal([]byte(result), &reply); err != nil {
+				t.Fatal(err)
+			}
+			dir := directory(t)
+			if err := os.Chmod(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			r := runner{o: options{Dir: dir}, state: s}
+			if err := r.save(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := bundleTask(dir, reply.Result.Plan); err != nil {
+				t.Fatal("MCP plan did not match the saved Runner task", err)
+			}
 			*commit = strings.Repeat("b", 40)
 			if strings.Contains(call(), "sourceBranch") {
 				t.Fatal("branch moved")

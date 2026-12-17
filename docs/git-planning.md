@@ -32,6 +32,47 @@ Branch names include a hash of the Runner, project, repository and destination. 
 
 0.19.0-preview.2 adds [Cude Bot preflight](bot-preflight.md). On a managed Hub, an operator can provision a temporary read-only GitHub App or GitLab project bot binding. The CLI and Management MCP clients can check the current proposal fingerprint against provider evidence. No repository write is enabled.
 
+## Create a local review bundle
+
+Starting with 0.19.0-preview.3 an operator can package one approved task on its original Runner. The command creates a Git commit and exports the task branch in a private, incremental Git bundle. It does not update the source clone, connect to a remote, change a Cude task or establish merge evidence.
+
+1. Update the CLI, Hub and Runner together. Obtain a fresh `cude_git_plan` after upgrading. The fingerprint now includes the review route.
+2. Save the **structuredContent object** from the MCP result as `plan.json` in a private directory. Use the complete object, without the JSON-RPC envelope. The plan contains metadata, not a patch. Inspect the machine, project, repository, task, approved revision, files and targets.
+3. On the original Runner, supply a trusted full clone with a regular `.git` directory. Its local destination branch must point at the plan's exact base. Use the same private data directory as the running Cude process. The default is `~/.cude`. Choose a new output file outside both directories.
+
+```sh
+umask 077
+clone=/absolute/path/to/clone
+review=$(mktemp -d)
+cude runner bundle --repo "$clone" --out "$review/task.bundle" \
+  --data "$HOME/.cude" < plan.json > "$review/receipt.json"
+git -C "$clone" bundle verify "$review/task.bundle"
+git bundle list-heads "$review/task.bundle"
+```
+
+Stop on any error. Match the advertised ref and commit against the receipt. The receipt includes a SHA-256 digest of the bundle bytes. Treat the bundle as private source code. Import it only in a separate trusted review clone containing the base commit. This example fetches into `FETCH_HEAD` without switching the working tree. It requires `jq`.
+
+```sh
+review_clone=/absolute/path/to/review-clone
+ref=$(jq -er '.sourceBranch' "$review/receipt.json")
+head=$(jq -er '.commit' "$review/receipt.json")
+base=$(jq -er '.baseCommit' "$review/receipt.json")
+git -C "$review_clone" fetch --no-tags "$review/task.bundle" "refs/heads/$ref" &&
+  test "$(git -C "$review_clone" rev-parse FETCH_HEAD)" = "$head" &&
+  test "$(git -C "$review_clone" rev-parse "$head^")" = "$base" &&
+  git -C "$review_clone" diff --no-ext-diff "$base" "$head"
+```
+
+The Runner reconstructs the plan from its private state and verifies the approved patch against committed blobs. An isolated bare repository borrows the clone's object database. It preserves file modes, checks the changed paths and hashes, and discards its temporary index and objects after packaging. The synthetic Cude Bot author and committer use the parent commit time plus one second for repeatable commit IDs. This unsigned identity does not authenticate a provider bot or record the time of approval.
+
+The command checks the local target and Runner state again before publishing the file. A matching local task branch can be reused. A divergent task branch, an intermediate branch beyond the base, an existing output file or an obsolete approval stops the operation. Refresh and review changed inputs instead of forcing an update. Use a single state for the machine in that data directory. Shallow clones, linked worktrees and alternate object stores are unsupported. The command has a 45-second Git budget and a 4 MiB output limit per Git command.
+
+### Review routes
+
+The ordered `reviewRequests` list names the proposed source and target of each GitHub pull request or GitLab merge request. Direct changes and the last request into the final target always require a human decision. With manual merge authority every step is manual. With authorized-bot selected, only the intermediate task-to-feature step can be proposed for automation. Provider rules still apply. No request is opened and no approval or merge is performed.
+
+Local preparation cannot detect remote changes, expired grants or a revoked bot. Recheck the live plan and [bot evidence](bot-preflight.md) before any repository action. A bundle only represents an approved local snapshot.
+
 ## Remaining 0.19 acceptance work
 
 - Verify a distinct GitHub App installation and GitLab service identity against designated disposable repositories. Keep current read-only connections unchanged. Verify least privilege, service identity, protected branches, credential renewal, revocation and independent reviews.
