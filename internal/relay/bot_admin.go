@@ -193,6 +193,11 @@ func (h *hub) botCommand(ctx context.Context, op string, input io.Reader) (any, 
 		if valid(&k) && k.valid() {
 			return fields{"removed": true}, h.removeBot(k)
 		}
+	case "status":
+		var q gitStatusInput
+		if valid(&q) {
+			return h.gitStatus(ctx, q, localAdmin, "")
+		}
 	case "check":
 		var q gitPreflightInput
 		if valid(&q) {
@@ -234,7 +239,7 @@ func (h *hub) startBotControl(path string) (*http.Server, error) {
 }
 
 func runBotControl(path, op string, in io.Reader, out io.Writer) error {
-	if !slices.Contains([]string{"set", "list", "remove", "check"}, op) {
+	if !slices.Contains([]string{"set", "list", "remove", "check", "status"}, op) {
 		return botInputError
 	}
 	if op == "list" {

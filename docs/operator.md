@@ -1,4 +1,4 @@
-# cude 0.19.0-preview.3 operator guide
+# cude 0.19.0-preview.4 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
 
@@ -242,7 +242,7 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 ## Project status
 
-Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.19.0-preview.3. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
+Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.19.0-preview.4. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
 
 Choose the project by name and machine. The hub addresses it by runner ID and project ID. The runner can change status on a saved board without switching its current board. The status survives reconnects and restarts.
 
@@ -263,7 +263,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use the matching 0.19.0-preview.3 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
+Use the matching 0.19.0-preview.4 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
@@ -281,7 +281,7 @@ Use the [read-only Git planning guide](git-planning.md) with a 0.19 Runner. Cust
 
 ## Cude Bot sandbox checks
 
-Use [the sandbox guide](bot-preflight.md) for private credential input, inspection, rotation and removal. Only the managed Linux Hub exposes the local control socket. Cude never provisions a bot from an existing OAuth connection. A restart clears all temporary bindings.
+Use [the sandbox guide](bot-preflight.md) for private credential input, inspection, rotation and removal. Only the managed Linux Hub exposes the local control socket. Cude never provisions a bot from an existing OAuth connection. A restart clears all temporary bindings. To check a task branch and its first review request after an interrupted sandbox operation, use [cude hub bot status](bot-preflight.md#inspect-an-interrupted-operation) with the plan and the local bundle receipt.
 
 ## Offline review
 

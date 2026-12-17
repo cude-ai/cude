@@ -247,6 +247,13 @@ func (t mcpTools) addWork() {
 }
 
 func (t mcpTools) addManagement() {
+	tool(t, "git_status", "Inspect a sandbox task branch and its pull or merge request against a current plan and the expectedHead commit from a Runner bundle receipt. Admin only. Never retries, authorizes writes or proves completion.", true, func(ctx context.Context, q gitStatusInput) (any, error) {
+		principal, ok := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
+		if !ok || principal.scope != "manage" || principal.actor.Role != adminRole {
+			return nil, errToolFields
+		}
+		return t.h.gitStatus(ctx, q, principal.actor, principal.id)
+	})
 	tool(t, "git_preflight", "Check the operator-provisioned sandbox bot, protected destination and review rules against a fresh cude_git_plan fingerprint. Admin only. Does not authorize or perform Git writes.", true, func(ctx context.Context, q gitPreflightInput) (any, error) {
 		principal, ok := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
 		if !ok || principal.scope != "manage" || principal.actor.Role != adminRole {

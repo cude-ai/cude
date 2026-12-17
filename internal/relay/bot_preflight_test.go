@@ -31,6 +31,7 @@ const labTestSecret = "synthetic-project-token"
 const appTestSecret = "temporary-installation-token"
 
 type botFixture struct {
+	status                 func(*http.Request) *http.Response
 	destinations           int
 	h                      *hub
 	cfg                    botConfig
@@ -113,6 +114,16 @@ func (f *botFixture) github(t *testing.T, r *http.Request) *http.Response {
 		t.Fatal("unexpected installation token")
 	}
 	perms := fields{"contents": "read", "metadata": "read"}
+	if f.status != nil {
+		if f.failure != "missing install permission" {
+			perms["pull_requests"] = "read"
+		}
+		if r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/repos/") {
+			if res := f.status(r); res != nil {
+				return res
+			}
+		}
+	}
 	switch r.Method + " " + r.URL.Path {
 	case "GET /app/installations/12":
 		data := fields{"id": 12, "app_id": 7, "account": fields{"id": 8}, "suspended_at": nil, "repository_selection": "selected", "permissions": perms}
@@ -129,7 +140,14 @@ func (f *botFixture) github(t *testing.T, r *http.Request) *http.Response {
 		return botResponse(200, data)
 	case "POST /app/installations/12/access_tokens":
 		var req fields
-		if json.NewDecoder(r.Body).Decode(&req) != nil || encoded(req) != `{"permissions":{"contents":"read"},"repository_ids":[1]}` {
+		want := `{"permissions":{"contents":"read"},"repository_ids":[1]}`
+		if f.status != nil {
+			want = `{"permissions":{"contents":"read","pull_requests":"read"},"repository_ids":[1]}`
+		}
+		if f.failure == "missing token permission" {
+			delete(perms, "pull_requests")
+		}
+		if json.NewDecoder(r.Body).Decode(&req) != nil || encoded(req) != want {
 			t.Fatal("not restricted to one read-only repository")
 		}
 		f.issued++
@@ -173,6 +191,11 @@ func (f *botFixture) github(t *testing.T, r *http.Request) *http.Response {
 func (f *botFixture) gitlab(t *testing.T, r *http.Request) *http.Response {
 	if r.URL.Host != "gitlab.com" || r.Method != "GET" || r.Header.Get("PRIVATE-TOKEN") != labTestSecret || r.Header.Get("Authorization") != "" {
 		t.Fatal("unexpected gitlab request or credentials")
+	}
+	if f.status != nil {
+		if res := f.status(r); res != nil {
+			return res
+		}
 	}
 	switch r.URL.RequestURI() {
 	case "/api/v4/personal_access_tokens/self":
@@ -325,6 +348,8 @@ func TestBotContainerSocket(t *testing.T) {
 	run("list", "", true)
 	run("set", encoded(f.cfg), true)
 	run("check", encoded(f.args), true)
+	setupStatus(t, f, false)
+	run("status", encoded(gitStatusInput{f.args, statusTestHead}), true)
 	run("remove", encoded(f.cfg.botScope), true)
 	run("set", strings.Repeat("x", botInputLimit+5), false)
 }

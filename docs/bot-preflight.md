@@ -13,7 +13,7 @@ The bundled Linux Hub exposes a private control socket inside its container. The
 
 ### GitHub App
 
-Use a separate GitHub App restricted to the test account and selected sandbox repositories. Grant read-only Contents and Metadata. Read-only Pull requests is also accepted. Disable all other permissions. Configure a protected destination with active branch rulesets requiring a pull request, at least one reviewer, dismissal of stale reviews, approval of the last push and a block on force pushes. Classic protection alone does not supply the ruleset evidence for this check.
+Use a separate GitHub App restricted to the test account and selected sandbox repositories. Grant read-only Contents and Metadata. The status command also requires read-only Pull requests. The preflight check can run without this permission. Disable all other permissions. Configure a protected destination with active branch rulesets requiring a pull request, at least one reviewer, dismissal of stale reviews, approval of the last push and a block on force pushes. Classic protection alone does not supply the ruleset evidence for this check.
 
 The operator pins the numeric App, installation, owner and repository IDs. Pipe one JSON document to the command. The example uses `jq` and an existing protected RSA PEM file, outside the repository. The command line contains the file path only.
 
@@ -61,6 +61,38 @@ Use `cude_git_preflight` from a Management client, or pipe the same JSON into `c
 The Hub reloads the approved source through the original integration and checks the destination again using the bot. It verifies the current plan and grant before returning. A changed target, existing task branch, diverged intermediate branch, incomplete provider response, stale binding or missing review evidence blocks the check. An intermediate branch already at the approved base is reported separately. A branch reported as `not-found` is an observation, never permission to create or overwrite it.
 
 The result includes the verified identity ID, repository, destination, base commit, observed review requirement, source state, plan fingerprint, timestamp and `writesEnabled: false`. Check Activities for the actor, MCP token ID when applicable, plan reference and outcome. Each binding accepts one check at a time. Re-read the plan after a conflict.
+
+## Inspect an interrupted operation
+
+Use this check when an operator loses a response during a sandbox push or review request. The Hub only observes the first route in the plan. For a shared feature that route goes from the task branch into the feature branch. Final review and verified feature completion remain separate.
+
+Save a fresh `cude_git_plan` result as `plan.json` and use the original [bundle receipt](git-planning.md#create-a-local-review-bundle). Run the following on the Hub host in a private directory. Only the two metadata files are needed. Keep the bundle on the Runner.
+
+```sh
+set -o pipefail
+jq -e --slurpfile receipt receipt.json '
+  select(($receipt | length) == 1 and
+         .fingerprint == $receipt[0].fingerprint and
+         .sourceBranch == $receipt[0].sourceBranch and
+         .baseCommit == $receipt[0].baseCommit) |
+  {machine, project, task, version, approvedRevision, fingerprint,
+   expectedHead: $receipt[0].commit}
+' plan.json | cude hub bot status
+```
+
+A Management client can pass the same seven fields to `cude_git_status`. Use the full lowercase commit ID from the receipt as `expectedHead`. Never supply a credential or a repository URL. The ordinary preflight still rejects an existing task branch.
+
+| Observation | Operator action |
+| --- | --- |
+| Source and request both `not-found` | Check the provider and access scope. Visibility and timing can hide a result. Never retry based on absence alone. |
+| Source `at-expected-head`, request `not-found` | Inspect the existing branch and search the provider for earlier requests before taking action. |
+| Request `open` | Inspect the reported PR number or MR IID, draft flag and conflict indication. Avoid creating a duplicate. |
+| Request `closed` or `merged` | Review the recorded decision with the owner. Use the existing feature verification flow to establish completion. |
+| Check blocked | Refresh the plan. Investigate changed refs, duplicate requests, missing access or mismatched files. A moved base requires a new patch and review. |
+
+Conflict values are `unknown`, `conflicting` and `none-reported`. None of them authorizes a merge. Status can only return historical requests while the approved plan still applies. A normal merge that advances the base or the intermediate branch invalidates this comparison.
+
+The Hub checks the dedicated identity, repository and destination rules. It searches all request states for the source, compares the list and details and repeats the search and branch reads. A fork, different target, changed head, ambiguous result or incomplete page blocks the check. When a branch or request is found, `filesChecked` indicates that the single parent, message, reported changed paths and blob contents matched the approved task. The expected commit ID comes from the operator. This check cannot authenticate a bundle, certify every tree mode or detect changes omitted by the provider. The response is a point-in-time observation. It contains no file contents, request text or provider credentials. Writes stay disabled.
 
 ## Remove access
 
