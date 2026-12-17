@@ -49,6 +49,7 @@ const labels: Record<string, string> = {
   authorizeMerge: "Merge authorization recorded",
   reviewHeads: "Request revisions checked",
   verification: "Verification policy changed",
+  runChecks: "Quality gates evaluated",
   scanProfile: "Repository checks discovered",
   saveProfile: "Verification rules saved",
   accept: "Draft approved",

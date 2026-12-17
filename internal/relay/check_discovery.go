@@ -254,6 +254,39 @@ func discoverProfile(g bundleGit, branch, commit string) (CheckProfile, error) {
 			add(name, required, manager, "run", name)
 		}
 	}
+	// Prefer explicit workspace wrappers over a duplicate child invocation.
+	covered := map[string]bool{}
+	for dir, m := range mods {
+		if m.node == nil {
+			continue
+		}
+		for name, body := range m.node.Scripts {
+			if !scriptName.MatchString(name) {
+				continue
+			}
+			parts := strings.Fields(body)
+			if len(parts) == 5 && parts[0] == "npm" && parts[1] == "run" && parts[3] == "--workspace" && validDirectory(parts[4]) && parts[4] != "." {
+				covered[path.Join(dir, parts[4])+"/"+parts[2]] = true
+			}
+		}
+	}
+	p.Suggested = slices.DeleteFunc(p.Suggested, func(step CheckStep) bool {
+		m := mods[step.Directory]
+		if m.node == nil || len(step.Args) != 2 || step.Args[0] != "run" {
+			return false
+		}
+		return covered[step.Directory+"/"+step.Name] || m.files["go.mod"] && strings.TrimSpace(m.node.Scripts[step.Name]) == "go test ./..."
+	})
+	rank := func(s CheckStep) int {
+		switch s.Name {
+		case "Dependencies":
+			return 0
+		case "build":
+			return 1
+		}
+		return 2
+	}
+	slices.SortStableFunc(p.Suggested, func(a, b CheckStep) int { return rank(a) - rank(b) })
 	for tool := range seen {
 		p.Tools = append(p.Tools, tool)
 	}

@@ -18,6 +18,9 @@ func teamScope(s State) (string, []string) {
 		roles := append([]string{"Product Owner"}, s.Plan.Roles...)
 		if s.SupportsProfiles {
 			roles = append(roles, qaRole)
+			if s.SupportsChecks {
+				roles = append(roles, reviewRole)
+			}
 		}
 		return s.Current.ID, roles
 	}
@@ -50,6 +53,8 @@ func (c AgentCatalog) resolve(s State, role string) (int, AgentRun, error) {
 	if id == "" {
 		if role == qaRole {
 			id = "qa-agent"
+		} else if role == reviewRole {
+			id = "reviewer"
 		} else if role == "Product Owner" {
 			id = "product-owner"
 		} else if s.Plan != nil {
@@ -81,6 +86,9 @@ func (c AgentCatalog) resolve(s State, role string) (int, AgentRun, error) {
 }
 
 func stepTitle(s State, key string) string {
+	if key == reviewRole {
+		return "Independent review"
+	}
 	if key == qaRole {
 		return "Verification planning"
 	}

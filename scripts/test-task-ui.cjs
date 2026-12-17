@@ -115,6 +115,15 @@ async function render() {
       await p.select('[aria-label="Repository"]', "github:1")
       await press("Simulate run")
       await press("Review draft")
+      assert(
+        await p.evaluate(() =>
+          [...document.querySelectorAll("button")].some(
+            (b) => b.textContent.trim() === "Preview approval" && b.disabled,
+          ),
+        ),
+      )
+      await press("Run checks")
+      await has("Quality gate · passed")
       await press("Preview approval")
       await press("Simulate approval")
       await has("accepted-3.patch")
@@ -291,20 +300,17 @@ async function render() {
     await p.goto(pathToFileURL(path.resolve("ui/preview/cude-DR24-viewports-v1.0.html")).href)
     await wait(550)
     assert.equal(p.frames().length, 3)
-    for (const frame of p.frames().slice(1))
-      assert(await frame.$('[aria-label="Access tokens"]'))
+    for (const frame of p.frames().slice(1)) assert(await frame.$('[aria-label="Access tokens"]'))
     await press("Metrics")
     await wait(450)
-    for (const frame of p.frames().slice(1))
-      assert(await frame.$('[aria-label="Project metrics"]'))
+    for (const frame of p.frames().slice(1)) assert(await frame.$('[aria-label="Project metrics"]'))
     await press("Knowledge")
     await wait(450)
     for (const frame of p.frames().slice(1))
       assert(await frame.$('[aria-label="Project knowledge"]'))
     await press("Approvals")
     await wait(450)
-    for (const frame of p.frames().slice(1))
-      assert(await frame.$('[aria-label="Approval inbox"]'))
+    for (const frame of p.frames().slice(1)) assert(await frame.$('[aria-label="Approval inbox"]'))
     await press("Dependencies")
     await wait(450)
     for (const frame of p.frames().slice(1))

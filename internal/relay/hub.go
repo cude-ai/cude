@@ -206,6 +206,7 @@ func (h *hub) handler() http.Handler {
 					m.next = nil
 				}
 			}
+			s.PendingCheck = nil
 			s.RecordPermit = ""
 			s.Transfer = nil
 			s.Evaluation = nil
@@ -431,7 +432,13 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if profileAction(a.Op) {
+		if a.Op == "runChecks" {
+			if err := h.prepareChecks(r.Context(), &a); err != nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+		} else if profileAction(a.Op) {
 			if err := h.prepareProfile(r.Context(), &a); err != nil {
 				w.WriteHeader(409)
 				out.Encode(map[string]string{"Error": err.Error()})
@@ -498,7 +505,11 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			return
 		}
 		a.AuditRef = h.access.reference(a.Machine, person)
-		if a.Op == "stopProjectJob" {
+		if a.Op == "stopChecks" && !m.State.Checking {
+			w.WriteHeader(409)
+			return
+		}
+		if a.Op == "stopChecks" || a.Op == "stopProjectJob" {
 			if !m.State.SupportsProjectStatus || a.PlanID == "" || a.PlanID != m.State.BusyProjectID || a.PlanID != m.State.Current.ID || m.State.Busy == "" || m.cancel {
 				w.WriteHeader(409)
 				return

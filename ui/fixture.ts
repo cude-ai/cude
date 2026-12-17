@@ -1,3 +1,4 @@
+import { sampleGates, sampleRun } from "./check-samples"
 import { routeParams } from "./route-params"
 import { sampleAdmin, sampleMember } from "./access-data"
 import { sampleTasks, simulateTask } from "./task-samples"
@@ -213,6 +214,7 @@ export function fixture(): Machine {
       Projects: [project, { ID: "demo-02", Name: "Storefront", Goal: "Improve the web catalog" }],
       Plan: {
         Profiles: { "github:1": exampleProfile() },
+        Verifications: sampleGates.map(sampleRun),
         Knowledge: [
           {
             ID: "catalog",
@@ -305,6 +307,8 @@ export function fixture(): Machine {
       SupportsFeatures: true,
       SupportsWorkspaces: true,
       SupportsProfiles: true,
+      SupportsChecks: true,
+      Quality: structuredClone(sampleGates),
       SupportsKnowledge: true,
       SupportsDecisions: true,
       SupportsDependencies: true,
@@ -481,6 +485,19 @@ export function simulate(
     s.Version++
     return m
   }
+  if (s.Plan && a.Op === "runChecks") {
+    const g = s.Quality?.find(
+      (item) => item.Task === (a.TaskID || "") && item.Feature === (a.FeatureID || ""),
+    )
+    if (g) {
+      g.Run = "check-" + (44 + s.Version)
+      g.Status = "passed"
+      g.Reason = "Sample checks passed."
+      ;(s.Plan.Verifications ||= []).unshift(sampleRun(g))
+      s.Version++
+    }
+    return m
+  }
   if (s.Plan && a.Profile && (a.Op === "saveProfile" || a.Op === "scanProfile")) {
     const profiles = (s.Plan.Profiles ||= {})
     const { Repository, Branch, Revision, Policy, WithQA } = a.Profile
@@ -533,6 +550,15 @@ export function simulate(
       Text: "Feature updated · " + (a.Draft?.Title || current?.Title),
     })
     return m
+  }
+  if (a.Op === "preview-run" && !a.Checkout)
+    s.Quality = s.Quality?.filter((g) => g.Task !== a.TaskID)
+  if (a.Op === "preview-run") {
+    const g = s.Quality?.find((item) => item.Task === a.TaskID)
+    if (g) {
+      g.Status = "stale"
+      g.Reason = "The draft changed. Run checks again."
+    }
   }
   if (a.Op === "askTask" || a.Op.startsWith("preview-"))
     return simulateTask(m, a, catalog, resources)

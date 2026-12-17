@@ -45,7 +45,10 @@ func (m *metricWindow) observe(entry recordEntry, b board) error {
 			m.Reopened = new(int)
 			m.Failed = new(int)
 		}
-		if c := entry.Change; c.Operation == "task" {
+		if c := entry.Change; c.Operation == "runChecks" && len(b.Plan.Verifications) > 0 && b.Plan.Verifications[0].Status == "failed" {
+			*m.Failed++
+		}
+		if c := entry.Change; c.Operation == "task" || c.Operation == "runChecks" {
 			if c.Generation <= 0 || c.StartedAt == nil || c.FinishedAt == nil || c.FinishedAt.Before(*c.StartedAt) || c.StartedAt.After(at) {
 				m.missingRun = true
 			} else {

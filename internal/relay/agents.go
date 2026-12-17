@@ -225,6 +225,9 @@ func requiredRoles(s State, a Action) []string {
 	switch a.Op {
 	case "askTask":
 		return []string{a.Recipient}
+	case "runChecks":
+		q, _ := s.checkScope(a.TaskID, a.FeatureID)
+		return q.roles()
 	case "scanProfile":
 		if a.Profile != nil && a.Profile.WithQA {
 			return []string{qaRole}
@@ -292,6 +295,9 @@ func (c AgentCatalog) prepare(s State, a *Action) error {
 			return err
 		}
 		a.Runs[role] = run
+	}
+	if a.Op == "runChecks" && !s.independent(*a) {
+		return errIndependent
 	}
 	if a.Op != "install" {
 		a.Choice = ""

@@ -6,7 +6,9 @@ The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each in
 
 Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The management CLI stores settings in `~/.local/share/cude`. The native runner uses `~/.cude` for its private data by default. A fresh installation does not import other installations.
 
-## Upgrade from 0.20 to 0.21.0-preview.1
+## Upgrade from 0.20 to 0.21.0-preview.8
+
+Upgrading from preview.1 keeps saved rules. They become active gates for matching repository drafts. Review policies, Runner account privileges and trusted membership before running checks. Earlier suggestions alone cannot trigger a run. Completed features stay closed. No checks execute during migration.
 
 Finish active work. Back up the Hub data, PostgreSQL and all Runner directories together. Update the CLI, Hub and Runners while retaining their data paths and enrollment. There is no SQL schema migration. Existing boards start without check profiles. The Hub adds the QA Agent starter to earlier catalogs without overwriting existing specs or changing assignments. Assign a model only if you want AI advice. Existing project workflows, task approvals and completed features keep their previous meaning.
 

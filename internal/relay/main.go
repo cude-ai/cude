@@ -168,7 +168,7 @@ func (r *runner) loop(ctx context.Context, key string) error {
 				if cliAction(a.Op) {
 					deadline = 26 * time.Minute
 				}
-				if a.Op == "task" {
+				if a.Op == "runChecks" || a.Op == "task" {
 					deadline = 12 * time.Minute
 				}
 				var sub context.Context

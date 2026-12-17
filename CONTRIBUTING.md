@@ -32,7 +32,7 @@ Run `node scripts/test-executions-ui.cjs` with the same browser environment for 
 
 ## Check profile tests
 
-Run `go test -race -count=1 -run TestProfile ./internal/relay` with Git and Node available. Set `CUDE_TEST_POSTGRES` to an isolated test database to exercise sealed policy changes. Run `node scripts/test-profiles-ui.cjs` after building the UI for responsive profile discovery, keyboard navigation, custom commands, filtering and revision checks. The browser test supports `CAPTURE_DIR` and uses only synthetic data.
+Run `go test -race -count=1 -run TestProfile ./internal/relay` with Git and Node available. Set `CUDE_TEST_POSTGRES` to an isolated test database to exercise sealed policy changes. Run `node scripts/test-profiles-ui.cjs` after building the UI for responsive profile discovery, keyboard navigation, custom commands, filtering and revision checks. The browser test supports `CAPTURE_DIR` and uses only synthetic data. Run `node scripts/test-check-runs-ui.cjs` for run details, filters, retry, keyboard and history. Run `go test -race -count=1 -run TestVerification ./internal/relay` for disposable Git candidates, multi-repository gates, report parsing, model fixtures, cancellation, recovery, MCP and sealed PostgreSQL evidence.
 
 ## Record lists
 

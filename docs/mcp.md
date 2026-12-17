@@ -19,6 +19,8 @@ The client discovers typed arguments with `tools/list`. Prefix each name below w
 | --- | --- | --- |
 | Read only | Discover the organization | `machines`, `models`, `projects`, `plan`, `agents`, `integrations`, `activities` |
 | Read only | Review work and track progress | `team`, `tasks`, `task`, `features`, `verification`, [`verification_profiles`](check-profiles.md), [`git_plan`](git-planning.md), `approvals`, `knowledge`, `history`, `metrics` |
+| Read only | Inspect saved rules and evidence | `verification_profile`, `verification_runs`, `verification_result`, `quality_gates`, `test_results`, `review_findings` |
+| Development | Run saved repository checks as the Runner user | `run_verification`, `retry_verification`, `cancel_verification` |
 | Development | Manage work | `open_project`, `add_task`, `edit_task`, `suggest_tasks`, `resolve_suggestion`, `request_changes`, `save_feature`, `check_requests`, `set_workflow` |
 | Development | Work with a Runner | `run_task`, `ask_agent`, [`discover_checks`](check-profiles.md), `stop_job`, `next_model`, `refresh_auth` |
 | Management (Admin only) | Verify a provisioned sandbox bot with an approved plan fingerprint | [`git_preflight`](bot-preflight.md) |

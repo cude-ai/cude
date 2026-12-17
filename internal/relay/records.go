@@ -36,6 +36,7 @@ type recordHead struct {
 	Project  Project
 }
 type recordChange struct {
+	CheckKey          string        `json:",omitempty"`
 	Profile           *profileGrant `json:",omitempty"`
 	GitSetting        string        `json:",omitempty"`
 	Generation        int64
@@ -214,7 +215,7 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 		if err != nil {
 			return head, err
 		}
-		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) || !old.Board.permitsProfiles(b, change) {
+		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) || !old.Board.permitsProfiles(b, change) || !old.Board.permitsChecks(b, change, machine) {
 			return head, recordConflict
 		}
 	}
@@ -224,7 +225,7 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 	if current == 0 && (b.Plan.Branching != "" || b.Plan.MergeAuthority != "") {
 		return head, recordConflict
 	}
-	if change.Operation == "task" || change.Operation == "scanProfile" {
+	if change.Operation == "runChecks" || change.Operation == "task" || change.Operation == "scanProfile" {
 		if err := s.finishSlot(ctx, tx, machine, head.ID, &change); err != nil {
 			return head, err
 		}
@@ -304,6 +305,15 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 		}
 		p.Change.GitSetting = a.Choice
 	}
+	if a.Op == "runChecks" {
+		if p.Base == 0 || a.checkoutFingerprint == "" {
+			return versionConflict
+		}
+		p.Change.CheckKey = a.checkoutFingerprint
+		if err := s.reserveSlot(ctx, m.State.ID, id, &p.Change); err != nil {
+			return err
+		}
+	}
 	if profileAction(a.Op) {
 		if p.Base == 0 || m.State.validateProfile(*a) != nil {
 			return versionConflict
@@ -351,7 +361,7 @@ func validateBoard(b board) error {
 	if b.Plan == nil || !repoSegment.MatchString(b.Project.ID) || b.Plan.ID != b.Project.ID || b.Project.Name == "" || len(b.Tasks) > 30 || len(b.Plan.Features) > 100 {
 		return recordInvalid
 	}
-	if !b.Plan.validProfiles() || !b.Plan.validGitPolicy() || validateGraph(b.Tasks) != nil || !b.validKnowledge() {
+	if !b.Plan.validCheckHistory() || !b.Plan.validProfiles() || !b.Plan.validGitPolicy() || validateGraph(b.Tasks) != nil || !b.validKnowledge() {
 		return recordInvalid
 	}
 	tasks := map[string]bool{}

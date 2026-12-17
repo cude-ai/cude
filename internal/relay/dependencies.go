@@ -82,7 +82,7 @@ func (s State) validateDependencies(a Action) error {
 		}
 		for _, id := range t.DependsOn {
 			for _, parent := range s.Tasks {
-				if parent.ID == id && !dependencyReady(parent) {
+				if parent.ID == id && (!dependencyReady(parent) || !s.gateAllows(parent.ID, "")) {
 					return fmt.Errorf("Review and pass checks for %q first.", parent.Title)
 				}
 			}

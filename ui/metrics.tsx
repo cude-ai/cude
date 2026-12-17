@@ -64,7 +64,7 @@ function measures(m: WindowSummary): Measure[] {
       name: "Failed checks",
       area: "Quality",
       value: m.Failed?.toString() ?? null,
-      detail: "Distinct task revisions with a failed local check",
+      detail: "Failed local revisions and failed verification runs",
     },
     {
       name: "Reopened work",

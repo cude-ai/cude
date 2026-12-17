@@ -36,6 +36,16 @@ func (s State) readOnlyProject() bool {
 
 // Apply the same restrictions to a submitted command and to its execution.
 func (s State) validateProjectAction(a Action) error {
+	if a.Op == "runChecks" {
+		if !s.SupportsChecks || !s.SupportsIntegrations || s.Phase != "active" || s.Plan == nil || s.Plan.ID != a.PlanID || s.Current.ID != a.PlanID || s.readOnlyProject() || a.Profile != nil || a.Checkout != nil || a.Note != nil || a.DependsOn != nil || a.Output != "" {
+			return versionConflict
+		}
+		_, err := s.checkScope(a.TaskID, a.FeatureID)
+		return err
+	}
+	if a.Op == "accept" && !s.gateAllows(a.TaskID, "") {
+		return errQuality
+	}
 	if profileAction(a.Op) || a.Profile != nil {
 		return s.validateProfile(a)
 	}

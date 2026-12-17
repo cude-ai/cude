@@ -109,7 +109,7 @@ func (s State) gitCandidate(project, id string, version uint64, revision string)
 		}
 	}
 	w := t.Workspace
-	if w == nil || t.Output != "" || !dependencyReady(t) || t.ApprovedRevision != revision || w.Revision != revision || !revisionID.MatchString(w.Commit) || len(dependencyInputs(t, s.Tasks)) != len(t.DependsOn) ||
+	if !s.gateAllows(t.ID, "") || w == nil || t.Output != "" || !dependencyReady(t) || t.ApprovedRevision != revision || w.Revision != revision || !revisionID.MatchString(w.Commit) || len(dependencyInputs(t, s.Tasks)) != len(t.DependsOn) ||
 		!validRepositoryBranch(w.Repository, w.Branch) || !validPaths(w.Paths) || !validPaths(w.Changed) || len(w.Changed) != len(t.Check.Files) || len(t.Code) > 96<<10 || !sourceText(t.Code) {
 		return p, t, missingApproval
 	}
