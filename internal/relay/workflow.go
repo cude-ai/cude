@@ -40,14 +40,15 @@ func writePrivate(path string, b []byte) error {
 }
 
 type Plan struct {
-	Branching                       string    `json:",omitempty"`
-	MergeAuthority                  string    `json:",omitempty"`
-	Knowledge                       []Note    `json:",omitempty"`
-	Acceptance                      string    `json:",omitempty"`
-	Verification                    string    `json:",omitempty"`
-	Features                        []Feature `json:",omitempty"`
-	Workflow                        *Workflow `json:",omitempty"`
-	ResourceKeys                    []string  `json:",omitempty"`
+	Profiles                        map[string]CheckProfile `json:",omitempty"`
+	Branching                       string                  `json:",omitempty"`
+	MergeAuthority                  string                  `json:",omitempty"`
+	Knowledge                       []Note                  `json:",omitempty"`
+	Acceptance                      string                  `json:",omitempty"`
+	Verification                    string                  `json:",omitempty"`
+	Features                        []Feature               `json:",omitempty"`
+	Workflow                        *Workflow               `json:",omitempty"`
+	ResourceKeys                    []string                `json:",omitempty"`
 	ID, Kind, Title, Reason, Engine string
 	Roles                           []string
 	Evidence                        *Snapshot
@@ -93,6 +94,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsProfiles                                    bool              `json:",omitempty"`
 	ShareExecutions                                     bool              `json:",omitempty"`
 	SupportsGitPlan                                     bool              `json:",omitempty"`
 	SupportsKnowledge                                   bool              `json:",omitempty"`
@@ -130,9 +132,10 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
-	Note                                      *Note    `json:",omitempty"`
-	Heads                                     []string `json:",omitempty"`
-	Manifest                                  string   `json:",omitempty"`
+	Profile                                   *ProfileRequest `json:",omitempty"`
+	Note                                      *Note           `json:",omitempty"`
+	Heads                                     []string        `json:",omitempty"`
+	Manifest                                  string          `json:",omitempty"`
 	DependsOn                                 []string
 	RecordPermit                              string                `json:",omitempty"`
 	Output                                    string                `json:",omitempty"`
@@ -222,6 +225,7 @@ func (r *runner) initialize(id string) error {
 	s.ID = id
 	s.Name = o.Name
 	s.SupportsAgents = true
+	s.SupportsProfiles = true
 	s.SupportsWorkflows = true
 	s.SupportsConversation = true
 	s.SupportsProjectStatus = true
@@ -494,7 +498,7 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	if projectChange(a.Op) {
 		return r.changeProject(a)
 	}
-	if a.Op == "task" || a.Op == "askTask" || a.Op == "planTasks" {
+	if a.Op == "scanProfile" || a.Op == "task" || a.Op == "askTask" || a.Op == "planTasks" {
 		s.BusyProjectID = s.Current.ID
 		defer func() { s.BusyProjectID = "" }()
 	}
@@ -632,6 +636,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	}
 	if s.Phase != "active" {
 		return invalid
+	}
+	if profileAction(a.Op) {
+		return r.updateProfile(ctx, a)
 	}
 	if a.Op == "knowledge" {
 		return r.reviseKnowledge(*a.Note)

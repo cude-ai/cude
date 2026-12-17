@@ -13,6 +13,29 @@ const exampleProof = {
   Commit: "e87af31".padEnd(40, "0"),
   MergedAt: ago(40),
 }
+const exampleProfile = (): import("./types").CheckProfile => ({
+  Revision: 3,
+  Branch: "main",
+  Commit: exampleProof.Commit,
+  Fingerprint: "f".repeat(64),
+  Tools: ["Node.js", "TypeScript", "Vitest", "pnpm"],
+  Tests: 24,
+  Suggested: ["lint", "typecheck", "test:unit", "build", "test:integration"].map((Name) => ({
+    Name,
+    Directory: ".",
+    Command: "pnpm",
+    Args: ["run", Name],
+    Required: Name !== "test:integration",
+  })),
+  Advice: {
+    Agent: "qa-agent",
+    Model: "gpt55-high",
+    SpecRevision: 1,
+    Strategy:
+      "Test pagination with an empty result set and a repeated cursor. Run the integration suite against a disposable database.",
+    Additional: [],
+  },
+})
 const featureSamples: Feature[] = [
   {
     ID: "normalization",
@@ -111,6 +134,7 @@ function sampleBoard(p: Project): LocalBoard {
     Ideas: [],
     Plan: {
       ...base.Plan!,
+      Profiles: {},
       Features:
         p.ID === "demo-04" || p.ID === "demo-05"
           ? [
@@ -188,6 +212,7 @@ export function fixture(): Machine {
       Current: project,
       Projects: [project, { ID: "demo-02", Name: "Storefront", Goal: "Improve the web catalog" }],
       Plan: {
+        Profiles: { "github:1": exampleProfile() },
         Knowledge: [
           {
             ID: "catalog",
@@ -279,6 +304,7 @@ export function fixture(): Machine {
       SupportsProjectStatus: true,
       SupportsFeatures: true,
       SupportsWorkspaces: true,
+      SupportsProfiles: true,
       SupportsKnowledge: true,
       SupportsDecisions: true,
       SupportsDependencies: true,
@@ -452,6 +478,21 @@ export function simulate(
         MergeAuthorizedAt: ago(0),
         AcceptedAt: feature.Acceptance === "combined" ? ago(0) : null,
       }
+    s.Version++
+    return m
+  }
+  if (s.Plan && a.Profile && (a.Op === "saveProfile" || a.Op === "scanProfile")) {
+    const profiles = (s.Plan.Profiles ||= {})
+    const { Repository, Branch, Revision, Policy, WithQA } = a.Profile
+    const old = profiles[Repository]
+    const profile = a.Op === "scanProfile" ? exampleProfile() : old
+    if (a.Op === "scanProfile" && !WithQA) delete profile.Advice
+    profiles[Repository] = {
+      ...profile,
+      Branch,
+      Revision: Revision + 1,
+      Policy: Policy || old?.Policy,
+    }
     s.Version++
     return m
   }
@@ -782,6 +823,7 @@ export function demoCatalog() {
       [i ? "standard.1.draft" : "planned.1.draft"]: i ? "frontend" : "backend",
     },
   }))
+  add(first, "qa-agent", "gpt55-high")
   add(first, "frontend", "fable52-high", "gpt55-high")
   add(first, "backend", "gpt55-high", "opus55-high")
   add(first, "developer", "gpt55-high", "opus55-high")

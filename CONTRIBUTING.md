@@ -30,6 +30,10 @@ Run `node scripts/test-settings-ui.cjs` using the same browser environment as th
 
 Run `node scripts/test-executions-ui.cjs` with the same browser environment for 320, 390, 1024 and 1440 px, keyboard, routing and state checks. Optionally point `CAPTURE_DIR` at an empty directory for synthetic screenshots. Run `CUDE_TEST_EXECUTION_BROWSER=1 go test -race -count=1 -run TestHubRunnerRoundTrip ./internal/relay` to exercise the built application against a temporary Hub and native Runner. This test passes only disposable loopback settings to the child process.
 
+## Check profile tests
+
+Run `go test -race -count=1 -run TestProfile ./internal/relay` with Git and Node available. Set `CUDE_TEST_POSTGRES` to an isolated test database to exercise sealed policy changes. Run `node scripts/test-profiles-ui.cjs` after building the UI for responsive profile discovery, keyboard navigation, custom commands, filtering and revision checks. The browser test supports `CAPTURE_DIR` and uses only synthetic data.
+
 ## Record lists
 
 Use [ListTable](ui/list-table.tsx) for page, section and dialog collections. Use the same search, domain filters, summary, table headings, row dividers, empty state and reset behavior throughout. Keep stable IDs, draft edits and selection independent of the filtered index. Validate the compiled CSS and preserve header relationships when cells stack on narrow screens.

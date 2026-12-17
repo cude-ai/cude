@@ -368,6 +368,7 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 
 var actionLabels = map[string]string{
 	"branching": "a Git branching strategy change", "mergeAuthority": "a planned Git merge authority change",
+	"scanProfile": "a verification profile scan", "saveProfile": "a verification policy revision",
 	"knowledge": "a project knowledge revision", "acceptance": "an acceptance policy change", "reviewHeads": "a review of request revisions", "authorizeMerge": "a revision-bound merge authorization",
 	"verification": "a merge verification policy change", "saveFeature": "a feature scope change", "checkMerge": "a merge check", "confirmFeature": "feature acceptance",
 	"archiveProject": "project archive", "cancelProject": "project cancellation",

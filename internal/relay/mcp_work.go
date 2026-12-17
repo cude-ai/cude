@@ -41,8 +41,8 @@ func (q taskChange) action(id string) (Action, error) {
 }
 
 var errToolFields = errors.New("Check the operation, IDs, version and required fields.")
-var workOps = []string{"open", "add", "edit", "task", "askTask", "planTasks", "idea", "dismiss", "saveFeature", "reviewHeads", "checkMerge", "reject", "setWorkflow", "stopProjectJob", "next", "refresh", "verify"}
-var manageOps = []string{"branching", "mergeAuthority", "new", "ready", "connected", "explore", "back", "recommend", "install", "cancelProject", "reopenProject", "restoreProject", "archiveProject", "knowledge", "verification", "acceptance", "installCLI", "updateCLI"}
+var workOps = []string{"scanProfile", "open", "add", "edit", "task", "askTask", "planTasks", "idea", "dismiss", "saveFeature", "reviewHeads", "checkMerge", "reject", "setWorkflow", "stopProjectJob", "next", "refresh", "verify"}
+var manageOps = []string{"saveProfile", "branching", "mergeAuthority", "new", "ready", "connected", "explore", "back", "recommend", "install", "cancelProject", "reopenProject", "restoreProject", "archiveProject", "knowledge", "verification", "acceptance", "installCLI", "updateCLI"}
 
 func (t mcpTools) submit(ctx context.Context, a Action) (any, error) {
 	if a.Machine == "" || !(slices.Contains(workOps, a.Op) || t.scope == "manage" && slices.Contains(manageOps, a.Op)) {
@@ -94,6 +94,19 @@ func (t mcpTools) submit(ctx context.Context, a Action) (any, error) {
 }
 
 func (t mcpTools) addWork() {
+	tool(t, "discover_checks", "Scan the shared branch in the mapped local clone. Set revision to zero for the first scan. With QA enabled, send derived tool and check metadata to the assigned model. No proposed project commands are executed.", false, func(ctx context.Context, q struct {
+		changeInput
+		Repository string `json:"repository"`
+		Branch     string `json:"branch"`
+		Revision   uint64 `json:"revision"`
+		WithQA     bool   `json:"withQA"`
+		Catalog    uint64 `json:"catalogVersion"`
+	}) (any, error) {
+		a := q.command("scanProfile")
+		a.Profile = &ProfileRequest{Repository: q.Repository, Branch: q.Branch, Revision: q.Revision, WithQA: q.WithQA}
+		a.CatalogVersion = q.Catalog
+		return t.submit(ctx, a)
+	})
 	tool(t, "open_project", "Open a registered board on its Runner. This changes the active project for other users.", false, func(ctx context.Context, q changeInput) (any, error) { return t.submit(ctx, q.command("open")) })
 	tool(t, "add_task", "Add a task with its acceptance criteria and prerequisites.", false, func(ctx context.Context, q taskChange) (any, error) {
 		a, e := q.action("")
@@ -247,6 +260,17 @@ func (t mcpTools) addWork() {
 }
 
 func (t mcpTools) addManagement() {
+	tool(t, "save_verification_profile", "Admin only. Replace the owner policy of an existing profile. Use all-pass or no-new-regressions, integer coverage 0 to 100 and the full ordered list of steps. Never include secrets.", false, func(ctx context.Context, q struct {
+		changeInput
+		Repository string      `json:"repository"`
+		Branch     string      `json:"branch"`
+		Revision   uint64      `json:"revision"`
+		Policy     CheckPolicy `json:"policy"`
+	}) (any, error) {
+		a := q.command("saveProfile")
+		a.Profile = &ProfileRequest{Repository: q.Repository, Branch: q.Branch, Revision: q.Revision, Policy: &q.Policy}
+		return t.submit(ctx, a)
+	})
 	tool(t, "git_status", "Inspect a sandbox task branch and its pull or merge request against a current plan and the expectedHead commit from a Runner bundle receipt. Admin only. Never retries, authorizes writes or proves completion.", true, func(ctx context.Context, q gitStatusInput) (any, error) {
 		principal, ok := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
 		if !ok || principal.scope != "manage" || principal.actor.Role != adminRole {

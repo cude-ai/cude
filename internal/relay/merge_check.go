@@ -27,6 +27,10 @@ func (h *hub) grantCurrent(s State, a *Action) bool {
 	if (len(a.Sources) > 0 || a.verifiedFeature != "") && a.grantGeneration != h.integrations.generation.Load() {
 		return false
 	}
+	if profileAction(a.Op) {
+		return s.validateProfile(*a) == nil && digest(encoded(s.Plan)) == a.checkoutFingerprint && len(a.Sources) == 1 && a.Sources[0].Key == a.Profile.Repository &&
+			(!a.Profile.WithQA || a.CatalogVersion == h.catalog.Version) && (a.Op == "saveProfile" || a.Snapshot != nil && revisionID.MatchString(a.Snapshot.Commit))
+	}
 	if a.Checkout != nil {
 		binding, err := s.checkoutBinding(*a)
 		return err == nil && a.Snapshot != nil && a.checkoutFingerprint == binding &&

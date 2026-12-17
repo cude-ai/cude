@@ -15,7 +15,11 @@ type Team struct {
 
 func teamScope(s State) (string, []string) {
 	if s.Phase == "active" && s.Plan != nil && s.Current.ID != "" {
-		return s.Current.ID, append([]string{"Product Owner"}, s.Plan.Roles...)
+		roles := append([]string{"Product Owner"}, s.Plan.Roles...)
+		if s.SupportsProfiles {
+			roles = append(roles, qaRole)
+		}
+		return s.Current.ID, roles
 	}
 	return "", nil
 }
@@ -44,7 +48,9 @@ func (c AgentCatalog) resolve(s State, role string) (int, AgentRun, error) {
 	_, t := c.teamFor(s.ID, project)
 	id := t.Members[role]
 	if id == "" {
-		if role == "Product Owner" {
+		if role == qaRole {
+			id = "qa-agent"
+		} else if role == "Product Owner" {
 			id = "product-owner"
 		} else if s.Plan != nil {
 			id = s.Plan.step(role).AgentID
@@ -75,6 +81,9 @@ func (c AgentCatalog) resolve(s State, role string) (int, AgentRun, error) {
 }
 
 func stepTitle(s State, key string) string {
+	if key == qaRole {
+		return "Verification planning"
+	}
 	if key == "Product Owner" {
 		return "Task suggestions"
 	}

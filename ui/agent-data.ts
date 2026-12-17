@@ -23,7 +23,11 @@ export const workflowRef = (w: Workflow) => w.ID + "." + w.Revision
 export const getStep = (p: Plan | undefined, key: string) =>
   p?.Workflow?.Steps.find((step) => stepKey(p.Workflow!, step.ID) === key)
 export const stepName = (s: State, key: string) =>
-  key === "Product Owner" ? "Task suggestions" : getStep(s.Plan, key)?.Name || key
+  key === "QA Agent"
+    ? "Verification planning"
+    : key === "Product Owner"
+      ? "Task suggestions"
+      : getStep(s.Plan, key)?.Name || key
 export function defaultAgent(s: State, key: string) {
   if (!s.Plan?.Workflow) {
     const matches = s.Assigned?.filter((b) => b.Spec.Role === key) || []
@@ -45,7 +49,9 @@ export const eligible = (s: State, profile: Model) =>
 export const availableModels = (s: State) => (s.Models || []).filter((m) => eligible(s, m))
 export const teamProject = (s: State) => (s.Phase === "active" ? s.Current.ID : "")
 export const teamRoles = (s: State) =>
-  s.Phase === "active" ? ["Product Owner", ...(s.Plan?.Roles || [])] : []
+  s.Phase === "active"
+    ? ["Product Owner", ...(s.Plan?.Roles || []), ...(s.SupportsProfiles ? ["QA Agent"] : [])]
+    : []
 export function attach(s: State, c: AgentCatalog): State {
   const Assigned: Binding[] = [],
     Bindings: Record<string, Binding> = {}
@@ -67,7 +73,10 @@ export const ready = (s: State, role: string) => {
   const b = s.Bindings?.[role]
   return !!(s.SupportsAgents && b?.Profiles.length && b.Profiles.every((m) => eligible(s, m)))
 }
-export function pendingSteps(p: Plan, t: { Priority: string; Status: string; Results?: unknown[] }) {
+export function pendingSteps(
+  p: Plan,
+  t: { Priority: string; Status: string; Results?: unknown[] },
+) {
   const applicable = p.Roles.filter((key) => {
     const step = getStep(p, key)
     return !step || step.When === "always" || step.When === t.Priority

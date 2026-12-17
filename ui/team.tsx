@@ -104,7 +104,7 @@ export function TeamEditor({ s, locked, go, version, save }: TeamProps) {
             v={
               locked
                 ? "neutral"
-                : rows.every((r) => r.usable || r.role === "Product Owner")
+                : rows.every((r) => r.usable || r.role === "Product Owner" || r.role === "QA Agent")
                   ? "success"
                   : "warning"
             }
@@ -164,7 +164,9 @@ export function TeamEditor({ s, locked, go, version, save }: TeamProps) {
                     <div>
                       <h3 className="text-sm">{stepName(s, role)}</h3>
                       <p className="mt-0.5 text-xs">
-                        {role === "Product Owner" ? "Optional" : "Task execution"}
+                        {role === "Product Owner" || role === "QA Agent"
+                          ? "Optional"
+                          : "Task execution"}
                       </p>
                     </div>
                   </div>
@@ -270,7 +272,11 @@ export function TeamEditor({ s, locked, go, version, save }: TeamProps) {
             ? "Team changes apply only to " + s.Current.Name + "."
             : "These selections apply before a project is created."}
         </p>
-        <Button variant="outline" disabled={!!draft} onClick={() => go(project ? "tasks" : "setup")}>
+        <Button
+          variant="outline"
+          disabled={!!draft}
+          onClick={() => go(project ? "tasks" : "setup")}
+        >
           {project ? "Open task board" : "Go to setup"}
           <ArrowRight />
         </Button>

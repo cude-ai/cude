@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -188,6 +189,14 @@ func (c AgentCatalog) prepareFlow(s State, a *Action) error {
 // Upgrade in memory. Keep the saved file untouched until the next successful catalog mutation.
 func (c *AgentCatalog) upgrade() {
 	if len(c.Workflows) > 0 {
+		if i, _ := c.find("qa-agent"); i < 0 {
+			_, seed := defaultCatalog().find("qa-agent")
+			for n := 1; slices.ContainsFunc(c.Agents, func(a AgentSpec) bool { return strings.EqualFold(a.Name, seed.Name) }); n++ {
+				seed.Name = fmt.Sprintf("QA Agent (starter %d)", n)
+			}
+			c.Agents = append(c.Agents, seed)
+			c.Version++
+		}
 		return
 	}
 	c.Workflows = templates()
