@@ -18,7 +18,7 @@ Project owners run all downstream pipelines and deployments manually outside Cud
 | 0.17 | Versioned project knowledge and agent context |
 | 0.18 | Time to verified merge, review delays, Runner utilization and scoped MCP access |
 | 0.19 | [Cude Bot and Git operations](git-planning.md). Validate the approved patch, project policy, provider identity and protected branches before any writes. Rehearse branches, commits, pushes, PRs and MRs, review replies, conflicts and authorized merges in designated repositories. |
-| 0.20 | Isolate agent processes, checkouts, credentials, resource limits and cleanup. Prove one job cannot read another project or leave processes behind. |
+| 0.20 | [Agent Execution & Workspace Management](agent-execution.md). Manage task workspaces, Git worktrees and processes, clean up owned resources, detect interrupted runs and report execution history and resource usage. Machine owners control host access and resource limits. |
 | 0.21 | Run approved project checks in isolation. Record reproducible build, test and review evidence against the exact revision and invalidate stale results. |
 | 0.22 | Discuss the scheduling design, then support eligible Runners, bounded parallel slots, cancellation, recovery and protection from duplicate work. |
 | 0.23 | Connect Product Owner and Architect planning, development, review and rework. Enforce budgets, human decisions and verified completion across repositories. |
