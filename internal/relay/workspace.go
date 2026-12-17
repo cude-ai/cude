@@ -51,33 +51,28 @@ func writeSources(dir string, files []SourceFile) error {
 
 // Materialize only allowlisted files in a fresh directory, separate from the
 // CLI process directory. Never run repository tools, hooks or generated code.
-func (s State) startWorkspace(a Action, t *Task) (string, error) {
+func (s State) startWorkspace(a Action, t *Task, dir string) error {
 	if _, err := s.checkoutBinding(a); err != nil {
-		return "", err
+		return err
 	}
 	c, src := a.Checkout, a.Snapshot
 	if src == nil || !revisionID.MatchString(src.Commit) || len(src.Files) != len(c.Paths) || len(a.Sources) != 1 || a.Sources[0].Key != c.Repository || s.Path == "" {
-		return "", invalidCheckout
+		return invalidCheckout
 	}
 	size := 0
 	for i, file := range src.Files {
 		size += len(file.Content)
 		if size > maxSourceBytes || c.Paths[i] != file.Path || !sourceText(file.Content) {
-			return "", unreadableSource
+			return unreadableSource
 		}
 	}
-	dir, err := os.MkdirTemp(s.Path, ".workspace-")
-	if err != nil {
-		return "", workspaceFailure
-	}
-	if err = writeSources(filepath.Join(dir, "base"), src.Files); err != nil {
-		os.RemoveAll(dir)
-		return "", err
+	if err := writeSources(filepath.Join(dir, "base"), src.Files); err != nil {
+		return err
 	}
 	if t.Status != "waiting" {
 		t.Workspace = &Workspace{CheckoutRequest: *c, Label: a.Sources[0].Group + "/" + a.Sources[0].Name, Commit: src.Commit}
 	}
-	return dir, nil
+	return nil
 }
 
 // One contiguous hunk per file keeps patch generation bounded even for
@@ -163,6 +158,11 @@ func (t *Task) stagePatch(ctx context.Context, dir string, src *SourceSnapshot, 
 	}
 	if err := writeSources(filepath.Join(dir, "candidate"), candidate); err != nil {
 		return err
+	}
+	if x := currentExecution(ctx); x != nil && x.Workspace == "worktree" {
+		if err := x.setModes(); err != nil {
+			return err
+		}
 	}
 	t.Code = patch.String()
 	t.Workspace.Changed = changed

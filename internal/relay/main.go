@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -54,20 +53,9 @@ func acquire(dir string) (*os.File, error) {
 		file.Close()
 		return nil, errors.New("runner already active in this data directory")
 	}
-	jobs := filepath.Join(dir, "jobs")
-	old, err := os.ReadDir(jobs)
-	if err != nil {
+	if err = recoverExecutions(dir, os.Stderr); err != nil {
 		file.Close()
 		return nil, err
-	}
-	pattern := regexp.MustCompile("^(session|setup)-[0-9]+$")
-	for _, entry := range old {
-		if entry.IsDir() && pattern.MatchString(entry.Name()) {
-			if err = os.RemoveAll(filepath.Join(jobs, entry.Name())); err != nil {
-				file.Close()
-				return nil, err
-			}
-		}
 	}
 	return file, nil
 }
@@ -242,10 +230,12 @@ func Run() error {
 	}
 	if len(args) > 1 && args[1] == "runner" {
 		if len(args) == 2 || args[2] == "-h" || args[2] == "--help" {
-			fmt.Println("Cude Runner · cude runner install | update | join | start | auth | bundle | version [flags]")
+			fmt.Println("Cude Runner · cude runner install | update | join | start | auth | bundle | executions | version [flags]")
 			return nil
 		}
 		switch args[2] {
+		case "executions":
+			return runnerExecutions(args[3:], os.Stdout)
 		case "bundle":
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
@@ -296,6 +286,9 @@ func Run() error {
 	flags.StringVar(&o.Account, "cf-account", "", "Cloudflare account ID for --worker")
 	flags.BoolVar(&o.Interactive, "interactive-login", false, "allow the private hub to open native subscription sign-in in this terminal")
 	rawTools := flags.String("tools", "", "optional comma-separated tools to install after pairing: claude,codex,gemini,opencode")
+	if mode == "start" || mode == "join" {
+		flags.Func("worktree-repo", "repository ID and trusted full clone, e.g. github:123=/path/to/clone", o.addWorktreeRepo)
+	}
 	flags.Parse(args[2:])
 	if mode == "auth" {
 		if flags.NArg() != 1 || !knownTool(flags.Arg(0)) {

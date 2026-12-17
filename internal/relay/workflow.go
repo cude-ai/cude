@@ -265,7 +265,7 @@ func (r *runner) initialize(id string) error {
 	s.Version++
 	if s.Busy != "" {
 		s.Busy = ""
-		s.Error = "The previous job was interrupted. The temporary workspace was cleared. Retry manually."
+		s.Error = "The previous job was interrupted. Inspect the Runner execution history and remaining files before retrying."
 	}
 	r.restoreProjectIndex()
 	r.message("Machine connected")
@@ -672,10 +672,10 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 		return nil
 	}
 	if a.Op == "askTask" {
-		return r.askTask(ctx, a)
+		return r.execute(ctx, a, func(ctx context.Context) error { return r.askTask(ctx, a) })
 	}
 	if a.Op == "planTasks" {
-		return r.propose(ctx, a.Text)
+		return r.execute(ctx, a, func(ctx context.Context) error { return r.propose(ctx, a.Text) })
 	}
 	if a.Op == "idea" || a.Op == "dismiss" {
 		if len(a.Choice) != 1 {
@@ -764,27 +764,31 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 		return invalid
 	}
 	if a.Op == "task" && !pending && t.Status != "accepted" {
-		var dir string
-		if a.Checkout != nil {
-			var err error
-			dir, err = s.startWorkspace(a, t)
-			if err != nil {
-				return err
+		return r.execute(ctx, a, func(ctx context.Context) error {
+			x := currentExecution(ctx)
+			if a.Checkout != nil {
+				prior := t.Workspace
+				if err := s.startWorkspace(a, t, x.dir); err != nil {
+					return err
+				}
+				if clone := r.o.WorktreeRepos[x.Repository]; clone != "" {
+					if err := x.prepareWorktree(ctx, clone, t, a.Snapshot); err != nil {
+						t.Workspace = prior
+						return err
+					}
+				}
+			} else if a.Snapshot != nil || (t.Status == "waiting" && t.Workspace != nil) {
+				return movedCheckout
+			} else {
+				t.Workspace = nil
 			}
-			defer os.RemoveAll(dir)
-		} else if a.Snapshot != nil || (t.Status == "waiting" && t.Workspace != nil) {
-			return movedCheckout
-		} else {
-			t.Workspace = nil
-		}
-		r.message("Task started · " + t.Title)
-		err := r.develop(ctx, t, a.Snapshot, dir)
-		if t.Status == "blocked" || t.Status == "error" {
-			if len(t.Results) > 0 {
+			r.message("Task started · " + t.Title)
+			err := r.develop(ctx, t, a.Snapshot, x.dir)
+			if (t.Status == "blocked" || t.Status == "error") && len(t.Results) > 0 {
 				t.Decision = t.Results[len(t.Results)-1].Text
 			}
-		}
-		return err
+			return err
+		})
 	}
 	if t.Status != "review" {
 		return invalid

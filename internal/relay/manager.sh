@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.19.0-preview.4
+version=0.20.0-preview.1
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -13,9 +13,10 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude hub install | update [--source DIR]
   cude hub start | stop | restart | status | dashboard | version
   cude hub bot list | set | remove | check | status  (JSON on stdin except list)
-  cude runner install --hub URL [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
+  cude runner install --hub URL [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
   cude runner update | start | version
   cude runner auth [--data DIR] TOOL
+  cude runner executions [--data DIR] [--runner ID] [--project ID] [--task ID] [--limit N]
   cude runner bundle --repo /path/to/clone --out /path/to/new.bundle [--data DIR] < plan.json
 The agent alias runs the same commands as runner. Use one CUDE_HOME per installation.
 HELP
@@ -137,11 +138,17 @@ if [[ $op == install || $op == update ]]; then
     if [[ -f "$runner/hub" && "$(cat "$runner/hub")" != "$url" ]]; then fail "Choose another CUDE_HOME and --data directory for another hub."; fi
     printf '%s\n' "$url" > "$work/hub"
     : > "$work/args"
+    : > "$work/repositories"
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --tools|--name|--data|--project|--github|--gitlab|--gitlab-host|--azure|--worker|--cf-account)
           [[ $# -ge 2 && -n "$2" && $2 != --* ]] || fail "Missing value for $1."
           if [[ $1 == --project || $1 == --data ]]; then [[ $2 == /* ]] || fail "Use an absolute path for $1."; fi
+          printf '%s\0%s\0' "$1" "$2" >> "$work/args"; shift 2 ;;
+        --worktree-repo)
+          [[ $# -ge 2 && $2 =~ ^(github|gitlab):[1-9][0-9]{0,18}=/ && ${2#*=} != *:* && $2 != *$'\n'* && $2 != *$'\r'* ]] || fail "Use a repository ID and an absolute clone path."
+          if grep -Fqx -- "${2%%=*}" "$work/repositories"; then fail "Specify each repository only once."; fi
+          printf '%s\n' "${2%%=*}" >> "$work/repositories"
           printf '%s\0%s\0' "$1" "$2" >> "$work/args"; shift 2 ;;
         --interactive-login) printf '%s\0' "$1" >> "$work/args"; shift ;;
         *) fail "Unexpected runner option. See cude help." ;;
@@ -181,6 +188,14 @@ case "$op" in
     args=(--hub "$(cat "$runner/hub")")
     while IFS= read -r -d '' item; do args+=("$item"); done < "$runner/args"
     exec "$binary" runner join "${args[@]}" "$@" ;;
+  executions)
+    args=(runner executions)
+    if [[ -f "$runner/args" ]]; then
+      while IFS= read -r -d '' item; do
+        if [[ "$item" == --data ]] && IFS= read -r -d '' dir; then args+=(--data "$dir"); fi
+      done < "$runner/args"
+    fi
+    exec "$binary" "${args[@]}" "$@" ;;
   auth|version|join|bundle) exec "$binary" runner "$op" "$@" ;;
   *) fail "Unknown runner command. See cude help." ;;
 esac

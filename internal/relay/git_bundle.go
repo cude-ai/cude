@@ -142,7 +142,7 @@ func (g bundleGit) run(input string, args ...string) (string, error) {
 		"-c", "core.fsmonitor=false", "-c", "pack.threads=1",
 	}
 	cmd := exec.CommandContext(g.ctx, g.bin, append(options, args...)...)
-	cmd.WaitDelay = time.Second
+	isolate(cmd)
 	cmd.Dir = g.root
 	cmd.Env = []string{
 		"HOME=" + g.root, "PATH=/usr/bin:/bin", "LC_ALL=C",
@@ -161,7 +161,14 @@ func (g bundleGit) run(input string, args ...string) (string, error) {
 	cmd.Stdin = strings.NewReader(input)
 	var out limitedGitOutput
 	cmd.Stdout = &out
-	if err := cmd.Run(); err != nil {
+	if err := cmd.Start(); err != nil {
+		return "", bundleRepository
+	}
+	err := cmd.Wait()
+	if e := stopGroup(cmd); e != nil && !errors.Is(e, os.ErrProcessDone) {
+		return "", errRunCleanup
+	}
+	if err != nil {
 		return "", bundleRepository
 	}
 	return out.data.String(), nil
@@ -291,25 +298,33 @@ func (g bundleGit) checkRefs(repo string, p gitProposal, head string) error {
 	return nil
 }
 
-func makeBundle(ctx context.Context, data, repo, dest string, p gitProposal, t Task) (bundleReceipt, error) {
-	var empty bundleReceipt
+func cloneObjects(repo string) (string, string, error) {
 	clone, e := filepath.EvalSymlinks(repo)
 	if e != nil {
-		return empty, bundleRepository
+		return "", "", bundleRepository
 	}
 	db := filepath.Join(clone, ".git", "objects")
 	for _, path := range []string{filepath.Dir(db), db} {
 		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
-			return empty, bundleRepository
+			return "", "", bundleRepository
 		}
 	}
 	if strings.ContainsAny(db, ":\n\r") {
-		return empty, bundleRepository
+		return "", "", bundleRepository
 	}
 	for _, path := range []string{filepath.Join(db, "info", "alternates"), filepath.Join(filepath.Dir(db), "shallow")} {
 		if _, e = os.Lstat(path); !os.IsNotExist(e) {
-			return empty, bundleRepository
+			return "", "", bundleRepository
 		}
+	}
+	return clone, db, nil
+}
+
+func makeBundle(ctx context.Context, data, repo, dest string, p gitProposal, t Task) (bundleReceipt, error) {
+	var empty bundleReceipt
+	clone, db, e := cloneObjects(repo)
+	if e != nil {
+		return empty, e
 	}
 	baseDir, e := filepath.EvalSymlinks(filepath.Dir(dest))
 	if e != nil {

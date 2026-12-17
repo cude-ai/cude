@@ -1,4 +1,4 @@
-# cude 0.19.0-preview.4 operator guide
+# cude 0.20.0-preview.1 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
 
@@ -213,7 +213,7 @@ In **Tasks → Run agents**, select **Repository files**. Enter the exact branch
 
 - The hub resolves the branch to a commit on each new run. GitHub reads a bounded tree and the selected regular blobs. Truncated or oversized trees cannot be used. GitLab requests individual files at the resolved SHA. The hub checks object IDs and byte counts. Partial or unverified snapshots are discarded. Refresh access or reduce scope if a read fails.
 - Use small UTF-8 source files or Markdown. The limit is 24 KiB total for input and 24 KiB for nonempty replacements, with a separate 96 KiB encoded patch limit. Supported extensions are `c cc cpp cs css go h hpp html java js jsx kt md mjs php py rb rs scss sql swift ts tsx vue`. Paths use ASCII letters, digits, underscores, dots, hyphens and directory separators. Hidden paths, spaces, traversal, some sensitive names and binary content are rejected. These checks cannot identify all secrets. Inspect every selection before sharing it.
-- A fresh private directory contains only those files and any proposed replacements. The runner passes source as untrusted text to the assigned models, separate from the CLI working directory. Credentials stay on the hub. Prior drafts from other tasks are excluded. The runner removes the temporary directory after the run. After an abrupt process termination, check for abandoned `.workspace-*` directories under the stopped runner's project before restarting.
+- A fresh private directory contains only those files and any proposed replacements. The runner passes source as untrusted text to the assigned models, separate from the CLI working directory. Credentials stay on the hub. Prior drafts from other tasks are excluded. The Runner removes its temporary directory after the run. See [Runner execution history](agent-execution.md#inspect-local-executions) for measurements and interrupted work. An optional [local worktree](agent-execution.md#use-a-local-git-worktree) uses the same selected files and verified base.
 - On a quota interruption, resume with the same repository, branch, paths and base commit. If the branch moved, edit the task to reset the checkpoint and start a fresh run. Requesting changes and running again also reads a fresh base. The runner does not layer accepted patches onto a new task. Apply changes externally before planning dependent work.
 - **Review draft** shows the base commit, paths and the proposed diff. Open the short commit identifier to reveal the full SHA. Approving the displayed revision saves `accepted-<task-id>.patch` on the runner. The board and dashboard retain the patch, including any removed and context lines. Task conversations can include that patch. Revoking access cannot recall data already sent to a runner or provider.
 - Download the approved patch from **View version**. In a separate clean checkout at the displayed commit, inspect the patch, then use `git apply --check <patch-file>` before deciding whether to apply it manually. This preview supports changes to existing text files only. It never clones history, runs generated code or tests, pushes, merges or starts external pipelines. Local approval cannot complete a feature.
@@ -242,7 +242,7 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 ## Project status
 
-Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.19.0-preview.4. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
+Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.20.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
 
 Choose the project by name and machine. The hub addresses it by runner ID and project ID. The runner can change status on a saved board without switching its current board. The status survives reconnects and restarts.
 
@@ -263,7 +263,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use the matching 0.19.0-preview.4 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
+Use the matching 0.20.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
@@ -277,7 +277,7 @@ The runner persists the newest 20 successful exchanges per task with its board a
 
 ## Git planning
 
-Use the [read-only Git planning guide](git-planning.md) with a 0.19 Runner. Custom policies require the PostgreSQL-backed Hub and an administrator. No provider permission change is required. To prepare a real commit locally, follow [Create a local review bundle](git-planning.md#create-a-local-review-bundle). The original Runner needs Git and a trusted full clone. Regenerate plans after upgrading.
+Use the [read-only Git planning guide](git-planning.md) with a matching Runner. Custom policies require the PostgreSQL-backed Hub and an administrator. No provider permission change is required. To prepare a real commit locally, follow [Create a local review bundle](git-planning.md#create-a-local-review-bundle). The original Runner needs Git and a trusted full clone. Regenerate plans after upgrading.
 
 ## Cude Bot sandbox checks
 
