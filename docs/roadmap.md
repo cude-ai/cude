@@ -19,4 +19,4 @@ Project owners run all downstream pipelines and deployments manually outside Cud
 | 0.18 | Time to verified merge, review delays and runner utilization |
 | 1.0 | Recovery, upgrades, compatibility, security review and documentation |
 
-Milestones describe goals. Check the README for the capabilities of the checked-out revision. Discuss changes to the execution or queue architecture before implementation.
+See the [operational readiness checklist](operational-readiness.md) for the evidence and remaining release gates. Milestones describe goals. Check the README for the capabilities of the checked-out revision. Discuss changes to the execution or queue architecture before implementation.

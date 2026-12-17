@@ -73,3 +73,21 @@ func TestVersionedProjectKnowledge(t *testing.T) {
 		t.Fatal("unbound content")
 	}
 }
+
+func TestHubRejectsDroppedOrRewrittenKnowledge(t *testing.T) {
+	n := Note{ID: "pages", Kind: "Contract", Title: "Pagination", Body: "Twenty", Revision: 1}
+	before := board{Plan: &Plan{Knowledge: []Note{n}}}
+	if !before.permitsKnowledge(before, "task") || before.permitsKnowledge(board{Plan: &Plan{}}, "task") {
+		t.Fatal("downgrade guard")
+	}
+	after := board{Plan: &Plan{Knowledge: []Note{n, n}}}
+	after.Plan.Knowledge[1].Revision = 2
+	after.Plan.Knowledge[1].Body = "Thirty"
+	if !before.permitsKnowledge(after, "knowledge") || before.permitsKnowledge(after, "task") {
+		t.Fatal("revision authorization")
+	}
+	after.Plan.Knowledge[0].Body = "Rewritten"
+	if before.permitsKnowledge(after, "knowledge") {
+		t.Fatal("history rewritten")
+	}
+}

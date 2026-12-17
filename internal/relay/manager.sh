@@ -92,7 +92,7 @@ if [[ "$target" == hub ]]; then
     mv "$work/src" "$src/app"
     src="$src/app"
     if ! compose config --quiet || ! compose up --build --detach --wait; then
-      echo "Hub setup failed. The active source pointer and volume are unchanged. Check cude hub status." >&2
+      echo "Hub setup failed. The source pointer has not advanced. Check cude hub status and verify data compatibility before retrying." >&2
       exit 1
     fi
     printf '%s\n' "$project" > "$work/project"

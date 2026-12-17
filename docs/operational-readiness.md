@@ -1,0 +1,45 @@
+# Operational readiness
+
+Cude remains a developer preview. Run these checks on a disposable test host, with all real credentials removed. Keep owner-operated downstream infrastructure outside this exercise.
+
+## Repeatable checks
+
+| Area | Verification |
+| --- | --- |
+| Distribution | Run the clean Compose test. It checks the release version, Hub license, permissions, every bundled legal notice and the hashes of all four downloadable Runner builds. |
+| Recovery | The Compose test stops both synthetic Runners and the Hub and database. It exports each stopped data volume and restores it into a fresh, isolated Compose project. The restored Hub must read the original catalog, offline machines, project history and metrics. The old dashboard key must fail. |
+| Update and restart | The test removes the isolated copy and starts the original installation through the CLI update path. It checks the same history before and after reconnecting the original Runner. The CLI test simulates failed and interrupted Compose commands, checks the original source pointer and private settings and exercises the following successful update. |
+| Access | Verify the old admin link is invalid and one revoked Runner cannot reconnect or read records. Verify OIDC membership and expiry against the local test issuer. |
+| Compatibility | Exercise existing boards without knowledge, ID collisions across Runners, same-board retries, stale grants and disabled legacy actions. The Hub rejects revisions that remove or rewrite saved project references. |
+| Provider failures | Use simulated tools and HTTP fixtures for quota fallback, failed authentication, invalid responses, stale decisions and partial merges. Never use customer repositories or accounts. |
+
+Run from a clean checkout with the Node and Go versions from CI, Docker Compose v2 and a dedicated Docker context.
+
+```sh
+npm ci
+npm run build
+go mod verify
+go vet ./...
+CUDE_TEST_SSO_BROWSER=1 go test -race -count=1 ./...
+python3 scripts/test-cli.py
+python3 scripts/test-docker.py
+```
+
+For the SQL-specific Go cases, set CUDE_TEST_POSTGRES to a disposable test database as described in [project history](project-history.md). For native subscription checks build a temporary executable and run the following commands.
+
+```sh
+testdir=$(mktemp -d)
+go build -trimpath -o "$testdir/cude" ./cmd/cude
+python3 scripts/test-subscriptions.py "$testdir/cude"
+```
+
+## Recover an interrupted upgrade
+
+Stop writes and inspect the actual running version with `cude hub version` and `cude hub status`. An unchanged CLI pointer cannot establish which containers or database writes survived an interruption. Preserve the failed state separately. Follow [restore or roll back](project-history.md#restore-or-roll-back) on an isolated host and compare project IDs, head revisions, saved scopes, authorization records, machine assignments and task counts with the backup. Restore the matching Hub, PostgreSQL and Runner data together. Never connect the test copy to live Runners. Verify user membership, revoke stale sessions and repeat post-backup revocations before allowing normal access. Keep the original installation offline until the restored copy is accepted.
+
+## Before declaring a stable release
+
+- Rehearse cross-version upgrades and rollback with representative data volumes and matching Runner backups on supported hosts. Record measured recovery time and the acceptable recovery point.
+- Obtain a separate security review of identity, socket and container isolation, Hub encryption keys, subscription handling, provider permissions and artifact integrity. Distribution checksums alone provide no independent signature.
+- Test real provider identities in dedicated sandbox repositories before considering any bot writes. Current merge authorization records intent. A human performs the merge externally and Cude verifies the result.
+- Retain the personal-use terms, third-party notices and the restriction on organizational use. Confirm release documentation matches the published tag.
