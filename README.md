@@ -62,6 +62,8 @@ In **Tasks → Add task** or **Edit task**, expand **Prerequisites** to select r
 
 Independent projects can run simultaneously on separate Runners. Each Runner accepts one active job. The bundled Hub records the start and finish of each committed task run and rejects superseded or expired results. See [execution limits and recovery](docs/scheduling.md).
 
+Review the [operational readiness checklist](docs/operational-readiness.md) before upgrading or restoring an installation.
+
 ## Development metrics
 
 Open **Projects → Metrics** for review wait, time to verified merge, unique verified requests, failed local checks, reopened work and Runner utilization. The latest 30 project revisions are available even when the Runner is offline. See [measurement definitions and coverage](docs/development-metrics.md).

@@ -155,3 +155,37 @@ func (r *runner) reviseKnowledge(n Note) error {
 	r.message(fmt.Sprintf("Project reference saved · %s v%d", n.Title, n.Revision))
 	return nil
 }
+
+// A compatible Runner must preserve every revision it received. Reject a
+// downgrade that silently drops fields, even with a current board permit.
+func (b board) permitsKnowledge(next board, op string) bool {
+	if b.Plan == nil || next.Plan == nil {
+		return false
+	}
+	old, updated := b.Plan.Knowledge, next.Plan.Knowledge
+	expected := len(old)
+	if op == "knowledge" {
+		expected++
+	}
+	if len(updated) != expected {
+		return false
+	}
+	for i, n := range old {
+		if encoded(n) != encoded(updated[i]) {
+			return false
+		}
+	}
+	if op != "knowledge" {
+		return true
+	}
+	n := updated[len(old)]
+	if n.Revision == 0 {
+		return false
+	}
+	n.Revision--
+	if n.Revision == 0 {
+		n.ID = ""
+	}
+	_, err := (State{Tasks: b.Tasks, Plan: b.Plan}).proposeKnowledge(n)
+	return err == nil
+}

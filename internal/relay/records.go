@@ -205,6 +205,17 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 	if current != base {
 		return head, recordConflict
 	}
+	if current > 0 {
+		previous := head
+		previous.Revision = current
+		old, err := s.snapshotFrom(ctx, tx, previous)
+		if err != nil {
+			return head, err
+		}
+		if !old.Board.permitsKnowledge(b, change.Operation) {
+			return head, recordConflict
+		}
+	}
 	if change.Operation == "task" {
 		if err := s.finishSlot(ctx, tx, machine, head.ID, &change); err != nil {
 			return head, err

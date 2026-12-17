@@ -28,6 +28,67 @@ def compose(*args):
     return subprocess.check_output(["docker", "compose", *args], cwd=ROOT, env=env, text=True)
 
 
+def verify_distribution():
+    target = path / "licenses"
+    compose("cp", "hub:/licenses", str(target))
+    for name in ("LICENSE", "PERMISSIONS.md"):
+        assert (target / "cude" / name).read_bytes() == (ROOT / name).read_bytes()
+    for notice in (ROOT / "legal").iterdir():
+        if notice.is_file() and not notice.name.startswith("."):
+            assert (target / "third-party" / notice.name).read_bytes() == notice.read_bytes()
+    expected = json.loads((ROOT / "package.json").read_text())["version"]
+    assert compose("exec", "-T", "hub", "/cude", "version").strip() == "cude " + expected
+    print("PASS version, personal-use license, permissions and third-party notices in the Hub image")
+
+
+def rehearse_restore(image, previous, catalog, query, records, metrics):
+    # Run only after the synthetic deployment and both disposable Runners stop.
+    project = env["COMPOSE_PROJECT_NAME"]
+    assert project.startswith("cudetest") and len(project) == 20
+    clone = project + "restore"
+    override = path / "restore.json"
+    override.write_text(json.dumps({"services": {"hub": {"image": image, "pull_policy": "never"}}}))
+
+    def restored(*args):
+        return compose("-p", clone, "-f", str(ROOT / "compose.yaml"), "-f", str(override), *args)
+
+    def transfer(volume, mode, stream):
+        assert volume.startswith(project + "_") or volume.startswith(clone + "_")
+        subprocess.run(["docker", "volume", "inspect", volume], check=True, stdout=subprocess.DEVNULL)
+        exporting = mode == "export"
+        mount = "type=volume,source=" + volume + ",target=/data,volume-nocopy"
+        if exporting:
+            mount += ",readonly"
+        cmd = ["docker", "run", "--rm", "-i", "--network", "none", "--mount", mount,
+               "--entrypoint", "tar", "postgres:17-alpine", "-C", "/data",
+               "-cpf" if exporting else "-xpf", "-"]
+        if exporting:
+            subprocess.run(cmd + ["."], check=True, stdin=subprocess.DEVNULL, stdout=stream)
+        else:
+            subprocess.run(cmd, check=True, stdin=stream)
+
+    try:
+        restored("create", "--no-build")
+        for volume in ("hub-data", "project-data"):
+            with tempfile.TemporaryFile(dir=path) as stream:
+                transfer(project + "_" + volume, "export", stream)
+                assert stream.tell() > 0
+                stream.seek(0)
+                transfer(clone + "_" + volume, "restore", stream)
+        restored("up", "--no-build", "--detach", "--wait")
+        key = restored("exec", "-T", "hub", "/cude", "dashboard").split(base + "/#")[-1].strip()
+        assert len(key) == 64 and key != previous
+        reject("workspace", previous)
+        snapshot = api("workspace", key)
+        assert snapshot["Catalog"] == catalog
+        assert len(snapshot["Machines"]) == 2 and not any(m["Online"] for m in snapshot["Machines"])
+        assert api("records", key, **query) == records
+        assert api("metrics", key, **query) == metrics
+        print("PASS cold restore into isolated volumes with identical catalog, history and metrics")
+    finally:
+        restored("down", "--volumes")
+
+
 def start(operation="install"):
     output = subprocess.check_output([str(path / "bin" / "cude"), "hub", operation, "--source", str(ROOT)], env=env, cwd=ROOT, text=True)
     key = output.split(base + "/#")[-1].strip()
@@ -215,7 +276,7 @@ try:
         assert api("workspace")["Downloads"]
         assert b'name="application-name" content="cude"' in get("/")
         assert b"https://cude.ai" in get("/app.js")
-        assert compose("exec", "-T", "hub", "/cude", "version").startswith("cude ")
+        verify_distribution()
         settings = api("integrations", Op="list")
         assert len(settings["Providers"]) == 6 and all(not x["Connected"] for x in settings["Providers"])
         gitlab = next(item for item in settings["Providers"] if item["Provider"] == "gitlab")
@@ -292,7 +353,11 @@ esac
             p.send_signal(signal.SIGINT)
             assert p.wait(timeout=8) == 0
         old_admin = admin
+        hub_image = subprocess.check_output(["docker", "inspect", "--format", "{{.Config.Image}}",
+                                            compose("ps", "-q", "hub").strip()], text=True).strip()
         compose("down")
+        if node:
+            rehearse_restore(hub_image, old_admin, catalog, query, records, metrics)
         admin = start("update")
         reject("workspace", old_admin)
         restored = api("workspace")

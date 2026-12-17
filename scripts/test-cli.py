@@ -66,7 +66,10 @@ with tempfile.TemporaryDirectory() as work:
     docker = bindir / "docker"
     docker.write_text("""#!/bin/sh
 echo "$*" >> "$CUDE_HOME/calls"
-case "$*" in *"up --build"*) test -z "$TEST_FAIL" || exit 1 ;; esac
+case "$*" in *"up --build"*)
+    if test "$TEST_FAIL" = interrupt; then kill -TERM "$PPID"; exit 143; fi
+    test -z "$TEST_FAIL" || exit 1 ;;
+esac
 exit 0
 """)
     docker.chmod(0o700)
@@ -78,7 +81,11 @@ exit 0
     settings.write_text("CUDE_PORT=7432\n")
     run("hub", "update", "--source", str(root), extra={"TEST_FAIL": "yes"}, fail=True)
     assert pointer.read_text() == old
+    run("hub", "update", "--source", str(root), extra={"TEST_FAIL": "interrupt"}, fail=True)
+    assert pointer.read_text() == old and settings.read_text() == "CUDE_PORT=7432\n"
+    run("hub", "start")
     run("hub", "update", "--source", str(root))
+    assert (home / "hub/previous").read_text() == old
     assert old != pointer.read_text() and settings.read_text() == "CUDE_PORT=7432\n"
     for action in ("start", "status", "restart", "dashboard", "stop"):
         run("hub", action)

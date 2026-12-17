@@ -168,7 +168,16 @@ func TestPostgresProjectHistory(t *testing.T) {
 	if err := json.Unmarshal(apiCheck(t, restart, "records", restart.admin, q, 200).Body.Bytes(), &page); err != nil || len(page.Entries) != 2 || page.Entries[0].Change.Actor != localAdmin || page.Entries[1].Change.Operation != "import" {
 		t.Fatal("history", err, page)
 	}
+	var report projectMetrics
+	if err := json.Unmarshal(apiCheck(t, restart, "metrics", restart.admin, q, 200).Body.Bytes(), &report); err != nil || report.Last != 2 || report.Utilization != nil {
+		t.Fatal("metrics baseline", err)
+	}
+	apiCheck(t, restart, "metrics", key, q, http.StatusForbidden)
+	q["Project"] = "second"
+	apiCheck(t, restart, "metrics", restart.admin, q, 404)
+	q["Project"] = "first"
 	q["Revision"] = 1
+	apiCheck(t, restart, "metrics", restart.admin, q, 400)
 	detail := apiCheck(t, restart, "records", restart.admin, q, 200).Body.String()
 	if !strings.Contains(detail, `"Current":1`) || strings.Contains(detail, "export const") {
 		t.Fatal("history leaked code or lost verification")
@@ -189,6 +198,8 @@ func TestPostgresProjectHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	apiCheck(t, restart, "records", restart.admin, q, 404)
+	delete(q, "Revision")
+	apiCheck(t, restart, "metrics", restart.admin, q, 404)
 }
 
 func TestPreserveLegacyBoards(t *testing.T) {
