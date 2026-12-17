@@ -46,6 +46,9 @@ func (s State) validateProjectAction(a Action) error {
 	if err := s.validateDependencies(a); err != nil {
 		return err
 	}
+	if gitSetting(a.Op) && (!s.SupportsGitPlan || !s.SupportsRecords || s.Phase != "active" || s.Plan == nil || a.PlanID == "" || a.PlanID != s.Current.ID || a.PlanID != s.Plan.ID || !validGitSetting(a.Op, a.Choice)) {
+		return versionConflict
+	}
 	if a.Op == "acceptance" && (!s.SupportsDecisions || s.Phase != "active" || s.Plan == nil || a.PlanID != s.Current.ID || a.PlanID != s.Plan.ID || (a.Choice != "combined" && a.Choice != "separate")) {
 		return versionConflict
 	}

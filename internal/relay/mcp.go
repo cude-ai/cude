@@ -198,7 +198,7 @@ func (t mcpTools) addReads() {
 		s := m.State
 		out := fields{"phase": s.Phase, "version": s.Version, "online": m.Online}
 		if p := s.Plan; p != nil && m.RecordProblem == "" {
-			out["plan"] = fields{"id": p.ID, "kind": p.Kind, "title": p.Title, "reason": p.Reason, "workflow": p.Workflow, "resources": p.ResourceKeys, "verification": p.Verification, "acceptance": p.Acceptance}
+			out["plan"] = fields{"id": p.ID, "kind": p.Kind, "title": p.Title, "reason": p.Reason, "workflow": p.Workflow, "resources": p.ResourceKeys, "verification": p.Verification, "acceptance": p.Acceptance, "git": p.gitPolicy()}
 		}
 		return out, nil
 	})
@@ -345,6 +345,13 @@ func (t mcpTools) addReads() {
 			rows = append(rows, v)
 		}
 		return fields{"version": s.Version, "references": rows}, nil
+	})
+	tool(t, "git_plan", "Check an approved patch against its current GitHub or GitLab base and preview the Cude Bot branch and request targets. Reads only. Never pushes, merges or grants permission.", true, func(ctx context.Context, q struct {
+		taskInput
+		Version  uint64 `json:"version"`
+		Revision string `json:"approvedRevision"`
+	}) (any, error) {
+		return h.planGit(ctx, q.Machine, q.Project, q.Task, q.Version, q.Revision)
 	})
 	tool(t, "history", "Read saved history while offline. Set revision for one snapshot or before for an older page.", true, func(ctx context.Context, q struct {
 		boardInput

@@ -18,7 +18,7 @@ The client discovers typed arguments with `tools/list`. Prefix each name below w
 | Level | Purpose | Additional tools |
 | --- | --- | --- |
 | Read only | Discover the organization | `machines`, `models`, `projects`, `plan`, `agents`, `integrations`, `activities` |
-| Read only | Review work and track progress | `team`, `tasks`, `task`, `features`, `verification`, `approvals`, `knowledge`, `history`, `metrics` |
+| Read only | Review work and track progress | `team`, `tasks`, `task`, `features`, `verification`, [`git_plan`](git-planning.md), `approvals`, `knowledge`, `history`, `metrics` |
 | Development | Manage work | `open_project`, `add_task`, `edit_task`, `suggest_tasks`, `resolve_suggestion`, `request_changes`, `save_feature`, `check_requests`, `set_workflow` |
 | Development | Work with a Runner | `run_task`, `ask_agent`, `stop_job`, `next_model`, `refresh_auth` |
 | Management (Admin only) | Configure projects and machines | `plan_project`, `install_project`, `project_status`, `save_reference`, `project_policy`, `manage_cli` |

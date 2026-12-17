@@ -40,6 +40,8 @@ func writePrivate(path string, b []byte) error {
 }
 
 type Plan struct {
+	Branching                       string    `json:",omitempty"`
+	MergeAuthority                  string    `json:",omitempty"`
 	Knowledge                       []Note    `json:",omitempty"`
 	Acceptance                      string    `json:",omitempty"`
 	Verification                    string    `json:",omitempty"`
@@ -91,6 +93,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsGitPlan                                     bool              `json:",omitempty"`
 	SupportsKnowledge                                   bool              `json:",omitempty"`
 	SupportsDecisions                                   bool              `json:",omitempty"`
 	SupportsDependencies                                bool              `json:",omitempty"`
@@ -227,6 +230,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsRecords = true
 	s.SupportsDependencies = true
 	s.SupportsDecisions = true
+	s.SupportsGitPlan = true
 	s.SupportsKnowledge = true
 	s.BusyProjectID = ""
 	s.SupportsTools = true
@@ -629,6 +633,18 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	}
 	if a.Op == "knowledge" {
 		return r.reviseKnowledge(*a.Note)
+	}
+	if gitSetting(a.Op) {
+		if err := s.validateProjectAction(a); err != nil {
+			return err
+		}
+		if a.Op == "branching" {
+			s.Plan.Branching = a.Choice
+		} else {
+			s.Plan.MergeAuthority = a.Choice
+		}
+		r.message("Updated Git planning · " + a.Op + " · " + a.Choice + " · provider writes disabled")
+		return nil
 	}
 	if a.Op == "acceptance" {
 		s.Plan.Acceptance = a.Choice

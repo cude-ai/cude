@@ -212,6 +212,8 @@ def mcp_document(host):
     try:
         machine = next(m for m in call("machines")["machines"] if m["id"] == host)
         board = dict(machine=host, project=machine["current"])
+        policy = call("plan", machine=host)["plan"]["git"]
+        assert policy == {"branching": "hybrid", "mergeAuthority": "manual", "writesEnabled": False}
         version = machine["version"]
         assert call("add_task", **board, version=version, title="Independent document",
                     criteria="Review", output="document", priority="P2")["accepted"]
@@ -233,6 +235,12 @@ def check_parallel(first_id, second_id):
     for op in ("assign", "configure"):
         catalog = api("agents", Op=op, Version=catalog["Version"], Machine=second_id,
                       AgentID="developer", Profiles=[] if op == "assign" else [profile])
+    configured = action(second_id, "branching", Choice="task")
+    assert configured["Plan"]["Branching"] == "task"
+    configured = action(second_id, "mergeAuthority", Choice="authorized-bot")
+    assert configured["Plan"]["MergeAuthority"] == "authorized-bot"
+    assert configured["Plan"]["Branching"] == "task"
+    print("PASS project Git settings persisted without a provider write")
     action(first_id, "setWorkflow", WorkflowID="solo", WorkflowRevision=1)
     jobs = []
     for host in (first_id, second_id):

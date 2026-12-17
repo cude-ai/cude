@@ -36,6 +36,7 @@ type recordHead struct {
 	Project  Project
 }
 type recordChange struct {
+	GitSetting        string `json:",omitempty"`
 	Generation        int64
 	StartedAt         *time.Time
 	FinishedAt        *time.Time
@@ -212,9 +213,12 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 		if err != nil {
 			return head, err
 		}
-		if !old.Board.permitsKnowledge(b, change.Operation) {
+		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) {
 			return head, recordConflict
 		}
+	}
+	if current == 0 && (b.Plan.Branching != "" || b.Plan.MergeAuthority != "") {
+		return head, recordConflict
 	}
 	if change.Operation == "task" {
 		if err := s.finishSlot(ctx, tx, machine, head.ID, &change); err != nil {
@@ -290,6 +294,12 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 	}
 	id := s.projectID(m.State.ID, a.PlanID)
 	p := recordPermit{id, m.heads[a.PlanID].Revision, recordChange{Operation: a.Op, Actor: actor, TaskID: a.TaskID, FeatureID: a.FeatureID}}
+	if gitSetting(a.Op) {
+		if actor.Role != adminRole || p.Base == 0 || !validGitSetting(a.Op, a.Choice) {
+			return versionConflict
+		}
+		p.Change.GitSetting = a.Choice
+	}
 	if a.Op == "task" {
 		if p.Base == 0 || m.State.Current.ID != a.PlanID || a.TaskID == "" {
 			return versionConflict
@@ -315,7 +325,7 @@ func validateBoard(b board) error {
 	if b.Plan == nil || !repoSegment.MatchString(b.Project.ID) || b.Plan.ID != b.Project.ID || b.Project.Name == "" || len(b.Tasks) > 30 || len(b.Plan.Features) > 100 {
 		return recordInvalid
 	}
-	if validateGraph(b.Tasks) != nil || !b.validKnowledge() {
+	if !b.Plan.validGitPolicy() || validateGraph(b.Tasks) != nil || !b.validKnowledge() {
 		return recordInvalid
 	}
 	tasks := map[string]bool{}
