@@ -382,11 +382,11 @@ func (h *hub) handler() http.Handler {
 				w.WriteHeader(400)
 				return
 			}
-			if (a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+			if (a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
-			if (a.Op == "authorizeMerge" || a.Op == "reviewHeads" || a.Op == "acceptance") && h.records == nil {
+			if (a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "reviewHeads" || a.Op == "acceptance") && h.records == nil {
 				w.WriteHeader(409)
 				out.Encode(map[string]string{"Error": "Use the PostgreSQL-backed Hub to record approval decisions."})
 				return

@@ -188,6 +188,48 @@ export function fixture(): Machine {
       Current: project,
       Projects: [project, { ID: "demo-02", Name: "Storefront", Goal: "Improve the web catalog" }],
       Plan: {
+        Knowledge: [
+          {
+            ID: "catalog",
+            Kind: "Contract",
+            Title: "Search pagination",
+            Body: "Return up to 10 results per page.",
+            Revision: 1,
+            TaskIDs: ["5"],
+          },
+          {
+            ID: "catalog",
+            Kind: "Contract",
+            Title: "Search pagination",
+            Body: "Return up to 20 products per page. Use an opaque cursor for the next page. Omit the cursor on the last page.",
+            Revision: 2,
+            TaskIDs: ["5"],
+          },
+          {
+            ID: "taxonomy",
+            Kind: "Decision",
+            Title: "Category identifiers",
+            Body: "Match by category ID. Display names may change with locale.",
+            Revision: 1,
+            TaskIDs: ["6"],
+          },
+          {
+            ID: "relevance",
+            Kind: "Specification",
+            Title: "Ranking and tie breaks",
+            Body: "Rank exact matches first. Use the product ID as the final tie breaker.",
+            Revision: 1,
+            TaskIDs: ["7"],
+          },
+          {
+            ID: "style",
+            Kind: "Reference",
+            Title: "API naming conventions",
+            Body: "Use camelCase for public response fields.",
+            Revision: 1,
+            TaskIDs: [],
+          },
+        ],
         Features: structuredClone(featureSamples),
         Title: "Cloudflare Worker",
         ID: project.ID,
@@ -236,6 +278,7 @@ export function fixture(): Machine {
       SupportsProjectStatus: true,
       SupportsFeatures: true,
       SupportsWorkspaces: true,
+      SupportsKnowledge: true,
       SupportsDecisions: true,
       SupportsDependencies: true,
       SupportsEvaluation: true,
@@ -355,6 +398,35 @@ export function simulate(
         structuredClone({ Tasks: s.Tasks, Ideas: s.Ideas, Plan: s.Plan, Path: s.Path }),
       )
     }
+  }
+  if (s.Plan && a.Op === "knowledge" && a.Note) {
+    const items = (s.Plan.Knowledge ||= [])
+    const n = a.Note
+    const previous = items.filter((item) => item.ID === n.ID).at(-1)
+    const affected = new Set([...(n.TaskIDs || []), ...(previous?.TaskIDs || [])])
+    affected.forEach((id) =>
+      s.Tasks?.forEach((t) => {
+        if (t.DependsOn?.includes(id)) affected.add(t.ID)
+      }),
+    )
+    items.push({ ...n, ID: n.ID || "ref-" + items.length, Revision: n.Revision + 1 })
+    for (const t of s.Tasks || [])
+      if (affected.has(t.ID))
+        Object.assign(t, {
+          Status: "backlog",
+          Code: "",
+          Inputs: undefined,
+          Results: [],
+          Check: undefined,
+          File: "",
+          ApprovedRevision: "",
+          Decision: "Project context changed. Run this task again.",
+        })
+    for (const f of s.Plan.Features || [])
+      if (f.TaskIDs.some((id) => affected.has(id)))
+        Object.assign(f, { Decision: undefined, Review: undefined })
+    s.Version++
+    return m
   }
   if (s.Plan && a.Op === "acceptance") {
     s.Plan.Acceptance = a.Choice as import("./types").Acceptance

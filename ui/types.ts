@@ -88,6 +88,7 @@ export type TaskTurn = {
 export type Checkout = { Repository: string; Branch: string; Paths: string[] }
 export type OutputKind = "" | "document" | "report"
 export type Task = Idea & {
+  Inputs?: { ID: string; Revision: number; Checksum: string }[]
   DependsOn?: string[]
   DependencyReady?: boolean
   Output?: OutputKind
@@ -115,7 +116,16 @@ export type WorkflowPage = "library" | "templates" | "versions"
 export type Step = { ID: string; Name: string; Kind: string; AgentID: string; When: string }
 export type Workflow = { ID: string; Name: string; Revision: number; Steps: Step[] }
 export type WorkflowChange = { Op: "workflow"; Version: number; Workflow: Workflow }
+export type Note = {
+  ID: string
+  Title: string
+  Kind: "Decision" | "Contract" | "Reference" | "Specification"
+  Body: string
+  TaskIDs: string[] | null
+  Revision: number
+}
 export type Plan = {
+  Knowledge?: Note[]
   Acceptance?: Acceptance
   Verification?: VerificationMode
   Features?: Feature[]
@@ -137,6 +147,7 @@ export type Machine = {
   State: State
 }
 export type State = {
+  SupportsKnowledge?: boolean
   SupportsDecisions?: boolean
   SupportsDependencies?: boolean
   SupportsEvaluation?: boolean
@@ -179,6 +190,7 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  Note?: Note
   Manifest?: string
   DependsOn?: string[]
   Output?: OutputKind

@@ -1,0 +1,9 @@
+# Project knowledge
+
+Use an updated Hub with PostgreSQL and an updated Runner. Open the working project and choose **Knowledge**. Admins can add a reference or save a new version. Other members can browse revisions. The previous revision and the current board version must both match at save time. A stale edit must be reopened.
+
+Keep credentials, tokens, personal data and proprietary material that cannot be shared with your chosen models out of references. Runner workspace files require the same protection as source code. The Hub encrypts the project record. Each assigned development task sends the latest selected text to its configured workflow models, including fallback providers. Assignment limits direct model input. Downstream tasks can receive approved outputs that reflect those references.
+
+A run pins the reference ID, version and SHA-256 digest of the complete saved entry. Review and approval checks include these pins. Use the ID and version in the task overview to find the exact saved text in Knowledge. The History page lists the operation without the body. Changing title, contents, type or task assignment creates a new immutable version. The previous and new assignments and their transitive dependents return to the backlog. Cude retains conversations and historical records, clears affected decisions and comparisons, and preserves independent tasks and provider merge evidence. It never reverses a merge. If any affected task belongs to a completed feature, create a separate reference for new work instead.
+
+Each project can store 80 versions in total. Each reference has a title of up to 100 characters and up to 3,000 characters of content. Assign at most four active references per task. This preview stores text only. It does not fetch URLs, execute reference content or automatically sync external documents.

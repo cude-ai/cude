@@ -44,6 +44,7 @@ const labels: Record<string, string> = {
   install: "Project created",
   add: "Task added",
   edit: "Task updated",
+  knowledge: "Project reference saved",
   acceptance: "Acceptance policy changed",
   authorizeMerge: "Merge authorization recorded",
   reviewHeads: "Request revisions checked",

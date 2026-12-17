@@ -36,6 +36,7 @@ import { attach, emptyCatalog } from "./agent-data"
 import { TeamEditor } from "./team"
 import { PairMachine } from "./pairing"
 import { MachineDetails } from "./agents"
+import { Knowledge } from "./knowledge"
 import { Approvals } from "./approvals"
 import { ProjectHistory } from "./project-history"
 import { Verification } from "./verification"
@@ -108,6 +109,7 @@ async function request<T>(path: string, data: unknown = {}): Promise<T> {
 }
 
 type ProjectSection =
+  | "knowledge"
   | "approvals"
   | "history"
   | "verification"
@@ -190,6 +192,7 @@ function readRoute(): Route {
       page,
       id,
       section:
+        section === "knowledge" ||
         section === "approvals" ||
         section === "verification" ||
         section === "resources" ||
@@ -355,6 +358,7 @@ function App() {
     if (
       __PREVIEW__ ||
       route.section === "verification" ||
+      route.section === "knowledge" ||
       route.section === "history" ||
       !["setup", "tasks"].includes(page) ||
       state !== "full"
@@ -704,6 +708,7 @@ function App() {
       if (
         page === "tasks" &&
         (route.section === "features" ||
+          route.section === "knowledge" ||
           route.section === "approvals" ||
           route.section === "verification" ||
           route.section === "history") &&
@@ -711,6 +716,7 @@ function App() {
         scene !== "new"
       ) {
         if (scene === "empty" && next.Plan && route.section !== "history") {
+          next.Plan.Knowledge = []
           next.Plan.Features = []
           if (route.section === "verification" || route.section === "approvals") next.Tasks = []
           const target: Route = { page, id: route.id, section: route.section }
@@ -1186,6 +1192,7 @@ function App() {
                               { id: "features", label: "Features" },
                               { id: "tasks", label: "Tasks" },
                               { id: "approvals", label: "Approvals" },
+                              { id: "knowledge", label: "Knowledge" },
                               { id: "verification", label: "Verification" },
                               { id: "history", label: "History" },
                               { id: "pipeline", label: "Development pipeline" },
@@ -1223,6 +1230,20 @@ function App() {
                       catalog={catalog}
                       openDevelopment={openDevelopment}
                       resources={resourcesFor(connections)}
+                    />
+                  ) : page === "tasks" && s.Plan && route.section === "knowledge" ? (
+                    <Knowledge
+                      key={s.ID + "~" + s.Current.ID}
+                      s={s}
+                      stale={stale}
+                      locked={locked || readOnly}
+                      admin={viewer?.Role === "Admin"}
+                      managed={!!owner?.Records?.[s.Current.ID]}
+                      dispatch={(a) =>
+                        owner && current?.active && !readOnly
+                          ? perform(owner, a)
+                          : Promise.resolve(false)
+                      }
                     />
                   ) : page === "tasks" && s.Plan && route.section === "approvals" ? (
                     <Approvals

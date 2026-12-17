@@ -146,6 +146,10 @@ def check_parallel(first_id, second_id):
     for host in (first_id, second_id):
         state = action(host, "add", Text="Independent document", Output="document", Priority="P2")
         task = state["Tasks"][-1]
+        if host == first_id:
+            state = action(host, "knowledge", Note=dict(Title="Page size", Kind="Contract",
+                           Body="Use twenty results.", TaskIDs=[task["ID"]]))
+            assert state["Plan"]["Knowledge"][0]["Revision"] == 1
         jobs.append(dict(Machine=host, Version=state["Version"], Op="task", TaskID=task["ID"],
                          PlanID=state["Current"]["ID"], CatalogVersion=catalog["Version"]))
     for job in jobs:
@@ -167,6 +171,15 @@ def check_parallel(first_id, second_id):
         ref = m["Records"][job["PlanID"]]
         change = api("records", Machine=job["Machine"], ID=ref["ID"], Project=job["PlanID"])["Entries"][0]["Change"]
         assert change["Generation"] == 1 and change["StartedAt"] and change["FinishedAt"]
+    for machine in machines:
+        current = machine["State"]
+        refs = current["Tasks"][-1].get("Inputs", [])
+        if current["ID"] == first_id:
+            assert len(refs) == 1 and refs[0]["Revision"] == 1 and len(refs[0]["Checksum"]) == 64
+            assert refs[0]["ID"] == current["Plan"]["Knowledge"][0]["ID"]
+        else:
+            assert not refs
+    print("PASS project reference pinned only on the selected task")
     print("PASS simultaneous isolated tasks, one slot per Runner and durable completion times")
     return catalog
 
