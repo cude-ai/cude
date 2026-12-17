@@ -28,6 +28,9 @@ type FeatureDraft struct {
 }
 
 type Feature struct {
+	Acceptance   string                           `json:",omitempty"`
+	Review       *ReviewSet                       `json:",omitempty"`
+	Decision     *FeatureDecision                 `json:",omitempty"`
 	Verification string                           `json:",omitempty"`
 	Comparisons  map[string]map[string]Comparison `json:",omitempty"`
 	FeatureDraft
@@ -98,7 +101,7 @@ func (p *Plan) feature(id string) *Feature {
 	return nil
 }
 func featureAction(op string) bool {
-	return op == "saveFeature" || op == "checkMerge" || op == "confirmFeature"
+	return op == "reviewHeads" || op == "authorizeMerge" || op == "saveFeature" || op == "checkMerge" || op == "confirmFeature"
 }
 
 func (s State) validateFeature(a Action) error {
@@ -110,12 +113,26 @@ func (s State) validateFeature(a Action) error {
 		return versionConflict
 	}
 	switch a.Op {
+	case "reviewHeads", "authorizeMerge":
+		if !s.SupportsDecisions || f == nil || !f.canReview(s.Tasks) {
+			return errors.New("Approve the checked task outputs and specify the required changes before review.")
+		}
+		if a.Op == "authorizeMerge" && (f.Review == nil || a.Manifest == "" || f.Review.Manifest != a.Manifest || !f.reviewMatches(s.Tasks) || f.Decision != nil) {
+			return versionConflict
+		}
+		return nil
 	case "checkMerge":
 		if f == nil || a.ChangeIndex < 0 || a.ChangeIndex >= len(f.Changes) {
 			return invalidChange
 		}
 		return nil
 	case "confirmFeature":
+		if f != nil && f.Acceptance != "" && !f.authorized(s.Tasks) {
+			return errors.New("Review and authorize the current revisions in Approvals first.")
+		}
+		if f != nil && f.Acceptance != "" && evaluate(&Plan{Features: []Feature{*f}}, s.Tasks).ReadyScopes != 1 {
+			return errors.New("Resolve the remaining task checks and change mappings in Verification first.")
+		}
 		if f == nil || !f.ready(s.Tasks) {
 			return errors.New("Approve all required tasks and verify every merge before confirming acceptance.")
 		}
@@ -199,12 +216,41 @@ func (r *runner) applyFeature(a Action) error {
 		f.Criteria = strings.TrimSpace(f.Criteria)
 		f.Revision++
 		f.Verification = policy(s.Plan.Verification)
+		if s.SupportsDecisions && a.Choice == "managed" {
+			f.Acceptance = acceptanceMode(s.Plan.Acceptance)
+			f.Review = nil
+			f.Decision = nil
+		}
 		f.Comparisons = nil
 		f.Evidence = make([]*MergeEvidence, len(f.Changes))
 		r.message(fmt.Sprintf("Feature scope saved · %s · v%d", f.Title, f.Revision))
+	case "reviewHeads":
+		review := f.reviewSet(s.Tasks, a.Heads)
+		if review == nil {
+			return versionConflict
+		}
+		if f.Review == nil || f.Review.Manifest != review.Manifest {
+			f.Decision = nil
+		}
+		f.Review = review
+		r.message("Revisions checked · " + f.Title)
+	case "authorizeMerge":
+		if !slices.Equal(a.Heads, f.Review.Heads) {
+			return versionConflict
+		}
+		now := time.Now().UTC()
+		f.Decision = &FeatureDecision{Manifest: f.Review.Manifest, MergeAuthorizedAt: now}
+		if f.Acceptance == "combined" {
+			f.Decision.AcceptedAt = &now
+		}
+		r.message("Merge authorization recorded · " + f.Title)
 	case "checkMerge":
 		if !a.Merge.valid() || len(f.Evidence) != len(f.Changes) {
 			return invalidChange
+		}
+		if f.Review != nil && (len(f.Review.Heads) != len(f.Changes) || f.Review.Heads[a.ChangeIndex] != a.Merge.Head) {
+			f.Review = nil
+			f.Decision = nil
 		}
 		f.Evidence[a.ChangeIndex] = a.Merge
 		ch := f.Changes[a.ChangeIndex]
@@ -214,6 +260,10 @@ func (r *runner) applyFeature(a Action) error {
 		f.Comparisons[ch.key()] = a.Comparison
 		r.message(fmt.Sprintf("Merge verified · %s · %s #%d into %s · %s", f.Title, ch.Repository, ch.Number, ch.Branch, a.Merge.Commit))
 	case "confirmFeature":
+		if f.Acceptance == "separate" {
+			now := time.Now().UTC()
+			f.Decision.AcceptedAt = &now
+		}
 		f.Confirmed = true
 		r.message(fmt.Sprintf("Feature completed · %s · v%d", f.Title, f.Revision))
 	}

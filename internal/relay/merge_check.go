@@ -125,6 +125,7 @@ func (h *hub) checkMerge(ctx context.Context, a *Action) error {
 	}
 	// Bound simultaneous reads within this synchronous request. Never send
 	// partial evidence or silently replace a revision after human review.
+	review := a.Op == "reviewHeads" || a.Op == "authorizeMerge"
 	var wg sync.WaitGroup
 	errs := make([]error, len(reads))
 	for start := range min(4, len(reads)) {
@@ -135,7 +136,7 @@ func (h *hub) checkMerge(ctx context.Context, a *Action) error {
 					errs[i] = versionConflict
 					return
 				}
-				row.observed, errs[i] = b.mergeRecord(ctx, row.source, access[row.source.Provider], row.change)
+				row.observed, errs[i] = b.readRevision(ctx, row.source, access[row.source.Provider], row.change, review)
 				if errs[i] != nil {
 					return
 				}
@@ -150,12 +151,25 @@ func (h *hub) checkMerge(ctx context.Context, a *Action) error {
 		if errs[i] != nil {
 			return errs[i]
 		}
+		if review {
+			if read.observed == nil || !revisionID.MatchString(read.observed.Head) {
+				return unmerged
+			}
+			if previous := feature.Evidence[i]; previous != nil && *previous != *read.observed {
+				return errors.New("A verified merge changed. Renew the feature scope before approval.")
+			}
+			a.Heads = append(a.Heads, read.observed.Head)
+			continue
+		}
 		if !read.observed.valid() {
 			return unmerged
 		}
 		if a.Op == "confirmFeature" && *read.observed != *feature.Evidence[i] {
 			return errors.New("A merge record changed. Save the scope again, verify all merges and review the new revisions.")
 		}
+	}
+	if a.Op == "authorizeMerge" && !slices.Equal(feature.Review.Heads, a.Heads) {
+		return errors.New("A request changed. Refresh the revisions before approving.")
 	}
 	if a.Op == "checkMerge" {
 		a.Merge = reads[0].observed
@@ -167,6 +181,10 @@ func (h *hub) checkMerge(ctx context.Context, a *Action) error {
 
 // Only the configured provider and previously selected numeric repository ID can address a request.
 func (b *integrationStore) mergeRecord(ctx context.Context, src Source, access string, ch ChangeRef) (*MergeEvidence, error) {
+	return b.readRevision(ctx, src, access, ch, false)
+}
+
+func (b *integrationStore) readRevision(ctx context.Context, src Source, access string, ch ChangeRef, allowOpen bool) (*MergeEvidence, error) {
 	if !validChangeRef(ch) || ch.Repository != src.Key || access == "" {
 		return nil, invalidChange
 	}
@@ -190,6 +208,8 @@ func (b *integrationStore) mergeRecord(ctx context.Context, src Source, access s
 	case "github":
 		var pr struct {
 			Number   int
+			State    string
+			Draft    bool
 			Merged   bool
 			MergedAt string `json:"merged_at"`
 			Commit   string `json:"merge_commit_sha"`
@@ -206,7 +226,13 @@ func (b *integrationStore) mergeRecord(ctx context.Context, src Source, access s
 		if err := get(fmt.Sprintf("/repos/%s/pulls/%d", slug, ch.Number), &pr); err != nil {
 			return nil, err
 		}
-		if !pr.Merged || pr.Number != ch.Number || pr.Base.Repo.ID != repository || pr.Base.Ref != ch.Branch {
+		if pr.Number != ch.Number || pr.Base.Repo.ID != repository || pr.Base.Ref != ch.Branch {
+			return nil, unmerged
+		}
+		if !pr.Merged {
+			if allowOpen && pr.State == "open" && !pr.Draft && revisionID.MatchString(pr.Head.SHA) {
+				return &MergeEvidence{Head: pr.Head.SHA}, nil
+			}
 			return nil, unmerged
 		}
 		e = MergeEvidence{pr.Head.SHA, pr.Commit, pr.MergedAt}
@@ -216,6 +242,7 @@ func (b *integrationStore) mergeRecord(ctx context.Context, src Source, access s
 			Target     int64  `json:"target_project_id"`
 			Branch     string `json:"target_branch"`
 			State, SHA string
+			Draft      bool
 			MergedAt   string `json:"merged_at"`
 			Commit     string `json:"merge_commit_sha"`
 			Squash     string `json:"squash_commit_sha"`
@@ -223,7 +250,13 @@ func (b *integrationStore) mergeRecord(ctx context.Context, src Source, access s
 		if err := get(fmt.Sprintf("/projects/%s/merge_requests/%d", id, ch.Number), &mr); err != nil {
 			return nil, err
 		}
-		if mr.IID != ch.Number || mr.Target != repository || mr.Branch != ch.Branch || mr.State != "merged" {
+		if mr.IID != ch.Number || mr.Target != repository || mr.Branch != ch.Branch {
+			return nil, unmerged
+		}
+		if mr.State != "merged" {
+			if allowOpen && mr.State == "opened" && !mr.Draft && revisionID.MatchString(mr.SHA) {
+				return &MergeEvidence{Head: mr.SHA}, nil
+			}
 			return nil, unmerged
 		}
 		if mr.Commit == "" {

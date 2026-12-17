@@ -16,6 +16,8 @@ const exampleProof = {
 const featureSamples: Feature[] = [
   {
     ID: "normalization",
+    Acceptance: "combined",
+    Review: { Manifest: "sample-scope", Heads: [exampleProof.Head, "c9e76bf".padEnd(40, "9")] },
     Title: "Consistent product names",
     Criteria:
       "Apply the same capitalization and whitespace rules in the catalog API and storefront. Preserve the original display name.",
@@ -234,6 +236,7 @@ export function fixture(): Machine {
       SupportsProjectStatus: true,
       SupportsFeatures: true,
       SupportsWorkspaces: true,
+      SupportsDecisions: true,
       SupportsDependencies: true,
       SupportsEvaluation: true,
       SupportsWorkflows: true,
@@ -353,6 +356,32 @@ export function simulate(
       )
     }
   }
+  if (s.Plan && a.Op === "acceptance") {
+    s.Plan.Acceptance = a.Choice as import("./types").Acceptance
+    s.Version++
+    return m
+  }
+  if (s.Plan && (a.Op === "authorizeMerge" || a.Op === "reviewHeads")) {
+    const feature = s.Plan.Features?.find((f) => f.ID === a.FeatureID)
+    if (feature && a.Op === "reviewHeads")
+      feature.Review = {
+        Manifest: "sample-scope",
+        Heads: feature.Changes.map((_, i) => feature.Evidence[i]?.Head || exampleProof.Head),
+      }
+    if (
+      feature &&
+      a.Op === "authorizeMerge" &&
+      feature.Review?.Manifest === a.Manifest &&
+      a.Manifest
+    )
+      feature.Decision = {
+        Manifest: a.Manifest,
+        MergeAuthorizedAt: ago(0),
+        AcceptedAt: feature.Acceptance === "combined" ? ago(0) : null,
+      }
+    s.Version++
+    return m
+  }
   if (s.Plan && a.Op === "verification") {
     s.Plan.Verification = a.Choice as import("./types").VerificationMode
     s.Version++
@@ -364,6 +393,9 @@ export function simulate(
     if (a.Op === "saveFeature" && a.Draft) {
       const updated = {
         ...a.Draft,
+        Acceptance: s.Plan.Acceptance || ("combined" as const),
+        Review: undefined,
+        Decision: undefined,
         Verification: s.Plan.Verification || ("hybrid" as const),
         ID: current?.ID || "local-" + (features.length + 1),
         Revision: (current?.Revision || 0) + 1,
@@ -373,7 +405,11 @@ export function simulate(
       if (current) Object.assign(current, updated)
       else features.unshift(updated)
     } else if (current && a.Op === "checkMerge")
-      current.Evidence[a.ChangeIndex || 0] = { ...exampleProof, Commit: "45c180f".padEnd(40, "9") }
+      current.Evidence[a.ChangeIndex || 0] = {
+        ...exampleProof,
+        Head: current.Review?.Heads[a.ChangeIndex || 0] || exampleProof.Head,
+        Commit: "45c180f".padEnd(40, "9"),
+      }
     else if (current && a.Op === "confirmFeature") current.Confirmed = true
     s.Version++
     s.Events.unshift({

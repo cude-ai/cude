@@ -40,7 +40,11 @@ export type FeatureDraft = {
   TaskIDs: string[]
   Changes: ChangeRef[]
 }
+export type Acceptance = "combined" | "separate"
 export type Feature = FeatureDraft & {
+  Acceptance?: Acceptance
+  Review?: { Heads: string[]; Manifest: string }
+  Decision?: { Manifest: string; MergeAuthorizedAt: string; AcceptedAt?: string | null }
   Verification?: VerificationMode
   ID: string
   Revision: number
@@ -112,6 +116,7 @@ export type Step = { ID: string; Name: string; Kind: string; AgentID: string; Wh
 export type Workflow = { ID: string; Name: string; Revision: number; Steps: Step[] }
 export type WorkflowChange = { Op: "workflow"; Version: number; Workflow: Workflow }
 export type Plan = {
+  Acceptance?: Acceptance
   Verification?: VerificationMode
   Features?: Feature[]
   Workflow?: Workflow
@@ -132,6 +137,7 @@ export type Machine = {
   State: State
 }
 export type State = {
+  SupportsDecisions?: boolean
   SupportsDependencies?: boolean
   SupportsEvaluation?: boolean
   Evaluation?: Evaluation
@@ -173,6 +179,7 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  Manifest?: string
   DependsOn?: string[]
   Output?: OutputKind
   Checkout?: Checkout
