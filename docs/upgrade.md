@@ -6,6 +6,10 @@ The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each in
 
 Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The management CLI stores settings in `~/.local/share/cude`. The native runner uses `~/.cude` for its private data by default. A fresh installation does not import other installations.
 
+## Upgrade from 0.19 to 0.20.0-preview.1
+
+Finish active work. Back up Hub data, PostgreSQL and each Runner directory. Update the CLI, Hub and Runners together. Retain the current enrollment and data directory. No database migration or local repository binding is required. New [execution records](agent-execution.md#inspect-local-executions) begin with the first eligible action after upgrading. The Runner preserves leftover job directories on restart. Inspect warnings before retrying interrupted work. Include the local execution history in backups.
+
 ## Upgrade from 0.14 through 0.18
 
 Finish active work. Back up the Hub, database, private settings and each Runner directory together. Run `cude update` on each machine, `cude hub update` on the Hub and `cude runner update` on each Runner. Keep the existing enrollment and data paths. Older projects retain their revisions and default to hybrid branching with manual merge authority. Use a matching 0.19 Hub and Runner for [Git planning](git-planning.md). Custom planning settings require the PostgreSQL-backed Hub. Preserve that database during migration. Importing an orphaned board with custom settings into a new Hub is blocked until its history is recovered. Verify personal MCP access and the exact project history after recovery.

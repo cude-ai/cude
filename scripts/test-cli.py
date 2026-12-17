@@ -106,7 +106,13 @@ exit 0
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = "http://127.0.0.1:"+str(server.server_port)
     run("runner", "install", "--hub", "http://external.example", fail=True)
-    run("agent", "install", "--hub", url, "--name", "Test Runner", "--data", str(base/"runner-data"))
+    run("runner", "install", "--hub", url, "--worktree-repo", "github:1=relative", fail=True)
+    run("runner", "install", "--hub", url, "--worktree-repo", "github:1=/first",
+        "--worktree-repo", "github:1=/second", fail=True)
+    run("agent", "install", "--hub", url, "--name", "Test Runner", "--data", str(base/"runner-data"),
+        "--worktree-repo", "github:1="+str(base/"repo with spaces"))
+    assert json.loads(run("runner", "executions", "--limit", "3"))["runs"] == []
+    run("runner", "executions", "--limit", "0", fail=True)
     assert run("runner", "version") == run("version")
     invalid_plan = subprocess.run(
         [str(cli), "runner", "bundle", "--repo", str(base), "--out", str(base / "draft.bundle")],
@@ -132,4 +138,10 @@ exit 0
         server.shutdown()
         server.server_close()
     assert "synthetic-pairing-code" not in (home/"runner/args").read_text()
+    log = base/"runner-data"/"executions"
+    log.mkdir(exist_ok=True, mode=0o700)
+    damaged = log/("0"*19+"-"+"a"*24+".json")
+    damaged.write_text("invalid")
+    assert json.loads(run("runner", "executions"))["unreadableRecords"] == 1
+    assert json.loads(run("runner", "executions", "--data", str(base/"other")))["unreadableRecords"] == 0
     print("PASS Runner installation, checksum rejection, update, native enrollment and heartbeat")

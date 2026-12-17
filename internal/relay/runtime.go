@@ -48,6 +48,7 @@ type Runtime struct {
 }
 
 type session struct {
+	attempt          *agentAttempt
 	spec             AgentSpec
 	engine, bin, dir string
 	profile          Model
@@ -85,8 +86,13 @@ func (s session) call(ctx context.Context, input string, args ...string) ([]byte
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	defer stopGroup(cmd)
 	err := cmd.Wait()
+	if e := stopGroup(cmd); e != nil && !errors.Is(e, os.ErrProcessDone) {
+		return nil, errRunCleanup
+	}
+	if input != "" {
+		s.attempt.measure(cmd.ProcessState)
+	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -120,6 +126,9 @@ func (s session) preflight(ctx context.Context) error {
 		return loginFailed
 	default:
 		return errors.New("Unsupported CLI.")
+	}
+	if errors.Is(err, errRunCleanup) {
+		return err
 	}
 	if err != nil || !subscriptionStatus(s.engine, raw) {
 		return loginFailed
@@ -169,6 +178,9 @@ func (s session) ask(ctx context.Context, prompt string, dest any) error {
 		return errors.New("Unsupported CLI.")
 	}
 	if err != nil {
+		if errors.Is(err, errRunCleanup) {
+			return err
+		}
 		if errors.Is(err, loginFailed) {
 			return loginFailed
 		}
@@ -204,16 +216,36 @@ func withSession(ctx context.Context, home, engine string, fn func(session) erro
 	if !ok {
 		return fmt.Errorf("Choose a supported CLI and sign in on this machine.")
 	}
-	dir, err := os.MkdirTemp(filepath.Join(home, "jobs"), "session-")
+	parent := filepath.Join(home, "jobs")
+	if x := currentExecution(ctx); x != nil {
+		parent = x.dir
+	}
+	dir, err := os.MkdirTemp(parent, "session-")
 	if err != nil {
 		return errors.New("Cannot create a temporary workspace.")
 	}
+	owner, e := os.Open(dir)
+	if e != nil {
+		return errRunCleanup
+	}
+	defer owner.Close()
+	if !sameDirectory(dir, owner) {
+		return errRunCleanup
+	}
+	attempt, _ := ctx.Value(attemptKey{}).(*agentAttempt)
 	defer func() {
-		if os.RemoveAll(dir) != nil {
-			err = errors.New("Cannot remove the temporary workspace. Check the machine.")
+		if errors.Is(err, errRunCleanup) || !sameDirectory(dir, owner) {
+			err = errRunCleanup
+			return
+		}
+		if attempt != nil {
+			attempt.SessionBytes = workspaceBytes(dir)
+		}
+		if !sameDirectory(dir, owner) || os.RemoveAll(dir) != nil {
+			err = errRunCleanup
 		}
 	}()
-	s := session{engine: engine, bin: toolPath(home, engine), dir: dir}
+	s := session{engine: engine, bin: toolPath(home, engine), dir: dir, attempt: attempt}
 	if err = s.preflight(ctx); err != nil {
 		return err
 	}

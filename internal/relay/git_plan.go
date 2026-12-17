@@ -208,12 +208,18 @@ func (h *hub) planGit(parent context.Context, machineID, project, task string, v
 	return p, nil
 }
 
-// Invert only the bounded single-hunk format produced by appendDiff. Verify
-// every byte by regenerating the canonical patch and matching approved file
-// hashes. Never pass an untrusted patch to a shell, hook or checkout.
 func verifiedReplacements(t Task, snap *SourceSnapshot) ([]SourceFile, error) {
+	if t.Workspace == nil || t.Check == nil || !dependencyReady(t) || t.Workspace.Revision != t.ApprovedRevision {
+		return nil, missingApproval
+	}
+	return replayReplacements(t, snap)
+}
+
+// Rebuild selected files from the bounded, single-hunk patch format. This
+// also supports an unapproved quota checkpoint and never grants Git authority.
+func replayReplacements(t Task, snap *SourceSnapshot) ([]SourceFile, error) {
 	w := t.Workspace
-	if w == nil || t.Check == nil || snap == nil || w.Commit != snap.Commit || len(w.Paths) != len(snap.Files) || !validPaths(w.Changed) || len(w.Changed) != len(t.Check.Files) || !dependencyReady(t) || w.Revision != t.ApprovedRevision {
+	if w == nil || t.Check == nil || snap == nil || w.Commit != snap.Commit || len(w.Paths) != len(snap.Files) || !validPaths(w.Changed) || len(w.Changed) != len(t.Check.Files) {
 		return nil, missingApproval
 	}
 	var out []SourceFile
