@@ -217,6 +217,16 @@ function Acceptance({ task }: { task: Task }) {
   const requirements = (task.Criteria || "").split("\n").filter((x) => x.trim())
   return (
     <section className="grid min-w-0 gap-2">
+      {!!task.Inputs?.length && (
+        <div className="grid gap-1 text-sm">
+          <h3 className="font-semibold">Pinned references</h3>
+          {task.Inputs.map((pin) => (
+            <span key={pin.ID}>
+              {pin.ID} · v{pin.Revision} · {pin.Checksum.slice(0, 10)}
+            </span>
+          ))}
+        </div>
+      )}
       <h3 className="text-sm font-semibold">Acceptance criteria</h3>
       {requirements.length ? (
         <ul className="grid list-disc gap-1 pl-5 text-sm text-muted-foreground">

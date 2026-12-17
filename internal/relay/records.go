@@ -304,7 +304,7 @@ func validateBoard(b board) error {
 	if b.Plan == nil || !repoSegment.MatchString(b.Project.ID) || b.Plan.ID != b.Project.ID || b.Project.Name == "" || len(b.Tasks) > 30 || len(b.Plan.Features) > 100 {
 		return recordInvalid
 	}
-	if validateGraph(b.Tasks) != nil {
+	if validateGraph(b.Tasks) != nil || !b.validKnowledge() {
 		return recordInvalid
 	}
 	tasks := map[string]bool{}

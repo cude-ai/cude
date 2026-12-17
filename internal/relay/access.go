@@ -363,7 +363,7 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 }
 
 var actionLabels = map[string]string{
-	"acceptance": "an acceptance policy change", "reviewHeads": "a review of request revisions", "authorizeMerge": "a revision-bound merge authorization",
+	"knowledge": "a project knowledge revision", "acceptance": "an acceptance policy change", "reviewHeads": "a review of request revisions", "authorizeMerge": "a revision-bound merge authorization",
 	"verification": "a merge verification policy change", "saveFeature": "a feature scope change", "checkMerge": "a merge check", "confirmFeature": "feature acceptance",
 	"archiveProject": "project archive", "cancelProject": "project cancellation",
 	"reopenProject": "project reopening", "restoreProject": "project restoration",

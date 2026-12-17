@@ -40,6 +40,7 @@ func writePrivate(path string, b []byte) error {
 }
 
 type Plan struct {
+	Knowledge                       []Note    `json:",omitempty"`
 	Acceptance                      string    `json:",omitempty"`
 	Verification                    string    `json:",omitempty"`
 	Features                        []Feature `json:",omitempty"`
@@ -67,6 +68,7 @@ type board struct {
 	Project      Project
 }
 type Task struct {
+	Inputs                                []InputRef  `json:",omitempty"`
 	DependencyReady                       bool        `json:",omitempty"`
 	DependsOn                             []string    `json:",omitempty"`
 	DraftRevision                         string      `json:",omitempty"`
@@ -89,6 +91,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsKnowledge                                   bool              `json:",omitempty"`
 	SupportsDecisions                                   bool              `json:",omitempty"`
 	SupportsDependencies                                bool              `json:",omitempty"`
 	SupportsRecords                                     bool              `json:",omitempty"`
@@ -123,6 +126,7 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
+	Note                                      *Note    `json:",omitempty"`
 	Heads                                     []string `json:",omitempty"`
 	Manifest                                  string   `json:",omitempty"`
 	DependsOn                                 []string
@@ -223,6 +227,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsRecords = true
 	s.SupportsDependencies = true
 	s.SupportsDecisions = true
+	s.SupportsKnowledge = true
 	s.BusyProjectID = ""
 	s.SupportsTools = true
 	s.InteractiveLogin = o.Interactive && terminalActive()
@@ -351,6 +356,11 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 	p := s.Plan
 	title := current.Title
 	resume := current.Status == "waiting"
+	notes, pins := p.contextFor(current.ID)
+	if resume && !sameInputs(current.Inputs, pins) {
+		return versionConflict
+	}
+	current.Inputs = pins
 	current.Status = "running"
 	current.Engine = ""
 	if !resume {
@@ -389,6 +399,9 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		}
 		input := map[string]any{"connected_resources": r.sources, "kind": p.Kind, "task": title, "project_goal": s.Current.Goal, "criteria": current.Criteria, "feedback": current.Decision, "base": source, "candidate": current.Code, "notes": current.Results}
 		contract := `{"text":"short English note","code":"only for draft steps, empty otherwise","ok":true}`
+		if len(notes) > 0 {
+			input["project_references"] = notes
+		}
 		if len(current.DependsOn) > 0 {
 			input["approved_dependencies"] = dependencyInputs(*current, s.Tasks)
 		}
@@ -614,6 +627,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	if s.Phase != "active" {
 		return invalid
 	}
+	if a.Op == "knowledge" {
+		return r.reviseKnowledge(*a.Note)
+	}
 	if a.Op == "acceptance" {
 		s.Plan.Acceptance = a.Choice
 		r.message("Feature acceptance policy updated for new scopes")
@@ -768,6 +784,10 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 		}
 		if t.Workspace != nil {
 			name = "accepted-" + t.ID + ".patch"
+		}
+		if len(s.Plan.Knowledge) > 0 {
+			ext := filepath.Ext(name)
+			name = strings.TrimSuffix(name, ext) + "-" + digest(encoded([]any{t.revision(), t.Code}))[:16] + ext
 		}
 		if writePrivate(filepath.Join(s.Path, name), []byte(t.Code)) != nil {
 			return errors.New("Cannot save the approved version.")

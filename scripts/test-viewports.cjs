@@ -2,8 +2,8 @@ const { readFileSync } = require("node:fs")
 const { strict: assert } = require("node:assert")
 const { JSDOM, VirtualConsole } = require("jsdom")
 
-const main = readFileSync("ui/preview/cude-DR21-v1.0.html")
-const review = readFileSync("ui/preview/cude-DR21-viewports-v1.0.html", "utf8")
+const main = readFileSync("ui/preview/cude-DR22-v1.0.html")
+const review = readFileSync("ui/preview/cude-DR22-viewports-v1.0.html", "utf8")
 const wait = () => new Promise((resolve) => setTimeout(resolve, 125))
 const errors = []
 const logger = new VirtualConsole()
@@ -51,7 +51,7 @@ async function check() {
     ],
   )
   const buttons = Array.from(d.querySelectorAll("nav button"))
-  assert.equal(buttons.length, 19)
+  assert.equal(buttons.length, 20)
   for (const [i, button] of buttons.entries()) {
     button.click()
     await wait()
@@ -80,6 +80,7 @@ async function check() {
         "Verification",
         "Approvals",
         "Project history",
+        "Knowledge",
       ][i]
       const heading =
         doc.querySelector("#detail-title")?.textContent || doc.querySelector("h1")?.textContent || ""
