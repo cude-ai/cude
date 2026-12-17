@@ -1,22 +1,54 @@
-MIT License
+Cude Personal Use License 1.0
 
-Copyright (c) 2026 Devrelay contributors
-Copyright (c) 2026 cude contributors
+Copyright (c) 2026 Cude contributors. All rights reserved except as granted below.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Scope
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This license covers the Cude source code, compiled software and documentation
+made available under these terms by their respective copyright holders
+(the "Software"). Each holder grants rights only to the material they have
+authority to license.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Personal use
+
+An individual may download, copy, install, run, study and privately modify
+the Software free of charge solely for that individual's own personal,
+non-commercial purposes, including private learning and hobby projects.
+This permission is non-exclusive and non-transferable. Keep this license
+and the applicable copyright notices with your copies.
+
+3. When written permission is required
+
+Any other use requires prior written permission from the Cude developer
+or a representative authorized by the applicable rights holders. This
+includes any use by, for or on behalf of a company, employer, client or
+other organization, including internal evaluation, trials, research,
+development and use on a personal device. Commercial, professional,
+consulting and freelance use also require prior written permission.
+
+This license does not authorize redistribution, sublicensing, sale, hosting
+for others, or offering the Software or a modified version as a service.
+An individual may submit proposed changes to the official Cude repository
+under its contribution terms. Submission does not authorize business use.
+
+4. Separate rights
+
+Third-party components and trademarks remain subject to their own terms.
+These terms do not withdraw permissions already granted for earlier
+versions under other licenses, limit rights granted independently by a
+hosting platform for viewing or forking public repositories, or restrict
+rights that cannot be excluded under applicable law. No trademark rights
+are granted.
+
+5. Warranty and liability
+
+To the extent permitted by applicable law, the Software is provided as is,
+without warranties of any kind. To that extent, the copyright holders and
+contributors disclaim liability for damages arising from its use. Nothing
+in this license excludes liability that applicable law does not allow to
+be excluded.
+
+Permission requests
+
+See https://github.com/cude-ai/cude/blob/main/PERMISSIONS.md for how to
+contact the developer. A request alone does not grant permission.

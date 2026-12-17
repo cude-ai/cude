@@ -25,6 +25,8 @@ ARG TARGETARCH
 RUN cp "/export/downloads/cude-linux-$TARGETARCH" /export/cude
 
 FROM scratch
+COPY LICENSE PERMISSIONS.md /licenses/cude/
+COPY legal /licenses/third-party/
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder /export/cude /cude
 COPY --from=builder /export/downloads /downloads

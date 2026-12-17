@@ -1,4 +1,8 @@
 **
+!LICENSE
+!PERMISSIONS.md
+!legal/
+!legal/**
 !go.mod
 !go.sum
 !cmd/

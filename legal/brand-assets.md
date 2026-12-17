@@ -1,6 +1,6 @@
 # Integration marks
 
-The images in `ui/brands` identify products in the integration directory and its dialogs. Third-party names, trademarks and artwork belong to the respective owners. The cude MIT license covers cude code. It does not grant rights to these marks or imply endorsement. Review each owner's terms before redistribution. The files are served from the hub or embedded in the offline review. The browser never has to request a logo from a vendor.
+The images in `ui/brands` identify products in the integration directory and its dialogs. Third-party names, trademarks and artwork belong to the respective owners. The Cude Personal Use License covers original Cude material in this revision. It does not grant rights to these marks or imply endorsement. Review each owner's terms before redistribution. The files are served from the hub or embedded in the offline review. The browser never has to request a logo from a vendor.
 
 | Product | Local files | Original source |
 | --- | --- | --- |

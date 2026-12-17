@@ -1,6 +1,6 @@
 # Development roadmap
 
-Cude is an open-source, self-hosted workspace for agent-assisted software development. A project can remain active across many features. A feature finishes only when all required development steps are satisfied and every required change is verified as merged into its intended target branch.
+Cude is a source-available, self-hosted workspace for agent-assisted software development. A project can remain active across many features. A feature finishes only when all required development steps are satisfied and every required change is verified as merged into its intended target branch.
 
 Project owners run all downstream pipelines and deployments manually outside Cude. Cude must never trigger, retry, schedule, approve or manage these operations. This applies to agents, workflow steps, APIs, integrations and the UI.
 

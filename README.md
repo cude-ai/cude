@@ -1,6 +1,8 @@
 # cude
 
-[cude.ai](https://cude.ai) · [Roadmap](docs/roadmap.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Upgrade notes](docs/upgrade.md)
+[cude.ai](https://cude.ai) · [Roadmap](docs/roadmap.md) · [Security](SECURITY.md) · [Personal use license](LICENSE) · [Upgrade notes](docs/upgrade.md)
+
+**Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
 **Self-hosted agent workspace • 0.9.0-preview.1 • Developer preview**
 
@@ -122,4 +124,4 @@ Use one trusted team and trusted machines per hub. Keep unrelated organizations 
 | [Operator guide](docs/operator.md) | Discovery scope, authentication, fallback and native builds |
 | [Contributing](CONTRIBUTING.md) | Build and test from source |
 
-Project code is distributed under the [MIT license](LICENSE). Third-party notices and retained licenses are in `legal/`. The [brand asset record](legal/brand-assets.md) identifies third-party marks separately.
+Cude is source-available under the [Cude Personal Use License](LICENSE). [Permission requests and earlier releases](PERMISSIONS.md). Third-party notices and retained licenses are in `legal/`. The [brand asset record](legal/brand-assets.md) identifies third-party marks separately.

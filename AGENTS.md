@@ -1,6 +1,6 @@
 # cude workspace rules
 
-Cude is an open-source development workspace. Follow [the product boundary](docs/roadmap.md). A local approval cannot complete a feature. Require every development step and verified merges of all required changes into their intended branches. Never add external pipeline or deployment execution or management. Owners handle those operations manually outside Cude.
+Cude is a source-available development workspace. Preserve the Cude Personal Use License and independent third-party notices. Follow [the product boundary](docs/roadmap.md). A local approval cannot complete a feature. Require every development step and verified merges of all required changes into their intended branches. Never add external pipeline or deployment execution or management. Owners handle those operations manually outside Cude.
 
 Write source code, comments, tests, documentation and interface copy in English.
 

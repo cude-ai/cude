@@ -1,5 +1,7 @@
 # Contributing to cude
 
+Read the [license](LICENSE) before contributing. Only submit material you are authorized to share. By intentionally submitting a contribution, you grant permission to include and distribute it under the Cude Personal Use License and to authorize organizational and commercial use of your contribution as part of Cude. You retain your copyright. Identify any third-party material and its license. For company-sponsored work, [contact the developer first](PERMISSIONS.md).
+
 Use English for code, identifiers, comments, UI text, tests and documentation. Run all commands from the repository root. Local development requires Node.js 22+ with npm, Go 1.25+ and a C toolchain for race detection. The hub and CLI embed the compiled UI, so build it before running Go on a clean checkout.
 
 ```sh

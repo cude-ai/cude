@@ -2,6 +2,7 @@
   "name": "cude",
   "version": "0.9.0-preview.1",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://cude.ai",
   "workspaces": [
     "ui"
