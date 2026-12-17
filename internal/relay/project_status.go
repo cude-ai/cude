@@ -1,0 +1,140 @@
+package relay
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+)
+
+func projectChange(op string) bool {
+	switch op {
+	case "cancelProject", "reopenProject", "archiveProject", "restoreProject":
+		return true
+	}
+	return false
+}
+
+func (s State) registeredProject(id string) *Project {
+	if id != "" {
+		for i, p := range s.Projects {
+			if p.ID == id {
+				return &s.Projects[i]
+			}
+		}
+	}
+	return nil
+}
+
+func (s State) readOnlyProject() bool {
+	if s.Phase != "active" {
+		return false
+	}
+	p := s.registeredProject(s.Current.ID)
+	return p != nil && (p.Canceled || p.Archived)
+}
+
+// Apply the same restrictions to a submitted command and to its execution.
+func (s State) validateProjectAction(a Action) error {
+	if projectChange(a.Op) {
+		if !s.SupportsProjectStatus {
+			return errors.New("Update Cude Runner to manage project status.")
+		}
+		p := s.registeredProject(a.PlanID)
+		if p == nil || !repoSegment.MatchString(a.PlanID) {
+			return errors.New("Select a registered project on this machine.")
+		}
+		stats := p.Stats
+		if s.Phase == "active" && p.ID == s.Current.ID {
+			stats = summarizeProject(s.Plan, s.Tasks, "")
+		}
+		return p.canChange(a.Op, stats)
+	}
+	if s.readOnlyProject() && !cliAction(a.Op) {
+		switch a.Op {
+		case "new", "open", "verify", "refresh":
+		default:
+			return errors.New("This project is read only. Restore or reopen it in Projects first.")
+		}
+	}
+	return nil
+}
+
+func (p Project) canChange(op string, stats *ProjectStats) error {
+	if stats == nil {
+		return errors.New("Project data is unavailable. Reconnect and open the project first.")
+	}
+	if stats.Running != 0 {
+		return errors.New("Stop the current job before changing project status.")
+	}
+	complete := stats.Total > 0 && stats.Completed == stats.Total
+	switch op {
+	case "archiveProject":
+		if !p.Archived && (p.Canceled || complete) {
+			return nil
+		}
+	case "restoreProject":
+		if p.Archived {
+			return nil
+		}
+	case "cancelProject":
+		if !p.Archived && !p.Canceled && !complete {
+			return nil
+		}
+	case "reopenProject":
+		if !p.Archived && p.Canceled {
+			return nil
+		}
+	}
+	return errors.New("This action is unavailable for the current project status. Check the latest list.")
+}
+
+// The runner index owns status independently of the task records. Verify an
+// inactive board in place so changing its status never switches active boards.
+func (r *runner) changeProject(a Action) error {
+	s := &r.state
+	p := s.registeredProject(a.PlanID)
+	if p == nil || !repoSegment.MatchString(p.ID) {
+		return versionConflict
+	}
+	var stats *ProjectStats
+	if s.Phase == "active" && s.Current.ID == a.PlanID {
+		if s.Plan == nil || s.Plan.ID != p.ID {
+			return versionConflict
+		}
+		stats = summarizeProject(s.Plan, s.Tasks, "")
+	} else {
+		var b board
+		raw, err := os.ReadFile(filepath.Join(r.o.Dir, "projects", p.ID, "board.json"))
+		if err != nil || json.Unmarshal(raw, &b) != nil || b.Plan == nil || b.Project.ID != p.ID || b.Plan.ID != p.ID {
+			return errors.New("Cannot verify the saved project. Check its board on the runner.")
+		}
+		stats = summarizeProject(b.Plan, b.Tasks, "")
+	}
+	if err := p.canChange(a.Op, stats); err != nil {
+		return err
+	}
+	var message string
+	switch a.Op {
+	case "archiveProject":
+		p.Archived = true
+		message = "Project archived"
+	case "restoreProject":
+		p.Archived = false
+		message = "Project restored"
+	case "cancelProject":
+		p.Canceled = true
+		message = "Project canceled"
+	case "reopenProject":
+		p.Canceled = false
+		message = "Project reopened"
+	}
+	if s.Current.ID == p.ID {
+		s.Current.Archived, s.Current.Canceled = p.Archived, p.Canceled
+	}
+	r.message(message + " · " + p.Name)
+	s.Events[0].ProjectID = p.ID
+	stats.Updated = s.Events[0].At
+	p.Stats = stats
+	return nil
+}

@@ -1,0 +1,46 @@
+[
+  {
+    "ID": "product-owner",
+    "Name": "Product Owner",
+    "Purpose": "Turn project goals into a prioritized backlog.",
+    "Instructions": "Break the goal into small, independent tasks. Check existing work for duplicates and make each acceptance criterion testable.",
+    "Output": "A prioritized list of tasks with acceptance criteria.",
+    "Revision": 1,
+    "Skills": "",
+    "Tools": "",
+    "Knowledge": ""
+  },
+  {
+    "ID": "architect",
+    "Name": "Architect",
+    "Purpose": "Design the solution and plan implementation.",
+    "Instructions": "Identify boundaries, dependencies, risks, contracts and testable implementation steps.",
+    "Output": "An ordered implementation plan.",
+    "Revision": 1,
+    "Skills": "",
+    "Tools": "",
+    "Knowledge": ""
+  },
+  {
+    "ID": "developer",
+    "Name": "Developer",
+    "Purpose": "Implement the accepted task in a JavaScript module.",
+    "Instructions": "Preserve existing behavior, cover failure paths and explain the changes. Avoid new dependencies.",
+    "Output": "A complete module and a short implementation note.",
+    "Revision": 1,
+    "Skills": "",
+    "Tools": "",
+    "Knowledge": ""
+  },
+  {
+    "ID": "reviewer",
+    "Name": "Reviewer",
+    "Purpose": "Check correctness and identify regressions before human review.",
+    "Instructions": "Compare the draft with the acceptance criteria. Flag blocking issues and identify missing tests.",
+    "Output": "A review decision with concrete risks and test suggestions.",
+    "Revision": 1,
+    "Skills": "",
+    "Tools": "",
+    "Knowledge": ""
+  }
+]

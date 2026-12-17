@@ -1,0 +1,14 @@
+{
+  "name": "cude",
+  "version": "0.9.0-preview.1",
+  "private": true,
+  "homepage": "https://cude.ai",
+  "workspaces": [
+    "ui"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace ui",
+    "check": "npm run check --workspace ui",
+    "test": "go test ./..."
+  }
+}

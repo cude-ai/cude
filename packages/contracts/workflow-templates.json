@@ -1,0 +1,65 @@
+[
+  {
+    "ID": "solo",
+    "Name": "Solo development",
+    "Revision": 1,
+    "Steps": [
+      {
+        "ID": "draft",
+        "Name": "Implementation",
+        "Kind": "draft",
+        "AgentID": "developer",
+        "When": "always"
+      }
+    ]
+  },
+  {
+    "ID": "standard",
+    "Name": "Reviewed development",
+    "Revision": 1,
+    "Steps": [
+      {
+        "ID": "draft",
+        "Name": "Implementation",
+        "Kind": "draft",
+        "AgentID": "developer",
+        "When": "always"
+      },
+      {
+        "ID": "review",
+        "Name": "Code review",
+        "Kind": "review",
+        "AgentID": "reviewer",
+        "When": "always"
+      }
+    ]
+  },
+  {
+    "ID": "planned",
+    "Name": "Planned development",
+    "Revision": 1,
+    "Steps": [
+      {
+        "ID": "design",
+        "Name": "Solution design",
+        "Kind": "analysis",
+        "AgentID": "architect",
+        "When": "always"
+      },
+      {
+        "ID": "draft",
+        "Name": "Implementation",
+        "Kind": "draft",
+        "AgentID": "developer",
+        "When": "always"
+      },
+      {
+        "ID": "review",
+        "Name": "Code review",
+        "Kind": "review",
+        "AgentID": "reviewer",
+        "When": "always"
+      }
+    ]
+  }
+]

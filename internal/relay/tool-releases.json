@@ -1,0 +1,150 @@
+{
+  "darwin-arm64": {
+    "claude": {
+      "version": "2.1.348",
+      "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-arm64/-/claude-code-darwin-arm64-2.1.348.tgz",
+      "digest": "fae8eed4f1afeeba6c07f0be851b9826b1d58b12389fa9cc232b96da7b40cf86c7530bdbe4936305df54271c1baacb9bfa1720419ef8a21e1cb4d88b85ddb7c1",
+      "prefix": "package/",
+      "binary": "claude"
+    },
+    "opencode": {
+      "version": "1.19.6",
+      "url": "https://registry.npmjs.org/opencode-darwin-arm64/-/opencode-darwin-arm64-1.19.6.tgz",
+      "digest": "1998c4b0e4e5aff7bc7d417e96c16d4c918d2321df51970df7e88deae5c06ec1fab753c900166b584fb92eedab697ee0fc45175c2081f4d27d2f403231c5a428",
+      "prefix": "package/",
+      "binary": "bin/opencode"
+    },
+    "codex": {
+      "version": "0.178.0",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-darwin-arm64.tgz",
+      "digest": "ab6f1ae74e3925727be970be6244ff61d060dd46bd564c9c5f184ad9810ee3515e4d6a0503f572a6c776c697e9ebfffe93ca10a7d73e1278646f421eb01d3242",
+      "prefix": "package/vendor/aarch64-apple-darwin/",
+      "binary": "bin/codex"
+    },
+    "gemini": {
+      "version": "0.74.0",
+      "url": "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.74.0.tgz",
+      "digest": "9ffeeaa68aa08dd607177b20925762627914cb443a1db85c5095d0771279e57fe5b95f0eb2b22bf9a1173f5dbe6e9e39b40c3a886a6b214f564e84d513e2d568",
+      "prefix": "package/",
+      "binary": "bundle/gemini.js"
+    },
+    "node": {
+      "version": "22.24.0",
+      "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-darwin-arm64.tar.gz",
+      "digest": "3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b",
+      "prefix": "node-v22.24.0-darwin-arm64/",
+      "binary": "bin/node"
+    }
+  },
+  "darwin-amd64": {
+    "claude": {
+      "version": "2.1.348",
+      "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-x64/-/claude-code-darwin-x64-2.1.348.tgz",
+      "digest": "0c7dcebb8fe1365d60bf11b5ee359c80e6f9a40045a526a35707a7456233cb8ed2530d55b314f9fc38e45a0879b60197a112999b9557731c45eafb7ce982d6bf",
+      "prefix": "package/",
+      "binary": "claude"
+    },
+    "opencode": {
+      "version": "1.19.6",
+      "url": "https://registry.npmjs.org/opencode-darwin-x64-baseline/-/opencode-darwin-x64-baseline-1.19.6.tgz",
+      "digest": "524008fa9f4780312702508e04b4c022a378816dbeef204427194d7a2a08d77f779fd46e3292651dc3ac72f246eb2667fb045168595237672de2c48b1c632105",
+      "prefix": "package/",
+      "binary": "bin/opencode"
+    },
+    "codex": {
+      "version": "0.178.0",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-darwin-x64.tgz",
+      "digest": "989fc33290b952a96a70ee386f4c79d1d35bebbe0c978519038e1be429aaa829be3c570751d40b930a6b5c5fe6a23fba1f43056a93ca3780d7e9e177904eb9b0",
+      "prefix": "package/vendor/x86_64-apple-darwin/",
+      "binary": "bin/codex"
+    },
+    "gemini": {
+      "version": "0.74.0",
+      "url": "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.74.0.tgz",
+      "digest": "9ffeeaa68aa08dd607177b20925762627914cb443a1db85c5095d0771279e57fe5b95f0eb2b22bf9a1173f5dbe6e9e39b40c3a886a6b214f564e84d513e2d568",
+      "prefix": "package/",
+      "binary": "bundle/gemini.js"
+    },
+    "node": {
+      "version": "22.24.0",
+      "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-darwin-x64.tar.gz",
+      "digest": "c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741",
+      "prefix": "node-v22.24.0-darwin-x64/",
+      "binary": "bin/node"
+    }
+  },
+  "linux-arm64": {
+    "claude": {
+      "version": "2.1.348",
+      "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.348.tgz",
+      "digest": "2a9b2fb74b21f9fe43ea8a07b51a466803178b08150aed4a8adf7daeed7406f649d4023ff10e4e7741a60621b33e7af867cd92fbb65f67d4ece0d194e1efe2ec",
+      "prefix": "package/",
+      "binary": "claude"
+    },
+    "opencode": {
+      "version": "1.19.6",
+      "url": "https://registry.npmjs.org/opencode-linux-arm64/-/opencode-linux-arm64-1.19.6.tgz",
+      "digest": "5a79597ba060c4a31e6ae9e25ab7e228d4aadad933e051b001db0131e37958fc2cc54455bba426d9e42ebf54af98960612634ac7255f5f79b5c28aef70ff9cf5",
+      "prefix": "package/",
+      "binary": "bin/opencode"
+    },
+    "codex": {
+      "version": "0.178.0",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-arm64.tgz",
+      "digest": "8162b46c4e431956e38a14b0a7f802eb48a111d131f92772b61d6647cc688f31642c88c6db8a8ffb9c0a1cf0a6d7cff262fb9d40a89ecb4cfd2b10be66c63991",
+      "prefix": "package/vendor/aarch64-unknown-linux-musl/",
+      "binary": "bin/codex"
+    },
+    "gemini": {
+      "version": "0.74.0",
+      "url": "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.74.0.tgz",
+      "digest": "9ffeeaa68aa08dd607177b20925762627914cb443a1db85c5095d0771279e57fe5b95f0eb2b22bf9a1173f5dbe6e9e39b40c3a886a6b214f564e84d513e2d568",
+      "prefix": "package/",
+      "binary": "bundle/gemini.js"
+    },
+    "node": {
+      "version": "22.24.0",
+      "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-arm64.tar.gz",
+      "digest": "c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85",
+      "prefix": "node-v22.24.0-linux-arm64/",
+      "binary": "bin/node"
+    }
+  },
+  "linux-amd64": {
+    "claude": {
+      "version": "2.1.348",
+      "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.348.tgz",
+      "digest": "22fe0262a92aab6a96e476ae70d5d9c5cfa2c30fff2a266aa608e82919bfb93e0d717c5218901d094139b763026abecaf4be4df94b916f71be2f7030bde6bda9",
+      "prefix": "package/",
+      "binary": "claude"
+    },
+    "opencode": {
+      "version": "1.19.6",
+      "url": "https://registry.npmjs.org/opencode-linux-x64-baseline/-/opencode-linux-x64-baseline-1.19.6.tgz",
+      "digest": "e75e22d5c8fc64672040a5e0dc4a807b6615579203ec42b7bba2ee22ab123e1a559d60f05a38897a363384e5876d1318a5f6d56ede831da6ecf4151bc079fbce",
+      "prefix": "package/",
+      "binary": "bin/opencode"
+    },
+    "codex": {
+      "version": "0.178.0",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-x64.tgz",
+      "digest": "07ffab9d71aa0bae5324edbd3c4dfc4765bfabe7dd51ede5ffe10cb52b4c2f9976fb444758efbef14da7398333dba09821e5cee1bfe6e9e425b866e2f54a5bfa",
+      "prefix": "package/vendor/x86_64-unknown-linux-musl/",
+      "binary": "bin/codex"
+    },
+    "gemini": {
+      "version": "0.74.0",
+      "url": "https://registry.npmjs.org/@google/gemini-cli/-/gemini-cli-0.74.0.tgz",
+      "digest": "9ffeeaa68aa08dd607177b20925762627914cb443a1db85c5095d0771279e57fe5b95f0eb2b22bf9a1173f5dbe6e9e39b40c3a886a6b214f564e84d513e2d568",
+      "prefix": "package/",
+      "binary": "bundle/gemini.js"
+    },
+    "node": {
+      "version": "22.24.0",
+      "url": "https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.gz",
+      "digest": "041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463",
+      "prefix": "node-v22.24.0-linux-x64/",
+      "binary": "bin/node"
+    }
+  }
+}

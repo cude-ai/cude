@@ -1,0 +1,207 @@
+export type Model = { ID: string; Engine: string; Name: string; Effort: string; Label: string }
+export type Health = { Value: string; At: string }
+export type ToolDefaults = { Version: number; Tools: string[] }
+export type Engine = {
+  Key: string
+  Label: string
+  Login: string
+  Installed: boolean
+  ManagedVersion?: string
+  Release?: string
+}
+export type ProjectStats = {
+  Workflow?: Workflow
+  Total: number
+  Completed: number
+  Review: number
+  Attention: number
+  Running: number
+  Roles: string[]
+  Updated: string
+}
+export type Project = {
+  ID: string
+  Name: string
+  Goal: string
+  Canceled?: boolean
+  Archived?: boolean
+  Stats?: ProjectStats
+}
+export type Idea = { Title: string; Criteria: string; Priority: string }
+export type TaskTurn = {
+  ID: string
+  At: string
+  Question: string
+  Answer: string
+  AgentID: string
+  AgentName: string
+  SpecRevision: number
+  Engine: string
+  Model: string
+}
+export type Task = Idea & {
+  Conversation?: TaskTurn[]
+  EarlierTurns?: boolean
+  ID: string
+  Status: string
+  Engine: string
+  Results: {
+    AgentID?: string
+    Role: string
+    Text: string
+    Model: string
+    AgentName?: string
+    SpecRevision?: number
+  }[]
+  Code: string
+  File: string
+  Decision: string
+}
+export type WorkflowPage = "library" | "templates" | "versions"
+export type Step = { ID: string; Name: string; Kind: string; AgentID: string; When: string }
+export type Workflow = { ID: string; Name: string; Revision: number; Steps: Step[] }
+export type WorkflowChange = { Op: "workflow"; Version: number; Workflow: Workflow }
+export type Plan = {
+  Workflow?: Workflow
+  ResourceKeys?: string[]
+  Title: string
+  ID: string
+  Engine: string
+  Reason: string
+  Roles: string[]
+  Kind: string
+  Evidence?: { Tools: string[]; Findings: { Source: string; Detail: string; Status: string }[] }
+}
+export type Machine = { Online: boolean; Pending: boolean; State: State }
+export type State = {
+  ID: string
+  Name: string
+  Platform: string
+  Scope: string
+  Phase: string
+  Path: string
+  Plan?: Plan
+  Version: number
+  Next: string
+  Using: string
+  Attempt: string
+  Projects: Project[]
+  Current: Project
+  Engines: Engine[]
+  Models: Model[]
+  Auth: Record<string, Health>
+  Checked: Record<string, Health>
+  SupportsTools?: boolean
+  InteractiveLogin?: boolean
+  ToolErrors?: Record<string, string>
+  SupportsIntegrations?: boolean
+  SupportsConversation?: boolean
+  SupportsProjectStatus?: boolean
+  BusyProjectID?: string
+  SupportsWorkflows?: boolean
+  SupportsAgents: boolean
+  Bindings?: Record<string, Binding>
+  Assigned?: Binding[]
+  Team?: ProjectTeam
+  Events: import("./access-data").Entry[]
+  Ideas: Idea[]
+  Tasks: Task[]
+  Error: string
+  Busy: string
+}
+export type Action = {
+  ResourceKeys?: string[]
+  WorkflowID?: string
+  WorkflowRevision?: number
+  ModelID?: string
+  Op: string
+  Choice?: string
+  Text?: string
+  Recipient?: string
+  MessageID?: string
+  TaskID?: string
+  Criteria?: string
+  Priority?: string
+  PlanID?: string
+}
+export type Send = (action: Action) => Promise<void>
+export type MachinePanel = "auth" | "agents" | "access"
+export type Page =
+  | "projects"
+  | "workflows"
+  | "machines"
+  | "activities"
+  | "integrations"
+  | "settings"
+  | "machine"
+  | "agents"
+  | "team"
+  | "tasks"
+  | "setup"
+  | "history"
+export type Scenario =
+  | "full"
+  | "empty"
+  | "loading"
+  | "error"
+  | "stale"
+  | "denied"
+  | "new"
+  | "working"
+  | "quota"
+declare global {
+  const __PREVIEW__: boolean
+}
+export type AgentSpec = {
+  ID: string
+  Name: string
+  Role?: string
+  Skills?: string
+  Tools?: string
+  Knowledge?: string
+  Purpose: string
+  Instructions: string
+  Output: string
+  Revision: number
+}
+export type Assignment = { AgentID: string; Machine: string; MachineName: string; Profiles: Model[] }
+export type ProjectTeam = {
+  Machine: string
+  Project: string
+  Members: Record<string, string>
+  Revision: number
+}
+export type AgentCatalog = {
+  Workflows: Workflow[]
+  WorkflowHistory?: Workflow[]
+  Teams?: ProjectTeam[]
+  History?: AgentSpec[]
+  Version: number
+  Agents: AgentSpec[]
+  Assignments: Assignment[]
+}
+export type Workspace = {
+  Viewer?: import("./access-data").Actor
+  Activity?: import("./access-data").Entry[]
+  ToolDefaults?: ToolDefaults
+  Downloads?: boolean
+  Machines: Machine[]
+  Catalog: AgentCatalog
+}
+export type Change = {
+  Op: "create" | "update" | "assign" | "configure" | "unassign"
+  AgentID: string
+  Machine?: string
+  Profiles?: Model[]
+  Spec?: AgentSpec
+  Version: number
+}
+export type TeamChange = {
+  Op: "team"
+  Version: number
+  Machine: string
+  Project: string
+  Members: Record<string, string>
+}
+export type Binding = Assignment & { Spec: AgentSpec }
+export type CatalogSave = (change: Change) => Promise<AgentCatalog>

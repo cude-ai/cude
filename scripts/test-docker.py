@@ -1,0 +1,237 @@
+"""Exercise an isolated Compose project and two disposable native runners."""
+from pathlib import Path
+import hashlib
+import json
+import os
+import platform
+import secrets
+import signal
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+env = dict(os.environ, COMPOSE_PROJECT_NAME="cudetest" + secrets.token_hex(6),
+           CUDE_PORT=str(port))
+base = "http://127.0.0.1:" + str(port)
+runners = []
+
+
+def compose(*args):
+    return subprocess.check_output(["docker", "compose", *args], cwd=ROOT, env=env, text=True)
+
+
+def start():
+    output = subprocess.check_output(["sh", "start.sh"], env=env, cwd=ROOT, text=True)
+    key = output.split(base + "/#")[-1].strip()
+    assert len(key) == 64 and key not in compose("logs", "hub")
+    return key
+
+
+def api(op, key=None, **data):
+    req = urllib.request.Request(base + "/api/" + op, json.dumps(data).encode(), {
+        "Content-Type": "application/json", "Authorization": "Bearer " + (key or admin)})
+    with urllib.request.urlopen(req, timeout=5) as res:
+        return json.load(res)
+
+
+def reject(op, key, **data):
+    try:
+        api(op, key, **data)
+    except urllib.error.HTTPError as err:
+        assert err.code == 403
+        return
+    raise AssertionError("Unexpected authorization")
+
+
+def wait_for(predicate):
+    for _ in range(100):
+        machines = api("workspace")["Machines"]
+        if predicate(machines):
+            return machines
+        time.sleep(0.15)
+    raise RuntimeError("Runner state transition timed out")
+
+
+def action(host, op, **args):
+    workspace = api("workspace")
+    state = next(m["State"] for m in workspace["Machines"] if m["State"]["ID"] == host)
+    args.setdefault("PlanID", (state.get("Plan") or {}).get("ID", ""))
+    assert api("action", Machine=host, Version=state["Version"], Op=op,
+               CatalogVersion=workspace["Catalog"]["Version"], **args)
+
+    def complete(machines):
+        return any(m["State"]["ID"] == host and not m["Pending"] and not m["State"]["Busy"]
+                   and m["State"]["Version"] > state["Version"] for m in machines)
+
+    result = next(m["State"] for m in wait_for(complete) if m["State"]["ID"] == host)
+    assert not result["Error"], (op, result["Error"])
+    return result
+
+
+def check_directory(first_id, second_id):
+    for host in (first_id, second_id):
+        action(host, "ready", Choice="api")
+        installed = action(host, "install", Text="Storefront", WorkflowID="solo", WorkflowRevision=1)
+        assert installed["Plan"]["Workflow"]["ID"] == "solo"
+    switched = action(first_id, "setWorkflow", WorkflowID="standard", WorkflowRevision=1)
+    assert switched["Plan"]["Workflow"]["ID"] == "standard"
+    print("PASS project workflow pinning and explicit revision switch")
+    current = action(first_id, "add", Text="Add stock filter", Priority="P2")
+    saved_id = current["Current"]["ID"]
+    assert current["SupportsConversation"]
+    key=current["Plan"]["Roles"][0]
+    task=current["Tasks"][0]["ID"]
+    current=action(first_id,"askTask",TaskID=task,Recipient=key, Text="What should I test?",MessageID=secrets.token_hex(16))
+    assert current["Tasks"][0]["Conversation"][0]["Answer"]=="Check the stock boundary." and current["Tasks"][0]["Status"]=="backlog"
+    print("PASS native hub to Cude Runner and simulated Codex reply")
+    action(first_id, "new")
+    action(first_id, "ready", Choice="api")
+    next_state = action(first_id, "install", Text="Inventory")
+    assert next_state["Current"]["ID"] != saved_id
+    machines = api("workspace")["Machines"]
+    rows = {(m["State"]["ID"], p["ID"]): p for m in machines for p in m["State"]["Projects"]}
+    assert len(rows) == 3 and sum(p["Name"] == "Storefront" for p in rows.values()) == 2
+    assert rows[first_id, saved_id]["Stats"]["Total"] == 1
+    assert all(p["Stats"]["Total"] == 0 for (host, _), p in rows.items() if host == second_id)
+    for op, archived, canceled in [
+        ("cancelProject", False, True),
+        ("archiveProject", True, True),
+        ("restoreProject", False, True),
+        ("reopenProject", False, False),
+    ]:
+        result = action(first_id, op, PlanID=saved_id)
+        assert result["Current"]["ID"] == next_state["Current"]["ID"]
+        item = next(p for p in result["Projects"] if p["ID"] == saved_id)
+        assert bool(item.get("Archived")) == archived and bool(item.get("Canceled")) == canceled
+        assert result["Events"][0]["ProjectID"] == saved_id
+    print("PASS inactive project cancellation, archive, restore and reopen")
+    reopened = action(first_id, "open", PlanID=saved_id)
+    assert reopened["Current"]["ID"] == saved_id and len(reopened["Tasks"]) == 1
+    assert len(reopened["Tasks"][0]["Conversation"]) == 1 and reopened["Tasks"][0]["Status"] == "backlog"
+    assert reopened["Events"][0]["ProjectID"] == saved_id
+    print("PASS organization directory, duplicate names, inactive totals, exact board and event identity")
+
+
+def join(directory, name, pair=True):
+    code = api("code") if pair else None
+    proc = subprocess.Popen([str(exe), "runner", "join", "--hub", base, "--name", name,
+                             "--data", str(directory / name)],
+                            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                            env={"HOME": str(directory), "PATH": str(directory)})
+    runners.append(proc)
+    if code:
+        proc.stdin.write((code + "\n").encode())
+    proc.stdin.close()
+    wait_for(lambda ms: any(m["Online"] and m["State"]["Name"] == name for m in ms))
+    if code:
+        reject("pair", code, Key=secrets.token_hex(32))
+    return proc
+
+
+def get(path):
+    with urllib.request.urlopen(base + path, timeout=8) as response:
+        return response.read()
+
+
+try:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)
+        admin = start()
+        assert get("/healthz") == b"ok\n" and b"app.js" in get("/")
+        assert api("workspace")["Downloads"]
+        assert b'name="application-name" content="cude"' in get("/")
+        assert b"https://cude.ai" in get("/app.js")
+        assert compose("exec", "-T", "hub", "/cude", "version").startswith("cude ")
+        settings = api("integrations", Op="list")
+        assert len(settings["Providers"]) == 6 and all(not x["Connected"] for x in settings["Providers"])
+        gitlab = next(item for item in settings["Providers"] if item["Provider"] == "gitlab")
+        assert gitlab["Callback"] == base + "/oauth/gitlab/callback"
+        reject("integrations", secrets.token_hex(32), Op="list")
+        print("PASS integration inventory, private access and custom callback port")
+        os_name = platform.system().lower()
+        arch = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "amd64"}[platform.machine()]
+        exe = path / ("cude-" + os_name + "-" + arch)
+        manifest = get("/downloads/SHA256SUMS").decode().splitlines()
+        assert len(manifest) == 4
+        for line in manifest:
+            expected, name = line.split()
+            binary = get("/downloads/" + name)
+            assert hashlib.sha256(binary).hexdigest() == expected
+            if name == exe.name:
+                exe.write_bytes(binary)
+                exe.chmod(0o700)
+        assert subprocess.check_output([str(exe), "version"], text=True).startswith("cude ")
+        assert "https://cude.ai" in subprocess.check_output([str(exe)], text=True)
+        print("PASS cude product identity, homepage, CLI and isolated hub callbacks")
+        print("PASS one-command boot, private admin link, dashboard and four runner checksums")
+        fake = path / "codex"
+        fake.write_text("""#!/bin/sh
+[ "$1" = login ] && { echo Logged in using ChatGPT; exit 0; }
+input=$(/bin/cat)
+case "$input" in
+ *'Simulate unavailable connection'*) exit 7 ;;
+ *'Add stock filter'*) echo '{"answer":"Check the stock boundary."}' ;;
+ *) exit 1 ;;
+esac
+""")
+        fake.chmod(0o700)
+        node = shutil.which("node")
+        if node:
+            (path / "node").symlink_to(node)
+        first = join(path, "first")
+        second = join(path, "second")
+        machines = wait_for(lambda ms: len(ms) == 2 and all(m["Online"] for m in ms))
+        first_state = next(m["State"] for m in machines if m["State"]["Name"] == "first")
+        machine_id = first_state["ID"]
+        assert first_state["Auth"]["codex"]["Value"] == "ok"
+        assert first_state["SupportsIntegrations"]
+        catalog = api("workspace")["Catalog"]
+        assert len(catalog["Agents"]) == 4 and len(catalog["Workflows"]) == 3
+        assert all("Role" not in a for a in catalog["Agents"])
+        catalog = api("agents", Op="create", Version=catalog["Version"], Spec={
+            "Name": "UX Engineer", "Purpose": "Improve accessibility", "Instructions": "Check contrast", "Output": "Report"})
+        custom = catalog["Agents"][-1]
+        catalog = api("agents", Op="workflow", Version=catalog["Version"], Workflow={"Name": "Accessibility",
+            "Steps": [{"ID": "edit", "Kind": "draft", "Name": "Update UI", "AgentID": custom["ID"], "When": "always"}]})
+        assert catalog["Workflows"][-1]["Steps"][0]["AgentID"] == custom["ID"]
+        print("PASS custom agent and workflow through the hub API")
+        for op in ["assign", "configure"]:
+            profiles = [] if op == "assign" else [next(p for p in first_state["Models"] if p["ID"] == "codex")]
+            catalog = api("agents", Op=op, Version=catalog["Version"], Machine=machine_id,
+                          AgentID="developer", Profiles=profiles)
+        print("PASS two CLI registrations, one-time codes, machine-specific model configuration")
+        if node:
+            second_id = next(m["State"]["ID"] for m in machines if m["State"]["Name"] == "second")
+            check_directory(machine_id, second_id)
+        else:
+            print("SKIP organization directory test requires Node.js 22+ on the host")
+        for p in [first, second]:
+            p.send_signal(signal.SIGINT)
+            assert p.wait(timeout=8) == 0
+        old_admin = admin
+        compose("down")
+        admin = start()
+        reject("workspace", old_admin)
+        restored = api("workspace")
+        assert restored["Catalog"] == catalog
+        assert len(restored["Machines"]) == 2 and not any(m["Online"] for m in restored["Machines"])
+        reconnected = join(path, "first", pair=False)
+        assert api("revoke", Machine=machine_id)
+        assert reconnected.wait(timeout=10) != 0
+        remaining = api("workspace")["Machines"]
+        assert len(remaining) == 1 and remaining[0]["State"]["Name"] == "second"
+        print("PASS volume persistence, rotated admin link, reconnect and selective revocation")
+finally:
+    for proc in runners:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=10)
+    compose("down", "--volumes", "--rmi", "local")

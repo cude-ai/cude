@@ -1,0 +1,412 @@
+package relay
+
+import (
+	"crypto/subtle"
+	"cude.ai/platform/ui"
+	"encoding/json"
+	"io/fs"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+type machine struct {
+	hash            string
+	jump            string
+	State           State
+	Online, Pending bool
+	seen            time.Time
+	next            *Action
+	cancel          bool
+	stopRef         string
+}
+type hub struct {
+	access           *accessStore
+	pairActor        Actor
+	tools            ToolPreferences
+	integrations     *integrationStore
+	downloads        string
+	catalog          AgentCatalog
+	catalogErr       error
+	mu               sync.Mutex
+	admin, code, dir string
+	expires          time.Time
+	machines         map[string]*machine
+}
+
+func newHub(dir string) *hub {
+	h := &hub{admin: token(32), dir: dir, machines: map[string]*machine{}}
+	h.catalogErr = h.loadTools()
+	if h.catalogErr == nil {
+		h.catalogErr = h.loadCatalog()
+	}
+	if h.catalogErr == nil {
+		h.catalogErr = h.restoreRegistry()
+	}
+	if h.catalogErr == nil {
+		h.integrations, h.catalogErr = loadIntegrations(dir)
+	}
+	if h.catalogErr == nil {
+		h.access, h.catalogErr = openAccess(dir)
+		h.integrations.access = h.access
+	}
+	return h
+}
+func equal(a, b string) bool {
+	return len(b) > 0 && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+func (h *hub) register(hash string) error {
+	return writePrivate(filepath.Join(h.dir, "registry", hash), []byte("registered\n"))
+}
+func (h *hub) known(hash string) bool {
+	_, err := os.Stat(filepath.Join(h.dir, "registry", hash))
+	return err == nil
+}
+
+type response struct {
+	Jump    string
+	Command *Action
+	Cancel  bool
+	StopRef string `json:",omitempty"`
+}
+
+func (h *hub) handler() http.Handler {
+	web, _ := fs.Sub(ui.Assets, "dist")
+	static := http.FileServer(http.FS(web))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'")
+		if strings.HasPrefix(r.URL.Path, "/auth/") {
+			h.access.authHTTP(w, r)
+			return
+		}
+		if r.URL.Path == "/healthz" {
+			w.Header().Set("Content-Type", "text/plain")
+			w.Write([]byte("ok\n"))
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/downloads/") {
+			serveDownload(w, r, h.downloads)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/oauth/") {
+			h.integrations.callback(w, r)
+			return
+		}
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			static.ServeHTTP(w, r)
+			return
+		}
+		auth := r.Header.Get("Authorization")
+		if r.Method != "POST" || (auth != "" && !strings.HasPrefix(auth, "Bearer ")) {
+			w.WriteHeader(401)
+			return
+		}
+		key := strings.TrimPrefix(auth, "Bearer ")
+		if key == "" && (r.URL.Path == "/api/tool-defaults" || r.URL.Path == "/api/poll" || r.URL.Path == "/api/pair") {
+			w.WriteHeader(401)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 10<<20))
+		decoder.DisallowUnknownFields()
+		out := json.NewEncoder(w)
+		if r.URL.Path == "/api/tool-defaults" {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if !h.known(digest(key)) {
+				w.WriteHeader(403)
+				return
+			}
+			out.Encode(h.tools)
+			return
+		}
+		if r.URL.Path == "/api/poll" {
+			hash := digest(key)
+			if !h.known(hash) {
+				w.WriteHeader(403)
+				return
+			}
+			var s State
+			if decoder.Decode(&s) != nil || s.ID != hash[:16] {
+				w.WriteHeader(400)
+				return
+			}
+			s.Events = h.access.readEvents(s.ID, s.Events)
+			h.mu.Lock()
+			if !h.known(hash) {
+				h.mu.Unlock()
+				w.WriteHeader(403)
+				return
+			}
+			m := h.machines[s.ID]
+			if m == nil || m.State.Name != s.Name || m.State.Platform != s.Platform {
+				if h.recordMachine(hash, s) != nil {
+					h.mu.Unlock()
+					w.WriteHeader(500)
+					return
+				}
+			}
+			if m == nil {
+				m = &machine{hash: hash}
+				h.machines[s.ID] = m
+			}
+			m.State = s
+			m.seen = time.Now()
+			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || len(m.next.Sources) > 0 && m.next.grantGeneration != h.integrations.generation.Load())) {
+				m.next = nil
+			}
+			if s.Busy == "" {
+				m.cancel = false
+				m.stopRef = ""
+			}
+			if s.Attempt != m.jump {
+				m.jump = ""
+			}
+			reply := response{m.jump, m.next, m.cancel, m.stopRef}
+			h.mu.Unlock()
+			out.Encode(reply)
+			return
+		}
+		if r.URL.Path == "/api/pair" {
+			var payload struct{ Key string }
+			if decoder.Decode(&payload) != nil || len(payload.Key) != 64 {
+				w.WriteHeader(400)
+				return
+			}
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if !equal(key, h.code) || time.Now().After(h.expires) {
+				w.WriteHeader(403)
+				return
+			}
+			if h.known(digest(payload.Key)) {
+				w.WriteHeader(409)
+				return
+			}
+			if h.register(digest(payload.Key)) != nil {
+				w.WriteHeader(500)
+				return
+			}
+			h.code = ""
+			if h.access.record(h.pairActor, "Paired machine · "+digest(payload.Key)[:16]) != nil {
+				accessError(w, accessFailure.Error())
+				return
+			}
+			out.Encode(true)
+			return
+		}
+		person := localAdmin
+		if !equal(key, h.admin) {
+			if auth != "" {
+				w.WriteHeader(403)
+				return
+			}
+			var ok bool
+			person, ok = h.access.actor(r)
+			if !ok {
+				w.WriteHeader(401)
+				return
+			}
+			if r.URL.Path != "/api/workspace" && r.Header.Get("X-Cude-User") != person.ID {
+				w.WriteHeader(401)
+				return
+			}
+		}
+		audit := func(text string) bool {
+			if h.access.record(person, text) != nil {
+				accessError(w, accessFailure.Error())
+				return false
+			}
+			return true
+		}
+		switch r.URL.Path {
+		case "/api/settings":
+			h.access.settings(w, r, person, decoder)
+		case "/api/logout":
+			h.access.signOut(w, r, person)
+		case "/api/subscriptions":
+			var p ToolPreferences
+			if decoder.Decode(&p) != nil || !p.valid() {
+				w.WriteHeader(400)
+				return
+			}
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if p.Version != h.tools.Version {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Defaults changed. Review the latest provider settings."})
+				return
+			}
+			p.Version++
+			if writePrivate(filepath.Join(h.dir, "tool-defaults.json"), []byte(encoded(p))) != nil {
+				w.WriteHeader(500)
+				return
+			}
+			h.tools = p
+			if !audit("Updated subscription defaults") {
+				return
+			}
+			out.Encode(p)
+		case "/api/integrations":
+			h.integrationsAPI(w, r, decoder, person)
+		case "/api/revoke":
+			var req struct{ Machine string }
+			if decoder.Decode(&req) != nil {
+				w.WriteHeader(400)
+				return
+			}
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if err := h.revoke(req.Machine); err != nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+			if !audit("Revoked machine · " + req.Machine) {
+				return
+			}
+			out.Encode(true)
+		case "/api/agents":
+			var change AgentChange
+			if decoder.Decode(&change) != nil {
+				w.WriteHeader(400)
+				return
+			}
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if err := h.changeAgent(change); err != nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+			if !audit("Agent catalog · " + change.Op) {
+				return
+			}
+			out.Encode(h.catalog)
+		case "/api/workspace", "/api/list":
+			h.mu.Lock()
+			list := []machine{}
+			for _, m := range h.machines {
+				item := *m
+				item.Online = time.Since(m.seen) < 12*time.Second
+				item.Pending = m.next != nil || m.cancel
+				list = append(list, item)
+			}
+			tools := h.tools
+			catalog := h.catalog
+			h.mu.Unlock()
+			if r.URL.Path == "/api/workspace" {
+				out.Encode(map[string]any{"Viewer": person, "Activity": h.access.recent(), "ToolDefaults": tools, "Catalog": catalog, "Machines": list, "Downloads": h.downloads != ""})
+			} else {
+				out.Encode(list)
+			}
+		case "/api/code":
+			h.mu.Lock()
+			h.pairActor = person
+			h.code = token(16)
+			h.expires = time.Now().Add(5 * time.Minute)
+			code := h.code
+			h.mu.Unlock()
+			if !audit("Created a machine pairing code") {
+				return
+			}
+			out.Encode(code)
+		case "/api/action":
+			var a Action
+			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
+				w.WriteHeader(400)
+				return
+			}
+			if !validCLIAction(a) || len(a.Recipient) > 180 || len(a.MessageID) > 64 || (a.Op != "askTask" && (a.Recipient != "" || a.MessageID != "")) {
+				w.WriteHeader(400)
+				return
+			}
+			if a.Op == "connected" || a.Op == "planTasks" || a.Op == "task" || a.Op == "install" {
+				h.integrations.mu.Lock()
+				defer h.integrations.mu.Unlock()
+				a.Sources = h.integrations.sources()
+				a.grantGeneration = h.integrations.generation.Load()
+			}
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			m := h.machines[a.Machine]
+			if m == nil || m.State.Version != a.Version || time.Since(m.seen) >= 12*time.Second || m.next != nil {
+				w.WriteHeader(409)
+				return
+			}
+			if !m.State.SupportsWorkflows && (a.Op == "install" || a.Op == "connected" || a.Op == "ready" || a.Op == "explore" || a.Op == "task" || a.Op == "planTasks") {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Update Cude Runner before starting a project or workflow."})
+				return
+			}
+			if cliAction(a.Op) && !m.State.SupportsTools {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Update Cude Runner to manage tools."})
+				return
+			}
+			if a.Op == "connectCLI" && !m.State.InteractiveLogin {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Enable interactive sign-in on this runner first."})
+				return
+			}
+			a.AuditRef = h.access.reference(a.Machine, person)
+			if a.Op == "stopProjectJob" {
+				if !m.State.SupportsProjectStatus || a.PlanID == "" || a.PlanID != m.State.BusyProjectID || a.PlanID != m.State.Current.ID || m.State.Busy == "" || m.cancel {
+					w.WriteHeader(409)
+					return
+				}
+				if !audit("Requested job stop · " + m.State.Name) {
+					return
+				}
+				m.cancel = true
+				m.stopRef = a.AuditRef
+			} else if a.Op == "next" && m.State.Attempt == a.Choice && a.Choice != "" && m.State.Next != "" && m.State.Busy != "" {
+				if !audit("Requested a model switch · " + m.State.Name) {
+					return
+				}
+				m.jump = a.Choice
+			} else if a.Op == "cancel" && m.State.Busy != "" {
+				if !audit("Requested job stop · " + m.State.Name) {
+					return
+				}
+				m.cancel = true
+				m.stopRef = a.AuditRef
+			} else if m.State.Busy == "" && a.Op != "cancel" {
+				if !m.State.SupportsIntegrations {
+					a.Sources = nil
+				}
+				if a.Op == "connected" {
+					a.Sources = forProject(a.Sources, a.ResourceKeys)
+				} else if m.State.Plan != nil && m.State.Plan.Kind == "connected" {
+					a.Sources = forProject(a.Sources, m.State.Plan.ResourceKeys)
+				}
+				if a.Op == "connected" && (len(a.Sources) == 0 || len(a.Sources) != len(a.ResourceKeys)) {
+					w.WriteHeader(409)
+					out.Encode(map[string]string{"Error": "Select fresh resources in Integrations and use a v0.5 or newer runner."})
+					return
+				}
+				if err := h.catalog.prepare(m.State, &a); err != nil {
+					w.WriteHeader(409)
+					out.Encode(map[string]string{"Error": err.Error()})
+					return
+				}
+				if !audit("Requested " + actionLabel(a.Op) + " · " + m.State.Name) {
+					return
+				}
+				m.next = &a
+			} else {
+				w.WriteHeader(409)
+				return
+			}
+			out.Encode(true)
+		default:
+			w.WriteHeader(404)
+		}
+	})
+}

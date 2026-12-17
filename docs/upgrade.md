@@ -1,0 +1,27 @@
+# Moving an earlier installation to cude
+
+The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
+
+## Fresh installation
+
+Run `sh start.sh` from this release. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The CLI uses `~/.cude` by default. A fresh installation does not import other installations.
+
+## Existing Devrelay installation
+
+| Setting | Earlier release | cude |
+| --- | --- | --- |
+| Executable | `devrelay` | `cude` |
+| Runner downloads | `devrelay-<os>-<arch>` | `cude-<os>-<arch>` |
+| Native data directory | `~/.devrelay` | `~/.cude` or the explicit `--data` argument |
+| Container volume mount | `/var/lib/devrelay` | `/var/lib/cude` |
+| Configuration names | `DEVRELAY_*` | `CUDE_*` |
+| Public hub origin | `DEVRELAY_PUBLIC_URL` | `CUDE_PUBLIC_URL` |
+
+1. Keep the existing installation running separately when evaluating this preview. Use fresh runner directories and distinct loopback ports. Changing the product name never authorizes a data transfer.
+2. Before a deliberate migration, stop the old hub and runners. Back up the entire hub volume and each runner's data directory. Retain the old installation for rollback. Keep the encrypted integration store and its key together in the same private backup.
+3. For an existing Docker hub, use a private copy of its volume for the new installation, with the original `data` directory at the root of the volume. The new hub reads `/var/lib/cude/data` inside the container. Preserve ownership and permissions. Do not mount one writable volume into two active hubs.
+4. Update the environment variable names for the hub and any optional runner discovery configuration. Preserve the hub address, including the port, for existing pairings. Check the exact callback shown by each integration. Finish pending sign-in flows again after switching. The public website is independent of these settings.
+5. Update automation and service commands. For a native runner, the existing explicit data directory can be retained after backup. For example, use `--data "$HOME/.devrelay"` on the same host, with the same hub address and scope. Only one runner may own a data directory at a time. Existing boards can reference their original absolute paths.
+6. Open the fresh private dashboard link. Verify the machine inventory, assignments, provider status and boards. A change to the hub origin or a fresh machine identity can require a new pairing. Existing agent login sessions stay on their original machines.
+
+A regression test uses synthetic data to check that the encrypted v1 store still opens. No real installation was migrated as part of this release. Earlier design reviews and their captures keep the name they used at the time.

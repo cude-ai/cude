@@ -1,0 +1,11 @@
+# Reporting a security issue
+
+For a suspected vulnerability, use **Security → Report a vulnerability** on GitHub if available. If private reporting is unavailable, ask the maintainers for a private channel without disclosing details. Never share credentials, dashboard links, logs containing personal information or exploit details in public issues.
+
+## Trust boundaries
+
+- Run one trusted organization per hub. Keep the hub on loopback or behind a trusted HTTPS proxy. Protect the private administrator link and the entire data volume.
+- All members can operate registered machines and manage development resources. Use trusted runners under dedicated accounts. Keep secrets out of instructions, tasks and examples.
+- Check every change against the intended repository and revision. Treat generated code, repository content and provider responses as untrusted input.
+- This is a developer preview. Binaries are unsigned. Build from a reviewed revision and keep independent backups of the hub and runner data before upgrades.
+- Cude has no responsibility for releases or environments. Project owners manage downstream automation outside Cude.
