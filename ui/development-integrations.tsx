@@ -2,7 +2,15 @@ import { ProviderLogo } from "./provider-logo"
 import { FigmaFileInput } from "./figma-file"
 import { ListTable } from "./list-table"
 import { useEffect, useRef, useState } from "react"
-import { ArrowUpRight, Check, ChevronRight, RefreshCw, ShieldCheck, Trash2, Unplug } from "lucide-react"
+import {
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Unplug,
+} from "lucide-react"
 import { Button } from "./components/ui/button"
 import { Input } from "./components/ui/input"
 import { Checkbox } from "./components/ui/checkbox"
@@ -181,7 +189,8 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
         <div className="grid gap-1">
           <h1>Development resources</h1>
           <p className="text-sm">
-            Choose which repositories, projects, design files and infrastructure to share with agents.
+            Choose which repositories, projects, design files and infrastructure to share with
+            agents.
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={load} disabled={disabled || __PREVIEW__}>
@@ -215,7 +224,9 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
             searchParam="search"
             rows={pool}
             rowKey={(item) => item.Provider}
-            searchText={(item) => products[item.Provider].title + " " + products[item.Provider].method}
+            searchText={(item) =>
+              products[item.Provider].title + " " + products[item.Provider].method
+            }
             summary={active.length + " of " + pool.length + " connected"}
             filters={[
               {
@@ -256,7 +267,11 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
                     ) : item.Selected?.length ? (
                       <>
                         <span className="font-medium">{countLabel(item)}</span>
-                        <p>Read metadata</p>
+                        <p>
+                          {["github", "gitlab"].includes(item.Provider)
+                            ? "Metadata and selected files"
+                            : "Read metadata"}
+                        </p>
                       </>
                     ) : (
                       "No resources shared"
@@ -312,8 +327,8 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
           <div className="flex items-start gap-2 text-sm">
             <ShieldCheck aria-hidden="true" className="mt-0.5 size-4" />
             <p>
-              Agents use selected metadata for planning, development and review. Credentials stay on the
-              hub.
+              Agents use shared metadata and any repository files selected for a task. Integration
+              credentials stay on the hub.
             </p>
           </div>
         </div>
@@ -417,7 +432,8 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
               )}
               {x.Callback && (
                 <div className="text-sm">
-                  Callback URL<code className="mt-1 block rounded-md bg-muted p-3">{x.Callback}</code>
+                  Callback URL
+                  <code className="mt-1 block rounded-md bg-muted p-3">{x.Callback}</code>
                 </div>
               )}
               <p className="text-sm">
@@ -425,7 +441,8 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
                   "You can add up to 10 file links after sign-in. Agents start with no access."
                 ) : (
                   <>
-                    After authentication, choose the {p.plural} to share. Agents start with no access.
+                    After authentication, choose the {p.plural} to share. Agents start with no
+                    access.
                   </>
                 )}
               </p>
@@ -577,16 +594,23 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
                 />
               )}
               <div className={between}>
-                <span className="text-sm font-medium">{selected.length} selected · Read metadata</span>
+                <span className="text-sm font-medium">
+                  {selected.length} selected ·{" "}
+                  {["github", "gitlab"].includes(x.Provider) ? "Read access" : "Read metadata"}
+                </span>
               </div>
               {x.Provider !== "figma" && (
                 <p className="text-sm">
                   {x.Provider === "infisical"
                     ? "Secret values stay in Infisical."
-                    : "Only names and group metadata are shared with development agents."}
+                    : ["github", "gitlab"].includes(x.Provider)
+                      ? "Agents receive metadata. A task can also share selected source files with its runner and models."
+                      : "Only names and group metadata are shared with development agents."}
                 </p>
               )}
-              {selected.length > 100 && <Tag v="warning">Select up to 100 resources per provider.</Tag>}
+              {selected.length > 100 && (
+                <Tag v="warning">Select up to 100 resources per provider.</Tag>
+              )}
               <div className={between}>
                 <Button
                   variant="ghost"
@@ -617,7 +641,9 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
                 {selected.length
                   ? x.Provider === "figma"
                     ? "Agents can read these file and folder names. Design content stays in Figma."
-                    : "Agents can read metadata only."
+                    : ["github", "gitlab"].includes(x.Provider)
+                      ? "Agents receive metadata. A task can also share selected source files with its runner and models."
+                      : "Agents can read metadata only."
                   : "All agent access to this product will be removed."}
               </p>
               {!!selected.length && (
@@ -641,8 +667,8 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
                 />
               )}
               <p className="text-sm">
-                cude enforces this selection locally. The provider grant can be broader. Resource names
-                can reach your configured AI models. Future resources are excluded.
+                cude enforces this selection locally. The provider grant can be broader. Resource
+                names can reach your configured AI models. Future resources are excluded.
               </p>
               <div className={between}>
                 <Button variant="outline" onClick={() => show({ ...sheet, stage: "select" })}>
@@ -685,7 +711,7 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
           {stage === "disconnect" && (
             <>
               <p>
-                New tasks will no longer receive this metadata. Existing drafts and prior results will
+                New tasks will lose access to this resource. Existing drafts and prior results will
                 remain.
               </p>
               <div className={between}>

@@ -41,8 +41,11 @@ var invalidChange = errors.New("Choose a shared repository, target branch and a 
 const maxChanges = 20
 
 func validChangeRef(ch ChangeRef) bool {
-	ref := ch.Branch
-	if ch.Number < 1 || ch.Number > 2147483647 || !repositoryID.MatchString(ch.Repository) ||
+	return ch.Number > 0 && ch.Number <= 2147483647 && validRepositoryBranch(ch.Repository, ch.Branch)
+}
+
+func validRepositoryBranch(key, ref string) bool {
+	if !repositoryID.MatchString(key) ||
 		!validText(ref, 240) || ref == "@" || ref == "HEAD" || strings.HasPrefix(ref, "-") ||
 		strings.HasSuffix(ref, ".") || strings.ContainsAny(ref, " ~^:?*[\\") ||
 		strings.Contains(ref, "..") || strings.Contains(ref, "@{") ||

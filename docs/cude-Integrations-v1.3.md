@@ -1,4 +1,4 @@
-# cude 0.11.0-preview.1 · Organization integrations and development pipelines
+# cude 0.12.0-preview.1 · Organization integrations and development pipelines
 
 **Operator guide · v1.3 · 17 December 2026**
 
@@ -23,7 +23,7 @@ Docker defaults to `http://127.0.0.1:7411` in this preview. Native mode uses `ht
 
 ### GitHub
 
-Create a [GitHub App](https://github.com/settings/apps) with read-only repository Metadata permission. For merge verification, also grant read-only Pull requests permission. Leave unrelated permissions off. Disable webhooks for this integration. Configure the user authorization callback at `/oauth/github/callback` and install the app on selected repositories. The organization's owner may need to approve installation.
+Create a [GitHub App](https://github.com/settings/apps) with read-only repository Metadata permission. For merge verification, also grant read-only Pull requests permission. For repository tasks, add read-only Contents and approve the permission change for the installation. See [branches](https://docs.github.com/en/rest/branches/branches), [trees](https://docs.github.com/en/rest/git/trees) and [blobs](https://docs.github.com/en/rest/git/blobs). Leave unrelated permissions off. Disable webhooks for this integration. Configure the user authorization callback at `/oauth/github/callback` and install the app on selected repositories. The organization's owner may need to approve installation.
 
 Configure `CUDE_GITHUB_CLIENT_ID` and `CUDE_GITHUB_CLIENT_SECRET`. Use the client ID from the app registration. cude uses a user authorization code with S256 PKCE and requests `offline_access` for renewable access. It lists installations and repositories available to both the user and that installation. The owner picker can include individual accounts as well as organizations. No classic `repo` scope, installation private key or Actions permission is needed.
 
@@ -31,7 +31,7 @@ Configure `CUDE_GITHUB_CLIENT_ID` and `CUDE_GITHUB_CLIENT_SECRET`. Use the clien
 
 ### GitLab.com
 
-Register a non-confidential OAuth application. Add `/oauth/gitlab/callback` and select `read_api`. Set `CUDE_GITLAB_CLIENT_ID` to its application ID. This client uses authorization code with S256 PKCE and no client secret. The read grant can cover more resources than the owner selects. cude lists member projects and groups them by namespace path, preserving nested subgroups. Self-managed GitLab hosts are outside this connector.
+Register a non-confidential OAuth application. Add `/oauth/gitlab/callback` and select `read_api`. Set `CUDE_GITLAB_CLIENT_ID` to its application ID. This client uses authorization code with S256 PKCE and no client secret. The read grant can cover more resources than the owner selects. cude lists member projects and groups them by namespace path, preserving nested subgroups. Repository tasks use the [branch](https://docs.gitlab.com/api/branches/) and [repository file](https://docs.gitlab.com/api/repository_files/) endpoints. Self-managed GitLab hosts are outside this connector.
 
 [Applications and scopes](https://docs.gitlab.com/integration/oauth_provider/) · [PKCE flow](https://docs.gitlab.com/api/oauth2/) · [Project listing](https://docs.gitlab.com/api/projects/)
 
@@ -70,7 +70,7 @@ Create a machine identity, enable Universal Auth and give it metadata visibility
 
 ## Development workflows
 
-Use **Workflows** to choose a template or create an ordered list of analysis, drafting and review steps. Each step has its own output, assigned agent and priority condition. Every workflow includes an unconditional draft. A human accepts task suggestions, requests changes and decides whether to save the resulting module locally.
+Use **Workflows** to choose a template or create an ordered list of analysis, drafting and review steps. Each step has its own output, assigned agent and priority condition. Every workflow includes an unconditional draft. A human accepts task suggestions, requests changes and decides whether to save the resulting module or patch locally.
 
 Projects retain a workflow revision until an operator selects **Apply workflow**. Global agent specs, assignments and per-machine model order remain separate. The runner can switch on a recognized quota error and resume incomplete work. The task detail shows agent names, spec revisions and model output. Each runner processes one job at a time. Figma files contribute design metadata. They do not increase repository counts or trigger an infrastructure recommendation.
 
@@ -78,9 +78,9 @@ Projects retain a workflow revision until an operator selects **Apply workflow**
 
 - Provider access tokens and refresh tokens stay on the hub. An encrypted AES-GCM file and its separate random key file live on the **same private volume**. Treat volume access and backups as sensitive. The key protects a copied ciphertext file alone. It does not protect against a compromised host. Client registration secrets remain in the hub environment. Avoid printing Compose configuration or sharing diagnostic dumps.
 - cude checks a short-lived state, a browser-bound HttpOnly cookie and a code verifier on OAuth callbacks. It rejects replay and configuration changes during consent. The client follows no provider redirects during server-side API requests. Resource requests use GET. The only provider POST requests are authentication exchanges. One connection per product is supported.
-- The owner can inspect discovered metadata before sharing it. Agents receive only selected metadata, including provider, resource key, group and name. These fields can reach the configured model providers. Connected projects keep a subset of organization references. Other projects can receive the current organization selection. No repository checkout, source file reading through the integration, secret retrieval or writing back to providers is included.
+- The owner can inspect discovered metadata before sharing it. By default, agents receive selected metadata, including provider, resource key, group and name. These fields can reach the configured model providers. Connected projects keep a subset of organization references. Other projects can receive the current organization selection. Any member can explicitly select GitHub or GitLab source files for a [repository task](operator.md#repository-workspaces). These files can reach the assigned models and fallbacks. Review existing access before upgrading. No secret retrieval or provider writes are supported.
 - The inventory is a snapshot. Refresh it in **Manage**. The hub excludes stale connections after 24 hours or a failed refresh. It renews expiring credentials on refresh when supported. Renamed or missing resources lose selection. A fresh sign-in resets the selection. Disconnect removes credentials from cude. Revoke independent provider-side grants in the provider console. To retire an Infisical identity, also remove its configuration from the hub.
-- Previously delivered names may remain in project evidence, prompts or past drafts. Disconnecting cannot recall information already delivered. An access change invalidates pending metadata-bearing commands before the next runner poll. Submit the task again if the machine has not received it yet.
+- Previously delivered names and source excerpts may remain in project evidence, prompts or past drafts. Disconnecting cannot recall information already delivered. An access change invalidates pending metadata-bearing commands before the next runner poll. Submit the task again if the machine has not received it yet.
 - Figma accepts ten files. Each other provider supports up to 100 selected resources. Paginated listings have a ten-page cap and a request-time budget. A partial response is labeled. Refresh does not preserve missing items. The CLI's optional **Explore locally** path still supports its own read-only local probes. **Ready to Use** provisions a local starter.
 - This is a developer preview for a single trusted owner and trusted machines. Separate unrelated organizations into different hubs and volumes. No live provider account, customer data or production credentials are included.
 

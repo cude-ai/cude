@@ -36,6 +36,19 @@ func (s State) readOnlyProject() bool {
 
 // Apply the same restrictions to a submitted command and to its execution.
 func (s State) validateProjectAction(a Action) error {
+	if a.Op == "task" || a.Op == "accept" {
+		for _, t := range s.Tasks {
+			if t.ID != a.TaskID {
+				continue
+			}
+			if a.Op == "task" && t.Status == "waiting" && (t.Workspace != nil) != (a.Checkout != nil) {
+				return movedCheckout
+			}
+			if a.Op == "accept" && (!t.matchesReview(a.DraftRevision) || t.Workspace != nil && !s.SupportsWorkspaces) {
+				return versionConflict
+			}
+		}
+	}
 	if projectChange(a.Op) {
 		if !s.SupportsProjectStatus {
 			return errors.New("Update Cude Runner to manage project status.")

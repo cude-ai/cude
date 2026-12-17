@@ -160,7 +160,7 @@ export function WorkspaceShell({
       <div>
         <Tag v="neutral">Design review</Tag>
       </div>
-      <span>DR-16 / v1.1 · {width} px</span>
+      <span>DR-17 / v1.0 · {width} px</span>
       <span>Offline preview · cude.ai</span>
     </div>
   ) : (
@@ -266,7 +266,7 @@ export function WorkspaceShell({
                   page === "settings" ||
                   page === "activities") && (
                   <span className="truncate text-[11px] text-muted-foreground">
-                    DR-16 v1.1 / {width}px
+                    DR-17 v1.0 / {width}px
                   </span>
                 )}
             </span>
@@ -274,7 +274,7 @@ export function WorkspaceShell({
               <>
                 <button
                   type="button"
-                  className="hidden font-medium text-muted-foreground hover:text-foreground sm:inline"
+                  className="hidden shrink-0 font-medium whitespace-nowrap text-muted-foreground hover:text-foreground sm:inline"
                   onClick={() => navigate(active)}
                 >
                   {label}
@@ -291,10 +291,10 @@ export function WorkspaceShell({
               <>
                 {slim && (
                   <span className="hidden text-xs text-muted-foreground lg:block">
-                    DR-16 / v1.1 · {width} px / Offline review
+                    DR-17 / v1.0 · {width} px / Offline review
                   </span>
                 )}
-                <span className="hidden text-sm text-muted-foreground md:block">Preview state</span>
+                <span className="hidden text-sm text-muted-foreground xl:block">Preview state</span>
                 <div className="w-[6.6rem] sm:w-36">
                   <NativeSelect
                     aria-label="Preview state"
@@ -346,7 +346,7 @@ export function WorkspaceShell({
         </main>
         {__PREVIEW__ && (
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4 text-xs text-muted-foreground lg:hidden">
-            <span>DR-16 / v1.1 · {width} px</span>
+            <span>DR-17 / v1.0 · {width} px</span>
             <span>Offline design review · cude.ai</span>
           </footer>
         )}

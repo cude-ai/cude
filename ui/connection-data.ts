@@ -6,9 +6,9 @@ export const products = {
     plural: "repositories",
     method: "GitHub App · OAuth",
     detail:
-      "Authorize your installed GitHub App. Only repositories accessible to both the app and your account appear. The app needs read-only Metadata access.",
+      "Authorize your installed GitHub App. Only repositories accessible to both the app and your account appear. Use read-only Metadata for discovery, Pull requests for merge checks and Contents for repository files.",
     setup:
-      "Register a GitHub App with Metadata read-only. Add the user authorization callback, disable webhooks and install it on selected repositories. Use the app client ID and secret.",
+      "Register a GitHub App with read-only Metadata. Add read-only Pull requests for merge checks and Contents for task source files. Add the user authorization callback, disable webhooks and install it on selected repositories. Use the app client ID and secret.",
     url: "https://github.com/settings/apps",
   },
   gitlab: {

@@ -58,7 +58,9 @@ export type TaskTurn = {
   Engine: string
   Model: string
 }
+export type Checkout = { Repository: string; Branch: string; Paths: string[] }
 export type Task = Idea & {
+  Workspace?: Checkout & { Label: string; Commit: string; Revision: string; Changed: string[] }
   Conversation?: TaskTurn[]
   EarlierTurns?: boolean
   ID: string
@@ -117,6 +119,7 @@ export type State = {
   SupportsIntegrations?: boolean
   SupportsConversation?: boolean
   SupportsFeatures?: boolean
+  SupportsWorkspaces?: boolean
   SupportsProjectStatus?: boolean
   BusyProjectID?: string
   SupportsWorkflows?: boolean
@@ -131,6 +134,8 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  Checkout?: Checkout
+  DraftRevision?: string
   Draft?: FeatureDraft
   FeatureID?: string
   ChangeIndex?: number
