@@ -280,6 +280,12 @@ esac
             query, records = check_directory(machine_id, second_id)
             catalog = check_parallel(machine_id, second_id)
             records = api("records", **query)
+            metrics = api("metrics", **query)
+            assert metrics["Last"] == records["Entries"][0]["Revision"] and metrics["Runs"] == 1
+            assert 0 <= metrics["Utilization"] <= 100 and metrics["MergeSeconds"] is None
+            assert "Actor" not in metrics and "Tasks" not in metrics
+            reject("metrics", secrets.token_hex(32), **query)
+            print("PASS project metrics, measured occupancy and missing durations")
         else:
             print("SKIP organization directory test requires Node.js 22+ on the host")
         for p in [first, second]:
@@ -294,9 +300,11 @@ esac
         assert len(restored["Machines"]) == 2 and not any(m["Online"] for m in restored["Machines"])
         if node:
             assert api("records", **query) == records
+            assert api("metrics", **query) == metrics
         reconnected = join(path, "first", pair=False)
         if node:
             assert api("records", **query) == records
+            assert api("metrics", **query) == metrics
             print("PASS offline history and duplicate-free reconnection after upgrade")
         assert api("revoke", Machine=machine_id)
         assert reconnected.wait(timeout=10) != 0

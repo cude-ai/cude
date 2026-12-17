@@ -89,7 +89,7 @@ export function SignIn({ result, onPreview }: { result: string | null; onPreview
             Try again
           </Button>
         )}
-        {__PREVIEW__ && <p className="text-xs">DR-22 v1.0 / {innerWidth}px / Offline preview</p>}
+        {__PREVIEW__ && <p className="text-xs">DR-23 v1.0 / {innerWidth}px / Offline preview</p>}
       </section>
     </main>
   )

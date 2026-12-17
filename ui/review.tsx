@@ -28,6 +28,7 @@ const pages = [
   ["Approvals", "page=tasks&project=sample~demo-01&panel=approvals"],
   ["History", "page=tasks&project=sample~demo-01&panel=history&runner=offline"],
   ["Knowledge", "page=tasks&project=sample~demo-01&panel=knowledge"],
+  ["Metrics", "page=tasks&project=sample~demo-01&panel=metrics&runner=offline"],
 ] as const
 function Viewport({ page, width, height }: { page: string; width: number; height: number }) {
   const box = useRef<HTMLDivElement>(null)
@@ -65,12 +66,12 @@ function Viewport({ page, width, height }: { page: string; width: number; height
   )
 }
 function Review() {
-  const [selected, select] = useState(pages.findIndex(([title]) => title === "Knowledge"))
+  const [selected, select] = useState(pages.findIndex(([title]) => title === "Metrics"))
   return (
     <main className="mx-auto grid min-w-0 max-w-[121rem] gap-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1>cude · DR-22 / v1.0</h1>
+          <h1>cude · DR-23 / v1.0</h1>
           <Tag v="neutral">Design review</Tag>
         </div>
         <nav className="flex flex-wrap gap-1" aria-label="Review pages">

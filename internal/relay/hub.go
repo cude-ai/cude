@@ -262,7 +262,7 @@ func (h *hub) handler() http.Handler {
 			return true
 		}
 		switch r.URL.Path {
-		case "/api/records":
+		case "/api/records", "/api/metrics":
 			h.history(w, r, decoder)
 		case "/api/settings":
 			h.access.settings(w, r, person, decoder)

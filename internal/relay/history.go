@@ -42,6 +42,21 @@ func (h *hub) history(w http.ResponseWriter, r *http.Request, d *json.Decoder) {
 		w.WriteHeader(404)
 		return
 	}
+	if r.URL.Path == "/api/metrics" {
+		if q.Before != 0 || q.Revision != 0 {
+			w.WriteHeader(400)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		defer cancel()
+		data, err := h.records.metrics(ctx, head)
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		json.NewEncoder(w).Encode(data)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	if q.Revision == 0 {
