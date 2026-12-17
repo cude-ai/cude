@@ -28,8 +28,8 @@ def compose(*args):
     return subprocess.check_output(["docker", "compose", *args], cwd=ROOT, env=env, text=True)
 
 
-def start():
-    output = subprocess.check_output([str(path / "bin" / "cude"), "hub", "install", "--source", str(ROOT)], env=env, cwd=ROOT, text=True)
+def start(operation="install"):
+    output = subprocess.check_output([str(path / "bin" / "cude"), "hub", operation, "--source", str(ROOT)], env=env, cwd=ROOT, text=True)
     key = output.split(base + "/#")[-1].strip()
     assert len(key) == 64 and key not in compose("logs", "hub")
     return key
@@ -220,7 +220,7 @@ esac
             assert p.wait(timeout=8) == 0
         old_admin = admin
         compose("down")
-        admin = start()
+        admin = start("update")
         reject("workspace", old_admin)
         restored = api("workspace")
         assert restored["Catalog"] == catalog
@@ -230,7 +230,7 @@ esac
         assert reconnected.wait(timeout=10) != 0
         remaining = api("workspace")["Machines"]
         assert len(remaining) == 1 and remaining[0]["State"]["Name"] == "second"
-        print("PASS volume persistence, rotated admin link, reconnect and selective revocation")
+        print("PASS CLI upgrade, volume persistence, rotated admin link, reconnect and selective revocation")
 finally:
     for proc in runners:
         if proc.poll() is None:
