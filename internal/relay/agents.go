@@ -225,6 +225,10 @@ func requiredRoles(s State, a Action) []string {
 	switch a.Op {
 	case "askTask":
 		return []string{a.Recipient}
+	case "scanProfile":
+		if a.Profile != nil && a.Profile.WithQA {
+			return []string{qaRole}
+		}
 	case "planTasks":
 		return []string{"Product Owner"}
 	case "task":

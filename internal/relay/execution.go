@@ -98,6 +98,9 @@ func (r *runner) beginExecution(a Action) (*execution, error) {
 		dir:  filepath.Join(r.o.Dir, "jobs", "run-"+id),
 		path: filepath.Join(root, id+".json"),
 	}
+	if a.Op == "scanProfile" && a.Profile != nil && a.Snapshot != nil {
+		x.Repository, x.Base, x.Workspace = a.Profile.Repository, a.Snapshot.Commit, "inventory"
+	}
 	if a.Checkout != nil && a.Snapshot != nil && repositoryID.MatchString(a.Checkout.Repository) && revisionID.MatchString(a.Snapshot.Commit) {
 		x.Repository, x.Base, x.Workspace = a.Checkout.Repository, a.Snapshot.Commit, "snapshot"
 		if r.o.WorktreeRepos[x.Repository] != "" {

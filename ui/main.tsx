@@ -41,6 +41,7 @@ import { Approvals } from "./approvals"
 import { Executions } from "./executions"
 import { Metrics } from "./metrics"
 import { ProjectHistory } from "./project-history"
+import { CheckProfiles } from "./check-profiles"
 import { Verification } from "./verification"
 import { Features } from "./features"
 import { TaskWorkspace } from "./task-workspace"
@@ -117,6 +118,7 @@ type ProjectSection =
   | "executions"
   | "metrics"
   | "history"
+  | "profiles"
   | "verification"
   | "features"
   | "tasks"
@@ -125,6 +127,7 @@ type ProjectSection =
   | "team"
 type Route = {
   flows?: WorkflowPage
+  repository?: string
   run?: string
   before?: string
   revision?: number
@@ -189,6 +192,8 @@ function readRoute(): Route {
   const id = q.get("project") || q.get("machine") || ""
   if (page === "tasks") {
     const section = q.get("panel")
+    if (section === "profiles")
+      return { page, id, section, repository: q.get("repository") || undefined }
     if (section === "executions")
       return {
         page,
@@ -227,6 +232,7 @@ function remember(route: Route, replace = false) {
   const query = routeParams()
   for (const k of [
     "project",
+    "repository",
     "revision",
     "run",
     "before",
@@ -261,6 +267,7 @@ function remember(route: Route, replace = false) {
       )
     )
       query.delete(name)
+  if (route.repository) query.set("repository", route.repository)
   if (route.revision) query.set("revision", String(route.revision))
   if (route.feature) query.set("feature", route.feature)
   if (route.task) query.set("task", route.task)
@@ -741,12 +748,14 @@ function App() {
           route.section === "metrics" ||
           route.section === "knowledge" ||
           route.section === "approvals" ||
+          route.section === "profiles" ||
           route.section === "verification" ||
           route.section === "history") &&
         route.id === "sample~demo-01" &&
         scene !== "new"
       ) {
         if (scene === "empty" && next.Plan && route.section !== "history") {
+          next.Plan.Profiles = {}
           next.Plan.Knowledge = []
           next.Plan.Features = []
           if (route.section === "verification" || route.section === "approvals") next.Tasks = []
@@ -938,6 +947,7 @@ function App() {
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [
+    route.repository,
     route.run,
     route.before,
     route.feature,
@@ -1232,6 +1242,7 @@ function App() {
                               { id: "approvals", label: "Approvals" },
                               { id: "knowledge", label: "Knowledge" },
                               { id: "verification", label: "Verification" },
+                              { id: "profiles", label: "Check profiles" },
                               { id: "executions", label: "Executions" },
                               { id: "metrics", label: "Metrics" },
                               { id: "history", label: "History" },
@@ -1337,6 +1348,24 @@ function App() {
                         remember(target)
                         setRoute(target)
                       }}
+                    />
+                  ) : page === "tasks" && s.Plan && route.section === "profiles" ? (
+                    <CheckProfiles
+                      key={s.ID + "~" + s.Current.ID}
+                      s={s}
+                      stale={stale}
+                      locked={locked || readOnly}
+                      admin={viewer?.Role === "Admin"}
+                      resources={resourcesFor(connections)}
+                      repository={route.repository}
+                      select={(repository) => {
+                        const next = { ...route, repository }
+                        remember(next)
+                        setRoute(next)
+                      }}
+                      dispatch={async (a) =>
+                        !!owner && !!current?.active && !readOnly && perform(owner, a)
+                      }
                     />
                   ) : page === "tasks" && s.Plan && route.section === "verification" ? (
                     <Verification

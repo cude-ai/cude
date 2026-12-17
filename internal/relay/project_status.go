@@ -36,6 +36,9 @@ func (s State) readOnlyProject() bool {
 
 // Apply the same restrictions to a submitted command and to its execution.
 func (s State) validateProjectAction(a Action) error {
+	if profileAction(a.Op) || a.Profile != nil {
+		return s.validateProfile(a)
+	}
 	if a.Op == "knowledge" || a.Note != nil {
 		if a.Op != "knowledge" || a.Note == nil || !s.SupportsKnowledge || s.Phase != "active" || s.Plan == nil || s.Plan.ID != a.PlanID || s.Current.ID != a.PlanID || s.readOnlyProject() {
 			return versionConflict

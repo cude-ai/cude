@@ -67,7 +67,7 @@ func (q executionQuery) accepts(x executionRecord) bool {
 	if x.Runner != q.Machine || x.Project != q.Project || !executionFile.MatchString(x.ID+".json") ||
 		q.Run != "" && x.ID != q.Run || q.Before != "" && x.ID >= q.Before ||
 		x.Started.IsZero() || !validCleanup(x.Cleanup) || !validOutcome(x.Outcome) ||
-		x.Task != "" && !flowKey.MatchString(x.Task) || !slices.Contains([]string{"task", "planTasks", "askTask"}, x.Operation) ||
+		x.Task != "" && !flowKey.MatchString(x.Task) || !slices.Contains([]string{"task", "planTasks", "askTask", "scanProfile"}, x.Operation) ||
 		x.Bytes != nil && *x.Bytes < 0 || x.Attempts == nil || len(x.Attempts) > 256 {
 		return false
 	}
@@ -76,7 +76,7 @@ func (q executionQuery) accepts(x executionRecord) bool {
 		if x.Repository != "" || x.Base != "" {
 			return false
 		}
-	case "snapshot", "worktree":
+	case "snapshot", "worktree", "inventory":
 		if !repositoryID.MatchString(x.Repository) || !revisionID.MatchString(x.Base) {
 			return false
 		}

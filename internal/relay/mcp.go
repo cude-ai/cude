@@ -164,6 +164,13 @@ func taskRow(task Task) fields {
 	return fields{"id": task.ID, "title": task.Title, "status": task.Status, "priority": task.Priority, "output": task.Output, "dependsOn": task.DependsOn, "check": task.Check, "approvedRevision": task.ApprovedRevision, "draftRevision": task.DraftRevision, "inputs": task.Inputs}
 }
 func (t mcpTools) addReads() {
+	tool(t, "verification_profiles", "List repository profiles, pinned commits, QA advice and owner settings. Profiles are plans and contain no pass evidence.", true, func(_ context.Context, q boardInput) (any, error) {
+		s, err := t.board(q)
+		if err != nil {
+			return nil, err
+		}
+		return fields{"supported": s.SupportsProfiles, "version": s.Version, "profiles": s.Plan.Profiles}, nil
+	})
 	h := t.h
 	tool(t, "machines", "List Runner IDs, current project, version, availability, pending actions and catalog version. Poll after submitting work.", true, func(_ context.Context, _ noInput) (any, error) {
 		h.mu.Lock()

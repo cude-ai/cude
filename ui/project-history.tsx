@@ -49,6 +49,8 @@ const labels: Record<string, string> = {
   authorizeMerge: "Merge authorization recorded",
   reviewHeads: "Request revisions checked",
   verification: "Verification policy changed",
+  scanProfile: "Repository checks discovered",
+  saveProfile: "Verification rules saved",
   accept: "Draft approved",
   reject: "Changes requested",
   task: "Agent run recorded",

@@ -391,7 +391,8 @@ async function test(offline, width, theme, entry = "machine") {
       }
       await press("New agent")
       assert(!dialog().textContent.includes("Workflow role"))
-      assert.equal(byLabel("Agent template").options.length, 5)
+      assert.equal(byLabel("Agent template").options.length, 6)
+      assert(Array.from(byLabel("Agent template").options).some((o) => o.value === "qa-agent"))
       await change(byLabel("Agent template"), "architect")
       await type(dialog().querySelector("input"), "Accessibility consultant")
       await press("Create agent")

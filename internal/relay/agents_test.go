@@ -79,7 +79,7 @@ func TestGlobalSpecIsSharedAndMachineModelsAreIndependent(t *testing.T) {
 	}
 	delete(h.machines, "east")
 	applyChange(t, h, AgentChange{Op: "unassign", AgentID: spec.ID, Machine: "east"})
-	if len(h.catalog.Assignments) != 1 || h.catalog.Assignments[0].Machine != "west" || len(h.catalog.Agents) != 4 {
+	if len(h.catalog.Assignments) != 1 || h.catalog.Assignments[0].Machine != "west" || len(h.catalog.Agents) != 5 {
 		t.Fatal("Unassign affected another machine or a global spec")
 	}
 }

@@ -125,6 +125,7 @@ export type Note = {
   Revision: number
 }
 export type Plan = {
+  Profiles?: Record<string, CheckProfile>
   Knowledge?: Note[]
   Acceptance?: Acceptance
   Verification?: VerificationMode
@@ -147,6 +148,7 @@ export type Machine = {
   State: State
 }
 export type State = {
+  SupportsProfiles?: boolean
   ShareExecutions?: boolean
   SupportsKnowledge?: boolean
   SupportsDecisions?: boolean
@@ -191,6 +193,13 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  Profile?: {
+    Repository: string
+    Branch: string
+    Revision: number
+    WithQA: boolean
+    Policy?: CheckPolicy
+  }
   Note?: Note
   Manifest?: string
   DependsOn?: string[]
@@ -300,3 +309,32 @@ export type TeamChange = {
 }
 export type Binding = Assignment & { Spec: AgentSpec }
 export type CatalogSave = (change: Change) => Promise<AgentCatalog>
+export type CheckStep = {
+  Name: string
+  Directory: string
+  Command: string
+  Args: string[] | null
+  Required: boolean
+}
+export type CheckPolicy = {
+  Regression: "all-pass" | "no-new-regressions"
+  MinimumCoverage: number
+  Steps: CheckStep[]
+}
+export type CheckProfile = {
+  Revision: number
+  Branch: string
+  Commit: string
+  Fingerprint: string
+  Tools: string[]
+  Tests: number
+  Suggested: CheckStep[]
+  Advice?: {
+    Agent: string
+    Model: string
+    SpecRevision: number
+    Strategy: string
+    Additional: CheckStep[]
+  }
+  Policy?: CheckPolicy
+}

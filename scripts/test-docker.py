@@ -373,7 +373,7 @@ esac
         assert first_state["Auth"]["codex"]["Value"] == "ok"
         assert first_state["SupportsIntegrations"]
         catalog = api("workspace")["Catalog"]
-        assert len(catalog["Agents"]) == 4 and len(catalog["Workflows"]) == 3
+        assert len(catalog["Agents"]) == 5 and len(catalog["Workflows"]) == 3
         assert all("Role" not in a for a in catalog["Agents"])
         catalog = api("agents", Op="create", Version=catalog["Version"], Spec={
             "Name": "UX Engineer", "Purpose": "Improve accessibility", "Instructions": "Check contrast", "Output": "Report"})

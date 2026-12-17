@@ -18,12 +18,12 @@ The client discovers typed arguments with `tools/list`. Prefix each name below w
 | Level | Purpose | Additional tools |
 | --- | --- | --- |
 | Read only | Discover the organization | `machines`, `models`, `projects`, `plan`, `agents`, `integrations`, `activities` |
-| Read only | Review work and track progress | `team`, `tasks`, `task`, `features`, `verification`, [`git_plan`](git-planning.md), `approvals`, `knowledge`, `history`, `metrics` |
+| Read only | Review work and track progress | `team`, `tasks`, `task`, `features`, `verification`, [`verification_profiles`](check-profiles.md), [`git_plan`](git-planning.md), `approvals`, `knowledge`, `history`, `metrics` |
 | Development | Manage work | `open_project`, `add_task`, `edit_task`, `suggest_tasks`, `resolve_suggestion`, `request_changes`, `save_feature`, `check_requests`, `set_workflow` |
-| Development | Work with a Runner | `run_task`, `ask_agent`, `stop_job`, `next_model`, `refresh_auth` |
+| Development | Work with a Runner | `run_task`, `ask_agent`, [`discover_checks`](check-profiles.md), `stop_job`, `next_model`, `refresh_auth` |
 | Management (Admin only) | Verify a provisioned sandbox bot with an approved plan fingerprint | [`git_preflight`](bot-preflight.md) |
 | Management (Admin only) | Inspect a sandbox task branch and its review request against the Runner receipt | [`git_status`](bot-preflight.md#inspect-an-interrupted-operation) |
-| Management (Admin only) | Configure projects and machines | `plan_project`, `install_project`, `project_status`, `save_reference`, `project_policy`, `manage_cli` |
+| Management (Admin only) | Configure projects and machines | `plan_project`, `install_project`, `project_status`, `save_reference`, `project_policy`, [`save_verification_profile`](check-profiles.md), `manage_cli` |
 | Management (Admin only) | Configure agents and teams | `save_agent`, `assign_agent`, `save_workflow`, `set_team` |
 
 Approving drafts, authorizing merges and confirming completion stay in the dashboard. Account access, integration grants, CLI subscription login and token administration stay with their respective owners. MCP does not provide a shell, a general HTTP tool, a credential export, a push or merge command, or downstream pipeline and deployment operations. Development can consume model quota and submit selected source to configured models. Management can change shared instructions and install supported tools. Only delegate it to a trusted administrator client.

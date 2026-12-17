@@ -418,7 +418,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if (gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+		if (a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -431,7 +431,13 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if a.Checkout != nil {
+		if profileAction(a.Op) {
+			if err := h.prepareProfile(r.Context(), &a); err != nil {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+		} else if a.Checkout != nil {
 			if err := h.prepareCheckout(r.Context(), &a); err != nil {
 				w.WriteHeader(409)
 				out.Encode(map[string]string{"Error": err.Error()})

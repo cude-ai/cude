@@ -36,7 +36,8 @@ type recordHead struct {
 	Project  Project
 }
 type recordChange struct {
-	GitSetting        string `json:",omitempty"`
+	Profile           *profileGrant `json:",omitempty"`
+	GitSetting        string        `json:",omitempty"`
 	Generation        int64
 	StartedAt         *time.Time
 	FinishedAt        *time.Time
@@ -213,14 +214,17 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 		if err != nil {
 			return head, err
 		}
-		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) {
+		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) || !old.Board.permitsProfiles(b, change) {
 			return head, recordConflict
 		}
+	}
+	if current == 0 && len(b.Plan.Profiles) > 0 && change.Operation != "import" {
+		return head, recordConflict
 	}
 	if current == 0 && (b.Plan.Branching != "" || b.Plan.MergeAuthority != "") {
 		return head, recordConflict
 	}
-	if change.Operation == "task" {
+	if change.Operation == "task" || change.Operation == "scanProfile" {
 		if err := s.finishSlot(ctx, tx, machine, head.ID, &change); err != nil {
 			return head, err
 		}
@@ -300,6 +304,28 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 		}
 		p.Change.GitSetting = a.Choice
 	}
+	if profileAction(a.Op) {
+		if p.Base == 0 || m.State.validateProfile(*a) != nil {
+			return versionConflict
+		}
+		q := a.Profile
+		grant := &profileGrant{Repository: q.Repository, Branch: q.Branch, WithQA: q.WithQA}
+		if a.Op == "saveProfile" {
+			if actor.Role != adminRole {
+				return versionConflict
+			}
+			grant.PolicyHash = digest(encoded(q.Policy))
+		} else {
+			if a.Snapshot == nil || !revisionID.MatchString(a.Snapshot.Commit) {
+				return versionConflict
+			}
+			grant.Commit = a.Snapshot.Commit
+			if err := s.reserveSlot(ctx, m.State.ID, id, &p.Change); err != nil {
+				return err
+			}
+		}
+		p.Change.Profile = grant
+	}
 	if a.Op == "task" {
 		if p.Base == 0 || m.State.Current.ID != a.PlanID || a.TaskID == "" {
 			return versionConflict
@@ -325,7 +351,7 @@ func validateBoard(b board) error {
 	if b.Plan == nil || !repoSegment.MatchString(b.Project.ID) || b.Plan.ID != b.Project.ID || b.Project.Name == "" || len(b.Tasks) > 30 || len(b.Plan.Features) > 100 {
 		return recordInvalid
 	}
-	if !b.Plan.validGitPolicy() || validateGraph(b.Tasks) != nil || !b.validKnowledge() {
+	if !b.Plan.validProfiles() || !b.Plan.validGitPolicy() || validateGraph(b.Tasks) != nil || !b.validKnowledge() {
 		return recordInvalid
 	}
 	tasks := map[string]bool{}

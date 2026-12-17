@@ -29,28 +29,9 @@ func (o *options) addWorktreeRepo(raw string) error {
 // Keep the worktree registration and index in a private bare repository.
 // The original clone contributes objects only, including for a dirty checkout.
 func (x *execution) prepareWorktree(ctx context.Context, clone string, t *Task, src *SourceSnapshot) error {
-	_, db, e := cloneObjects(clone)
+	g, e := x.borrowObjects(ctx, clone, src.Commit)
 	if e != nil {
-		return errWorktree
-	}
-	bin, e := exec.LookPath("git")
-	if e != nil || !filepath.IsAbs(bin) {
-		return errWorktree
-	}
-	repo := filepath.Join(x.dir, "source.git")
-	if os.Mkdir(repo, 0700) != nil {
-		return errWorktree
-	}
-	g := bundleGit{ctx: ctx, bin: bin, root: repo}
-	format := "sha1"
-	if len(src.Commit) == 64 {
-		format = "sha256"
-	}
-	if _, e = g.run("", "init", "--bare", "--template=", "--object-format="+format, "."); e != nil {
-		return errWorktree
-	}
-	if writePrivate(filepath.Join(repo, "objects", "info", "alternates"), []byte(db+"\n")) != nil {
-		return errWorktree
+		return e
 	}
 	p := gitProposal{Base: src.Commit}
 	local, modes, e := g.snapshot(p, *t)
@@ -112,4 +93,37 @@ func (x *execution) setModes() error {
 		}
 	}
 	return nil
+}
+
+func (x *execution) borrowObjects(ctx context.Context, clone, commit string) (bundleGit, error) {
+	if clone == "" || !revisionID.MatchString(commit) {
+		return bundleGit{}, errWorktree
+	}
+	_, db, e := cloneObjects(clone)
+	if e != nil {
+		return bundleGit{}, errWorktree
+	}
+	bin, e := exec.LookPath("git")
+	if e != nil || !filepath.IsAbs(bin) {
+		return bundleGit{}, errWorktree
+	}
+	repo := filepath.Join(x.dir, "source.git")
+	if os.Mkdir(repo, 0700) != nil {
+		return bundleGit{}, errWorktree
+	}
+	g := bundleGit{ctx: ctx, bin: bin, root: repo}
+	format := "sha1"
+	if len(commit) == 64 {
+		format = "sha256"
+	}
+	if _, e = g.run("", "init", "--bare", "--template=", "--object-format="+format, "."); e != nil {
+		return bundleGit{}, errWorktree
+	}
+	if writePrivate(filepath.Join(repo, "objects", "info", "alternates"), []byte(db+"\n")) != nil {
+		return bundleGit{}, errWorktree
+	}
+	if kind, err := g.line("", "cat-file", "-t", commit); err != nil || kind != "commit" {
+		return bundleGit{}, errWorktree
+	}
+	return g, nil
 }
