@@ -38,6 +38,7 @@ import { PairMachine } from "./pairing"
 import { MachineDetails } from "./agents"
 import { Knowledge } from "./knowledge"
 import { Approvals } from "./approvals"
+import { Metrics } from "./metrics"
 import { ProjectHistory } from "./project-history"
 import { Verification } from "./verification"
 import { Features } from "./features"
@@ -111,6 +112,7 @@ async function request<T>(path: string, data: unknown = {}): Promise<T> {
 type ProjectSection =
   | "knowledge"
   | "approvals"
+  | "metrics"
   | "history"
   | "verification"
   | "features"
@@ -192,6 +194,7 @@ function readRoute(): Route {
       page,
       id,
       section:
+        section === "metrics" ||
         section === "knowledge" ||
         section === "approvals" ||
         section === "verification" ||
@@ -359,6 +362,7 @@ function App() {
       __PREVIEW__ ||
       route.section === "verification" ||
       route.section === "knowledge" ||
+      route.section === "metrics" ||
       route.section === "history" ||
       !["setup", "tasks"].includes(page) ||
       state !== "full"
@@ -708,6 +712,7 @@ function App() {
       if (
         page === "tasks" &&
         (route.section === "features" ||
+          route.section === "metrics" ||
           route.section === "knowledge" ||
           route.section === "approvals" ||
           route.section === "verification" ||
@@ -897,9 +902,11 @@ function App() {
       page === "integrations" ||
       (!unavailable &&
         (page === "machine" ||
-          (projectDetail && (current?.active || route.section === "history")) ||
+          (projectDetail &&
+            (current?.active || route.section === "history" || route.section === "metrics")) ||
           ((page === "team" || page === "setup") && !current))))
-  const historyOpen = page === "tasks" && !!current && route.section === "history"
+  const recordsOpen =
+    page === "tasks" && !!current && (route.section === "history" || route.section === "metrics")
   const section = page === "team" ? "team" : page === "setup" ? "setup" : route.section || "tasks"
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -916,7 +923,7 @@ function App() {
   const selectProjectSection = (next: ProjectSection | "setup") => {
     if (next === section && !route.feature && !route.revision) return
     if (
-      historyOpen &&
+      recordsOpen &&
       next !== "history" &&
       !current!.active &&
       owner?.Online &&
@@ -1118,7 +1125,7 @@ function App() {
                 Back to {sectionOf(page)}
               </Button>
             </div>
-          ) : projectDetail && !current?.active && route.section !== "history" ? (
+          ) : projectDetail && !current?.active && !recordsOpen ? (
             <div className="grid justify-items-start gap-4">
               <h1>{current!.project.Name}</h1>
               <p>{current!.project.Goal}</p>
@@ -1153,7 +1160,7 @@ function App() {
           ) : (
             <div
               key={
-                historyOpen
+                recordsOpen
                   ? route.id
                   : page === "machine"
                     ? s.ID
@@ -1194,6 +1201,7 @@ function App() {
                               { id: "approvals", label: "Approvals" },
                               { id: "knowledge", label: "Knowledge" },
                               { id: "verification", label: "Verification" },
+                              { id: "metrics", label: "Metrics" },
                               { id: "history", label: "History" },
                               { id: "pipeline", label: "Development pipeline" },
                               { id: "team", label: "Team" },
@@ -1204,8 +1212,15 @@ function App() {
                     />
                   }
                 >
-                  {!historyOpen && runtimeNotices}
-                  {historyOpen ? (
+                  {!recordsOpen && runtimeNotices}
+                  {recordsOpen && route.section === "metrics" ? (
+                    <Metrics
+                      key={current!.host.Records?.[current!.project.ID]?.ID || current!.key}
+                      row={current!}
+                      request={request}
+                      state={state}
+                    />
+                  ) : recordsOpen ? (
                     <ProjectHistory
                       key={current!.host.Records?.[current!.project.ID]?.ID || current!.key}
                       row={current!}
