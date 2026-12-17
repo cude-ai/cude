@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.13.0-preview.1 • Developer preview**
+**Self-hosted agent workspace • 0.14.0-preview.1 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -41,7 +41,7 @@ Generate a pairing code and paste it at the prompt. The code is used only on fir
 
 ### Update
 
-Back up the hub volume, runner data and private configuration first. Finish active work, stop the foreground runners and update the CLI on each machine. Update the hub before updating runners. A runner update uses the binaries provided by that hub.
+Back up both persistent volumes, runner data and private configuration first. Review the [project history migration](docs/project-history.md) before upgrading. Finish active work, stop the foreground runners and update the CLI on each machine. Update the hub before updating runners. A runner update uses the binaries provided by that hub.
 
 ```bash
 cude update          # Update the management CLI on each machine
@@ -53,6 +53,9 @@ cude runner start    # Reconnect with the saved settings
 CLI updates affect Cude itself. Cude never starts or manages the external pipelines or deployments of your projects. Project owners run those manually after merge.
 
 ## Organization workspace
+
+Open **Projects → History** to inspect [saved revisions](docs/project-history.md), reviewers and verification results even when a Runner is offline. The bundled Hub uses PostgreSQL 17 through a private socket. It exposes no database port.
+
 
 Each hub represents one organization. The sidebar opens **Projects**, **Agents**, **Workflows**, **Machines**, **Activities**, **Integrations** and administrator **Settings** across that organization. Projects opens first. A machine selection is local to the operation that needs it. Open a project to see its development pipeline, tasks and **Manage team**.
 
@@ -135,7 +138,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.13.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.14.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
@@ -149,7 +152,7 @@ The project list combines summaries from all runners. Boards stay on their origi
 | Remove access | **Machines → Access → Revoke access** on an idle machine. Use `cude runner start --pair` to create a fresh identity. |
 | Inspect the current build | `cude hub version` |
 
-Hub data lives on the Compose volume `hub-data` under `/var/lib/cude/data`. The volume holds the machine registry, agent and workflow definitions, version history, model assignments and project team choices. When configured, it also holds encrypted provider state and its key. Protect the entire volume. Task boards, workspaces, private machine keys and accepted drafts stay under the runner data directory, normally `~/.cude`. Back up both while stopped. Do not remove the volume during routine upgrades. A new machine identity creates a separate project context. The old identity's offline assignments can be removed in Agents.
+Hub data lives on the Compose volume `hub-data` under `/var/lib/cude/data`. The volume holds the machine registry, agent and workflow definitions, version history, model assignments and project team choices. When configured, it also holds encrypted provider state and its key. Protect the entire volume. The second volume, `project-data`, holds PostgreSQL project revisions, including encrypted board snapshots, decisions and evaluations. Working boards, checkouts, private machine keys and accepted files remain in the runner data directory, normally `~/.cude`. Stop all writers before backing up these locations together. Keep both volumes during routine upgrades. A new machine identity creates a separate project context. The old identity's offline assignments can be removed in Agents.
 
 ## Scope of this release
 
@@ -157,7 +160,7 @@ Use one trusted team and trusted machines per hub. Keep unrelated organizations 
 
 ## Local previews
 
-Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR18-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
+Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR19-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
 
 ## Source and documentation
 

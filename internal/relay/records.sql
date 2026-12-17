@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS cude_installation (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    organization text UNIQUE NOT NULL,
+    format integer NOT NULL CHECK (format = 1)
+);
+CREATE TABLE IF NOT EXISTS cude_projects (
+    organization text NOT NULL REFERENCES cude_installation(organization),
+    project text NOT NULL,
+    machine text NOT NULL,
+    local_id text NOT NULL,
+    revision bigint NOT NULL DEFAULT 0 CHECK (revision >= 0),
+    PRIMARY KEY (organization, project),
+    UNIQUE (organization, machine, local_id)
+);
+CREATE TABLE IF NOT EXISTS cude_revisions (
+    organization text NOT NULL,
+    project text NOT NULL,
+    revision bigint NOT NULL CHECK (revision > 0),
+    checksum text NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    summary bytea NOT NULL,
+    snapshot bytea NOT NULL,
+    PRIMARY KEY (organization, project, revision),
+    FOREIGN KEY (organization, project) REFERENCES cude_projects(organization, project)
+);

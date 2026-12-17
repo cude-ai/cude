@@ -79,6 +79,13 @@ export function ProjectDirectory({
       </div>
       {actions.dialog}
       {actions.notice}
+      {list
+        .filter((m) => m.RecordProblem)
+        .map((m) => (
+          <p key={m.State.ID} role="alert">
+            {m.State.Name} · {m.RecordProblem}
+          </p>
+        ))}
       {missing && (
         <div>
           <Tag v="warning">Some offline machines have not reported their projects yet.</Tag>
@@ -154,6 +161,10 @@ export function ProjectDirectory({
                       {projectName(row, all)}
                     </button>
                     <p>{row.project.Goal || "No goal set"}</p>
+                    {(!row.host.Online || row.host.RecordProblem) &&
+                      row.host.Records?.[row.project.ID] && (
+                        <span className="text-xs text-muted-foreground">View saved history</span>
+                      )}
                   </div>
                 </div>
               ),

@@ -118,6 +118,20 @@ def check_directory(first_id, second_id):
     assert len(reopened["Tasks"][0]["Conversation"]) == 1 and reopened["Tasks"][0]["Status"] == "backlog"
     assert reopened["Events"][0]["ProjectID"] == saved_id
     print("PASS organization directory, duplicate names, inactive totals, exact board and event identity")
+    host = next(m for m in api("workspace")["Machines"] if m["State"]["ID"] == first_id)
+    ref = host["Records"][saved_id]
+    query = dict(Machine=first_id, Project=saved_id, ID=ref["ID"])
+    records = api("records", **query)
+    assert [r["Change"]["Operation"] for r in records["Entries"]] == [
+        "reopenProject", "restoreProject", "archiveProject", "cancelProject",
+        "askTask", "add", "setWorkflow", "install"]
+    assert ref["Revision"] == 8
+    detail = api("records", Revision=4, **query)
+    assert detail["Tasks"][0]["ID"] == task and "Conversation" not in detail["Tasks"][0]
+    assert "Check the stock boundary." not in json.dumps(detail)
+    reject("records", secrets.token_hex(32), **query)
+    print("PASS isolated Hub revision history and redacted task details")
+    return query, records
 
 
 def join(directory, name, pair=True):
@@ -212,7 +226,7 @@ esac
         print("PASS two CLI registrations, one-time codes, machine-specific model configuration")
         if node:
             second_id = next(m["State"]["ID"] for m in machines if m["State"]["Name"] == "second")
-            check_directory(machine_id, second_id)
+            query, records = check_directory(machine_id, second_id)
         else:
             print("SKIP organization directory test requires Node.js 22+ on the host")
         for p in [first, second]:
@@ -225,7 +239,12 @@ esac
         restored = api("workspace")
         assert restored["Catalog"] == catalog
         assert len(restored["Machines"]) == 2 and not any(m["Online"] for m in restored["Machines"])
+        if node:
+            assert api("records", **query) == records
         reconnected = join(path, "first", pair=False)
+        if node:
+            assert api("records", **query) == records
+            print("PASS offline history and duplicate-free reconnection after upgrade")
         assert api("revoke", Machine=machine_id)
         assert reconnected.wait(timeout=10) != 0
         remaining = api("workspace")["Machines"]

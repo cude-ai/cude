@@ -1,9 +1,11 @@
 package relay
 
 import (
+	"context"
 	"crypto/subtle"
 	"cude.ai/platform/ui"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"net/http"
 	"os"
@@ -14,6 +16,10 @@ import (
 )
 
 type machine struct {
+	heads           map[string]recordHead
+	fetch           string
+	Records         map[string]recordRef `json:",omitempty"`
+	RecordProblem   string               `json:",omitempty"`
 	hash            string
 	jump            string
 	State           State
@@ -24,6 +30,7 @@ type machine struct {
 	stopRef         string
 }
 type hub struct {
+	records          *recordStore
 	access           *accessStore
 	pairActor        Actor
 	tools            ToolPreferences
@@ -67,6 +74,7 @@ func (h *hub) known(hash string) bool {
 }
 
 type response struct {
+	Fetch   string `json:",omitempty"`
 	Jump    string
 	Command *Action
 	Cancel  bool
@@ -86,6 +94,10 @@ func (h *hub) handler() http.Handler {
 			return
 		}
 		if r.URL.Path == "/healthz" {
+			if !h.storageHealthy(r.Context()) {
+				w.WriteHeader(503)
+				return
+			}
 			w.Header().Set("Content-Type", "text/plain")
 			w.Write([]byte("ok\n"))
 			return
@@ -156,6 +168,25 @@ func (h *hub) handler() http.Handler {
 				m = &machine{hash: hash}
 				h.machines[s.ID] = m
 			}
+			if h.records != nil {
+				ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+				fetch, err := h.records.reconcile(ctx, m, s)
+				cancel()
+				if errors.Is(err, recordUnavailable) {
+					h.mu.Unlock()
+					w.WriteHeader(503)
+					return
+				}
+				m.fetch = fetch
+				m.RecordProblem = ""
+				if err != nil {
+					m.RecordProblem = err.Error()
+					m.next = nil
+				}
+			}
+			s.RecordPermit = ""
+			s.Transfer = nil
+			s.Evaluation = nil
 			m.State = s
 			m.seen = time.Now()
 			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || !h.grantCurrent(s, m.next))) {
@@ -168,7 +199,7 @@ func (h *hub) handler() http.Handler {
 			if s.Attempt != m.jump {
 				m.jump = ""
 			}
-			reply := response{m.jump, m.next, m.cancel, m.stopRef}
+			reply := response{Jump: m.jump, Command: m.next, Cancel: m.cancel, StopRef: m.stopRef, Fetch: m.fetch}
 			h.mu.Unlock()
 			out.Encode(reply)
 			return
@@ -226,6 +257,8 @@ func (h *hub) handler() http.Handler {
 			return true
 		}
 		switch r.URL.Path {
+		case "/api/records":
+			h.history(w, r, decoder)
 		case "/api/settings":
 			h.access.settings(w, r, person, decoder)
 		case "/api/logout":
@@ -295,7 +328,17 @@ func (h *hub) handler() http.Handler {
 			for _, m := range h.machines {
 				item := *m
 				item.Online = time.Since(m.seen) < 12*time.Second
-				item.Pending = m.next != nil || m.cancel
+				item.Pending = m.next != nil || m.cancel || m.fetch != ""
+				if h.records != nil {
+					item.projectIndex()
+					if m.RecordProblem != "" {
+						item.State.Phase = "choose"
+						item.State.Plan = nil
+						item.State.Current = Project{}
+						item.State.Tasks = nil
+						item.State.Error = m.RecordProblem
+					}
+				}
 				list = append(list, item)
 			}
 			tools := h.tools
@@ -321,8 +364,13 @@ func (h *hub) handler() http.Handler {
 			}
 			out.Encode(code)
 		case "/api/action":
+			if !h.storageHealthy(r.Context()) {
+				w.WriteHeader(503)
+				out.Encode(map[string]string{"Error": recordUnavailable.Error()})
+				return
+			}
 			var a Action
-			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
+			if decoder.Decode(&a) != nil || a.RecordPermit != "" || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
 				(a.Checkout != nil && a.Op != "task") ||
 				(a.DraftRevision != "" && (a.Op != "accept" || !revisionID.MatchString(a.DraftRevision))) ||
 				len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
@@ -360,6 +408,11 @@ func (h *hub) handler() http.Handler {
 			m := h.machines[a.Machine]
 			if m == nil || m.State.Version != a.Version || time.Since(m.seen) >= 12*time.Second || m.next != nil || !h.grantCurrent(m.State, &a) {
 				w.WriteHeader(409)
+				return
+			}
+			if m.fetch != "" || m.RecordProblem != "" {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Wait for project import or resolve the storage warning on this machine."})
 				return
 			}
 			if !m.State.SupportsWorkflows && (a.Op == "install" || a.Op == "connected" || a.Op == "ready" || a.Op == "explore" || a.Op == "task" || a.Op == "planTasks") {
@@ -432,6 +485,9 @@ func (h *hub) handler() http.Handler {
 				}
 				if !audit("Requested " + actionLabel(a.Op) + " · " + m.State.Name) {
 					return
+				}
+				if h.records != nil {
+					h.records.authorize(m, &a, person)
 				}
 				m.next = &a
 			} else {

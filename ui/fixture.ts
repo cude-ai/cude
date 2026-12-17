@@ -1,3 +1,4 @@
+import { routeParams } from "./route-params"
 import { sampleAdmin, sampleMember } from "./access-data"
 import { sampleTasks, simulateTask } from "./task-samples"
 import templates from "../packages/contracts/workflow-templates.json"
@@ -547,6 +548,8 @@ export function demoMachines() {
   const first = fixture(),
     second = fixture(),
     third = fixture()
+  first.Records = { "demo-01": { ID: "history-sample", Revision: 7 } }
+  if (routeParams().get("runner") === "offline") first.Online = false
   const s = second.State
   s.ID = "build"
   s.Name = "build-node-02"

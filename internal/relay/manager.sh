@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.13.0-preview.1
+version=0.14.0-preview.1
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -79,12 +79,13 @@ if [[ "$target" == hub ]]; then
     [[ $op != update || -s "$current" ]] || fail "Run cude hub install first."
     mkdir "$work/src"
     if [[ -n "$source_dir" ]]; then
-      (cd "$source_dir" && tar --exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=ui/dist --exclude=ui/preview --exclude=.git -cf - .dockerignore Dockerfile LICENSE PERMISSIONS.md compose.yaml go.mod go.sum package.json package-lock.json cmd internal legal packages ui) | tar -xf - -C "$work/src"
+      (cd "$source_dir" && tar --exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=ui/dist --exclude=ui/preview --exclude=.git -cf - .dockerignore Dockerfile LICENSE PERMISSIONS.md compose.yaml go.mod go.sum package.json package-lock.json cmd internal legal packages ui database) | tar -xf - -C "$work/src"
     else
       curl -fsS --proto '=https' --max-time 180 https://codeload.github.com/cude-ai/cude/tar.gz/refs/heads/main -o "$work/source.tar.gz"
       tar -xzf "$work/source.tar.gz" --strip-components=1 -C "$work/src"
     fi
     [[ -f "$work/src/compose.yaml" && -f "$work/src/Dockerfile" && -f "$work/src/LICENSE" ]] || fail "Incomplete hub source."
+    chmod 644 "$work/src/database/01-role.sql" "$work/src/database/pg_hba.conf"
     previous=
     if [[ -s "$current" ]]; then previous=$(cat "$current"); fi
     src=$(mktemp -d "$hub/source.XXXXXXXX")
@@ -109,7 +110,7 @@ if [[ "$target" == hub ]]; then
   case "$op" in
     start) compose up --detach --wait; compose exec -T hub /cude dashboard ;;
     restart) compose up --force-recreate --detach --wait; compose exec -T hub /cude dashboard ;;
-    stop) compose stop hub ;;
+    stop) compose stop ;;
     status) compose ps ;;
     version|dashboard) compose exec -T hub /cude "$op" ;;
   esac

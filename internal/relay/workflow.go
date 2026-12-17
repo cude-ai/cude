@@ -86,6 +86,9 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsRecords                                     bool              `json:",omitempty"`
+	Transfer                                            *board            `json:",omitempty"`
+	RecordPermit                                        string            `json:",omitempty"`
 	SupportsEvaluation                                  bool              `json:",omitempty"`
 	Evaluation                                          *Evaluation       `json:",omitempty"`
 	SupportsWorkspaces                                  bool              `json:",omitempty"`
@@ -115,6 +118,7 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
+	RecordPermit                              string                `json:",omitempty"`
 	Output                                    string                `json:",omitempty"`
 	Comparison                                map[string]Comparison `json:",omitempty"`
 	Checkout                                  *CheckoutRequest      `json:",omitempty"`
@@ -185,6 +189,11 @@ func (r *runner) initialize(id string) error {
 			return errors.New("invalid state file")
 		}
 		if saved.Scope == signature {
+			if !saved.State.SupportsRecords {
+				if err := r.backupLegacyBoards(id, saved.State, b); err != nil {
+					return fmt.Errorf("preserve pre-upgrade data: %w", err)
+				}
+			}
 			r.state = saved.State
 		}
 	} else if !os.IsNotExist(err) {
@@ -203,6 +212,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsFeatures = true
 	s.SupportsWorkspaces = true
 	s.SupportsEvaluation = true
+	s.SupportsRecords = true
 	s.BusyProjectID = ""
 	s.SupportsTools = true
 	s.InteractiveLogin = o.Interactive && terminalActive()
