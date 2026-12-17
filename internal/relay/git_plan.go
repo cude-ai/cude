@@ -61,7 +61,17 @@ func (old board) permitsGitSettings(next board, change recordChange) bool {
 	return encoded(old) == encoded(next)
 }
 
+// Routes are review suggestions only. Every final target needs a human
+// decision, including a direct request under task or hybrid branching.
+type reviewRoute struct {
+	Kind                  string `json:"kind"`
+	Source                string `json:"source"`
+	Target                string `json:"target"`
+	RequiresHumanApproval bool   `json:"requiresHumanApproval"`
+}
+
 type gitProposal struct {
+	Requests        []reviewRoute `json:"reviewRequests"`
 	generation      uint64
 	Policy          gitPolicy `json:"policy"`
 	Machine         string    `json:"machine"`
@@ -139,6 +149,14 @@ func (s State) gitCandidate(project, id string, version uint64, revision string)
 	}
 	if p.Branch == p.Final || p.Branch == p.Target || !validRepositoryBranch(w.Repository, p.Target) || !validRepositoryBranch(w.Repository, p.Branch) {
 		return p, t, scopeConflict
+	}
+	kind := "pull-request"
+	if strings.HasPrefix(p.Repository, "gitlab:") {
+		kind = "merge-request"
+	}
+	p.Requests = []reviewRoute{{kind, p.Branch, p.Target, p.Target == p.Final || p.Policy.MergeAuthority == "manual"}}
+	if p.Target != p.Final {
+		p.Requests = append(p.Requests, reviewRoute{kind, p.Target, p.Final, true})
 	}
 	p.Fingerprint = digest(encoded([]any{p, t.Check.Files, t.DependsOn, t.Inputs}))
 	return p, t, nil

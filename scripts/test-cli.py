@@ -105,6 +105,12 @@ exit 0
     run("runner", "install", "--hub", "http://external.example", fail=True)
     run("agent", "install", "--hub", url, "--name", "Test Runner", "--data", str(base/"runner-data"))
     assert run("runner", "version") == run("version")
+    invalid_plan = subprocess.run(
+        [str(cli), "runner", "bundle", "--repo", str(base), "--out", str(base / "draft.bundle")],
+        input="{}", env=env, cwd=work, capture_output=True, text=True, timeout=10,
+    )
+    assert invalid_plan.returncode and "Usage: cude runner bundle" in invalid_plan.stderr
+    assert not (base / "draft.bundle").exists()
     damage = True
     run("runner", "update", fail=True)
     assert (home/"runner/cude").read_bytes() == binary

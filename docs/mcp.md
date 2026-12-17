@@ -27,6 +27,8 @@ The client discovers typed arguments with `tools/list`. Prefix each name below w
 
 Approving drafts, authorizing merges and confirming completion stay in the dashboard. Account access, integration grants, CLI subscription login and token administration stay with their respective owners. MCP does not provide a shell, a general HTTP tool, a credential export, a push or merge command, or downstream pipeline and deployment operations. Development can consume model quota and submit selected source to configured models. Management can change shared instructions and install supported tools. Only delegate it to a trusted administrator client.
 
+The `cude_git_plan` result includes ordered `reviewRequests`. Its complete structured result can be passed to the [local Runner bundle command](git-planning.md#create-a-local-review-bundle). The MCP server cannot start that command or choose local paths.
+
 ## Follow one task
 
 Use the following example tool arguments with IDs and versions read from your Hub. The calls use synthetic values.

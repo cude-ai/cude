@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.19.0-preview.2
+version=0.19.0-preview.3
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -16,6 +16,7 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude runner install --hub URL [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
   cude runner update | start | version
   cude runner auth [--data DIR] TOOL
+  cude runner bundle --repo /path/to/clone --out /path/to/new.bundle [--data DIR] < plan.json
 The agent alias runs the same commands as runner. Use one CUDE_HOME per installation.
 HELP
 }
@@ -180,6 +181,6 @@ case "$op" in
     args=(--hub "$(cat "$runner/hub")")
     while IFS= read -r -d '' item; do args+=("$item"); done < "$runner/args"
     exec "$binary" runner join "${args[@]}" "$@" ;;
-  auth|version|join) exec "$binary" runner "$op" "$@" ;;
+  auth|version|join|bundle) exec "$binary" runner "$op" "$@" ;;
   *) fail "Unknown runner command. See cude help." ;;
 esac
