@@ -1,0 +1,1525 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Cude.ai — Your AI development team, self-hosted</title>
+    <meta
+      name="description"
+      content="Coordinate coding agents on your own machines. Plan features, review patches and verify merges in one self-hosted workspace."
+    />
+    <link rel="icon" href="assets/brands/cude-icon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://cude.ai/" />
+    <link rel="alternate" type="text/plain" href="llm.txt" title="Cude project overview" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Cude.ai — Your AI development team, self-hosted" />
+    <meta
+      property="og:description"
+      content="Plan features, coordinate coding agents and review changes on your own infrastructure."
+    />
+    <meta property="og:url" content="https://cude.ai/" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script defer src="assets/site.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header id="topbar">
+      <nav class="wrap" aria-label="Main">
+        <a href="#home" aria-label="Cude home" class="brand"
+          ><img src="assets/brands/cude-ai.svg" width="116" height="25" alt="Cude.ai"
+        /></a>
+        <noscript><a href="#workflow">How it works</a> <a href="#plans">Plans</a></noscript>
+        <div id="navlinks">
+          <div class="drop">
+            <button aria-expanded="false" aria-controls="product-menu">
+              Product
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-ChevronDown"></use>
+              </svg>
+            </button>
+            <div class="popup" id="product-menu" hidden>
+              <a href="#team"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Users"></use>
+                </svg>
+                Agents</a
+              ><a href="#features"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Layers"></use>
+                </svg>
+                Features</a
+              ><a href="#integrations"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Blocks"></use>
+                </svg>
+                Integrations</a
+              >
+            </div>
+          </div>
+          <div class="drop">
+            <button aria-expanded="false" aria-controls="solutions-menu">
+              Solutions
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-ChevronDown"></use>
+              </svg>
+            </button>
+            <div class="popup" id="solutions-menu" hidden>
+              <a href="#workflow"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Workflow"></use>
+                </svg>
+                How it works</a
+              ><a href="#plans"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Layers"></use>
+                </svg>
+                Plans</a
+              >
+            </div>
+          </div>
+          <a href="https://github.com/cude-ai/cude#readme" target="_blank" rel="noopener">Docs</a
+          ><a href="https://github.com/cude-ai/cude/releases" target="_blank" rel="noopener">Changelog</a>
+        </div>
+        <div class="navright">
+          <a
+            href="https://github.com/cude-ai/cude"
+            target="_blank"
+            rel="noopener"
+            class="git"
+            aria-label="GitHub repository"
+            ><img src="assets/brands/github.svg" alt="" width="19" height="19" /><span>GitHub</span></a
+          ><a class="btn dark sm" href="#install">Get started</a
+          ><button id="hamb" aria-expanded="false" aria-label="Toggle menu" aria-controls="navlinks">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-Menu"></use>
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <main id="content">
+      <section class="hero" id="home">
+        <div class="hcopy">
+          <a class="badge" href="https://github.com/cude-ai/cude/releases" target="_blank" rel="noopener"
+            ><span>v0.20</span> Developer preview
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-ChevronRight"></use></svg
+          ></a>
+          <h1>Your AI development team.<br /><em>On your infrastructure.</em></h1>
+          <p>
+            Bring your coding agents together in one self-hosted workspace.<br class="wide" />
+            Plan features, coordinate tasks, and review every change.
+          </p>
+          <div class="actions">
+            <a class="btn blue" href="#install"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-Terminal"></use>
+              </svg>
+              Get started</a
+            >
+          </div>
+        </div>
+        <div class="visual">
+          <div class="waves"><canvas aria-hidden="true" id="ribbons"></canvas></div>
+          <div id="simulation" class="shell">
+            <div class="app">
+              <div class="rail">
+                <img src="assets/brands/cude-ai.svg" alt="Cude.ai" width="96" height="21" />
+                <div class="slinks">
+                  <div class="selected">
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-FolderKanban"></use>
+                    </svg>
+                    Projects
+                  </div>
+                  <div>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-Bot"></use>
+                    </svg>
+                    Agents
+                  </div>
+                  <div>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-Workflow"></use>
+                    </svg>
+                    Workflows
+                  </div>
+                  <div>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-Server"></use>
+                    </svg>
+                    Machines
+                  </div>
+                  <div>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-Activity"></use>
+                    </svg>
+                    Activities
+                  </div>
+                  <div>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-Plug"></use>
+                    </svg>
+                    Integrations
+                  </div>
+                  <div>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-Settings"></use>
+                    </svg>
+                    Settings
+                  </div>
+                </div>
+                <div class="miniuser"><span>JD</span>Jordan Davis</div>
+              </div>
+              <div class="work">
+                <div class="appbar">
+                  <span class="crumb"
+                    ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-PanelLeft"></use>
+                    </svg>
+                    <span class="barline"></span
+                    ><span class="org"
+                      >Acme
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                        <use href="#icon-ChevronRight"></use></svg
+                    ></span>
+                    Storefront
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                      <use href="#icon-ChevronRight"></use>
+                    </svg>
+                    <b>Features</b></span
+                  >
+                  <div class="playtools">
+                    <span id="simlabel">Simulation</span
+                    ><button aria-label="Pause simulation" id="play" title="Pause simulation">
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                        <use href="#icon-Pause"></use>
+                      </svg></button
+                    ><button aria-label="Replay simulation" id="restart" title="Replay simulation">
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                        <use href="#icon-RotateCcw"></use>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="workbody">
+                  <div class="task">
+                    <div class="featuremeta">
+                      <span class="tinytag"
+                        ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-Layers"></use>
+                        </svg>
+                        Feature</span
+                      >
+                      <span>AUTH-42</span>
+                    </div>
+                    <div class="titleline"><h3 id="typing">Add Google authentication</h3></div>
+                    <div class="branch">
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                        <use href="#icon-GitBranch"></use>
+                      </svg>
+                      feature/google-auth <span class="status" id="status">Planning</span>
+                    </div>
+                    <div class="progress-label"><b>Tasks</b><span id="count">0 of 6 complete</span></div>
+                    <div class="meter"><div id="fill"></div></div>
+                    <div id="taskrows">
+                      <button class="taskrow">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-CircleDashed"></use>
+                        </svg>
+                        Define acceptance criteria<span>Product Owner</span></button
+                      ><button class="taskrow">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-CircleDashed"></use>
+                        </svg>
+                        Plan the sign-in flow<span>Architect</span></button
+                      ><button class="taskrow">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-CircleDashed"></use>
+                        </svg>
+                        Build the sign-in button<span>Frontend</span></button
+                      ><button class="taskrow">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-CircleDashed"></use>
+                        </svg>
+                        Handle the OAuth callback<span>Backend</span></button
+                      ><button class="taskrow">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-CircleDashed"></use>
+                        </svg>
+                        Test account linking<span>QA Engineer</span></button
+                      ><button class="taskrow">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-CircleDashed"></use>
+                        </svg>
+                        Review the changes<span>Reviewer</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="feed">
+                    <div class="feedhead">
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                        <use href="#icon-Activity"></use>
+                      </svg>
+                      Agent activity <span id="pulse"></span>
+                    </div>
+                    <div id="events">
+                      A sample feature with six tasks, from acceptance criteria to code review.
+                    </div>
+                    <div class="feedfoot">
+                      <button id="approval" disabled>
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                          <use href="#icon-GitMerge"></use>
+                        </svg>
+                        Approve &amp; merge</button
+                      ><span id="hint">Waiting for review</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="caption">Simulated workflow. <span>Select a task to jump to that step.</span></p>
+        </div>
+      </section>
+      <section class="providers wrap">
+        <h2>Bring your own AI.</h2>
+        <div class="marks">
+          <span><img src="assets/brands/claude.svg" alt="" />Claude</span
+          ><span><img src="assets/brands/openai.svg" alt="" />Codex</span
+          ><span><img src="assets/brands/gemini.png" alt="" />Gemini</span
+          ><span><img src="assets/brands/opencode.svg" alt="" />OpenCode</span>
+        </div>
+      </section>
+      <section class="space split wrap" id="workflow">
+        <div>
+          <div class="eyebrow">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-Waypoints"></use>
+            </svg>
+            How it works
+          </div>
+          <h2>From idea to merge.</h2>
+          <p class="intro">
+            Start with a feature. Decide where the work runs, who does it, and what needs your approval.
+          </p>
+          <div id="steps">
+            <button
+              class="step"
+              aria-expanded="true"
+              data-title="Hub host"
+              data-command="$ cude hub install"
+            >
+              <span class="stephead"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Terminal"></use>
+                </svg>
+                Install Cude
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-ChevronDown"></use></svg></span
+              ><span class="desc"
+                ><span
+                  >Install the management CLI and start the Hub with Docker Compose. The Hub keeps your
+                  projects, assignments, and reviews together.</span
+                ></span
+              ></button
+            ><button
+              class="step"
+              aria-expanded="false"
+              data-title="Runner on the Hub machine"
+              data-command="$ cude runner install --hub http://127.0.0.1:7411&#10;$ cude runner start"
+            >
+              <span class="stephead"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Monitor"></use>
+                </svg>
+                Connect a machine
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-ChevronDown"></use></svg></span
+              ><span class="desc"
+                ><span
+                  >Install a Runner on each machine that will execute tasks. Pair it with a code from the
+                  Hub. This example uses the same host.</span
+                ></span
+              ></button
+            ><button
+              class="step"
+              aria-expanded="false"
+              data-title="Sample project · Storefront"
+              data-command="Product Owner  ·  Claude&#10;Frontend  ·  Codex    QA  ·  Gemini"
+            >
+              <span class="stephead"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Users"></use>
+                </svg>
+                Create your team
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-ChevronDown"></use></svg></span
+              ><span class="desc"
+                ><span
+                  >Assign agents to a project and choose from the AI tools already signed in on your
+                  Runners.</span
+                ></span
+              ></button
+            ><button
+              class="step"
+              aria-expanded="false"
+              data-title="Sample feature · AUTH-42"
+              data-command="Add Google authentication&#10;2 repositories  /  6 tasks"
+            >
+              <span class="stephead"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Layers"></use>
+                </svg>
+                Describe a feature
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-ChevronDown"></use></svg></span
+              ><span class="desc"
+                ><span
+                  >Write down the result you expect. Link the work that needs to land, including changes in
+                  different repositories.</span
+                ></span
+              ></button
+            ><button
+              class="step"
+              aria-expanded="false"
+              data-title="Sample review · GitHub"
+              data-command="web  #142    →  main    merged&#10;api  #87     →  main    merged"
+            >
+              <span class="stephead"
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-GitMerge"></use>
+                </svg>
+                Review and merge
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-ChevronDown"></use></svg></span
+              ><span class="desc"
+                ><span
+                  >Review the proposed changes, then merge through your Git provider. Cude checks that every
+                  required change reached its target branch.</span
+                ></span
+              >
+            </button>
+          </div>
+        </div>
+        <div class="machine-art" id="self-hosted">
+          <div class="arttop">
+            <span
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-Server"></use>
+              </svg>
+              Self-hosted</span
+            ><span class="mono">Your infrastructure</span>
+          </div>
+          <div class="graph" id="graph">
+            <div class="node hub">
+              <img src="assets/brands/cude-icon.svg" width="34" height="34" alt="" />
+              <div><b>Cude Hub</b><small>Projects &amp; approvals</small></div>
+            </div>
+            <svg
+              class="wires"
+              viewBox="0 0 400 112"
+              preserveAspectRatio="none"
+              fill="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <path id="a" d="M200 0 V25 Q200 52 174 52 H125 Q100 52 100 78 V112" />
+                <path id="b" d="M200 0 V25 Q200 52 226 52 H275 Q300 52 300 78 V112" />
+              </defs>
+              <use href="#a" />
+              <use href="#b" />
+              <use class="flow" href="#a" />
+              <use class="flow" href="#b" />
+            </svg>
+            <div class="runners">
+              <div class="node">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Laptop"></use>
+                </svg>
+                <div><b>Runner 01</b><small>macOS</small></div>
+              </div>
+              <div class="node">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Server"></use>
+                </svg>
+                <div><b>Runner 02</b><small>Linux</small></div>
+              </div>
+            </div>
+          </div>
+          <div class="terminal">
+            <span class="mono" id="event-title">Hub host</span>
+            <div id="command">$ cude hub install</div>
+          </div>
+        </div>
+      </section>
+      <section class="team" id="team">
+        <div class="wrap space">
+          <div class="eyebrow">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-Users"></use>
+            </svg>
+            Your team
+          </div>
+          <h2>Give each agent a role.</h2>
+          <p class="intro">
+            Choose the responsibilities, tools, and model for each agent. Explore a sample team for the
+            sign-in feature.
+          </p>
+          <div class="roles" id="roles">
+            <button aria-controls="role-0" aria-pressed="true">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-ClipboardList"></use>
+              </svg>
+              Product Owner</button
+            ><button aria-controls="role-1" aria-pressed="false">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-Blocks"></use>
+              </svg>
+              Architect</button
+            ><button aria-controls="role-2" aria-pressed="false">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-PenTool"></use>
+              </svg>
+              Designer</button
+            ><button aria-controls="role-3" aria-pressed="false">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-CodeXml"></use>
+              </svg>
+              Frontend</button
+            ><button aria-controls="role-4" aria-pressed="false">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-Braces"></use>
+              </svg>
+              Backend</button
+            ><button aria-controls="role-5" aria-pressed="false">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-FlaskConical"></use>
+              </svg>
+              QA Engineer</button
+            ><button aria-controls="role-6" aria-pressed="false">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-ScanEye"></use>
+              </svg>
+              Reviewer
+            </button>
+          </div>
+          <article id="role-0" class="profile">
+            <span class="av" style="--fg: #7c47d4; --bg: #f0e9ff"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-ClipboardList"></use></svg
+            ></span>
+            <div class="notes">
+              <h3>Product Owner</h3>
+              <p>Turn a feature request into acceptance criteria that developers and reviewers can test.</p>
+            </div>
+            <div class="sample">
+              <small>Example handoff</small>
+              <p>Returning users can sign in with Google without creating a second account.</p>
+            </div>
+          </article>
+          <article id="role-1" class="profile">
+            <span class="av" style="--fg: #2461e4; --bg: #e5efff"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-Blocks"></use></svg
+            ></span>
+            <div class="notes">
+              <h3>Architect</h3>
+              <p>Define the boundaries between the browser, the identity provider, and your application.</p>
+            </div>
+            <div class="sample">
+              <small>Example handoff</small>
+              <p>Keep the callback on the server and use the existing session store.</p>
+            </div>
+          </article>
+          <article id="role-2" class="profile">
+            <span class="av" style="--fg: #cd4681; --bg: #ffeaf3"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-PenTool"></use></svg
+            ></span>
+            <div class="notes">
+              <h3>Product Designer</h3>
+              <p>Design the sign-in flow, including cancellation, keyboard focus, and errors.</p>
+            </div>
+            <div class="sample">
+              <small>Example handoff</small>
+              <p>Restore focus to the sign-in button if the user cancels.</p>
+            </div>
+          </article>
+          <article id="role-3" class="profile">
+            <span class="av" style="--fg: #1667cc; --bg: #e5f1ff"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-CodeXml"></use></svg
+            ></span>
+            <div class="notes">
+              <h3>Frontend Developer</h3>
+              <p>Implement the interface and connect the client to the agreed authentication route.</p>
+            </div>
+            <div class="sample">
+              <small>Example handoff</small>
+              <p>Add the Google button and a clear retry state to the sign-in screen.</p>
+            </div>
+          </article>
+          <article id="role-4" class="profile">
+            <span class="av" style="--fg: #128776; --bg: #dff7f2"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-Braces"></use></svg
+            ></span>
+            <div class="notes">
+              <h3>Backend Developer</h3>
+              <p>Implement the server-side flow and cover unexpected provider responses.</p>
+            </div>
+            <div class="sample">
+              <small>Example handoff</small>
+              <p>Return a safe error when the authorization response is invalid.</p>
+            </div>
+          </article>
+          <article id="role-5" class="profile">
+            <span class="av" style="--fg: #bc690f; --bg: #ffefd9"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-FlaskConical"></use></svg
+            ></span>
+            <div class="notes">
+              <h3>QA Engineer</h3>
+              <p>Check success and failure paths before a change reaches code review.</p>
+            </div>
+            <div class="sample">
+              <small>Example handoff</small>
+              <p>Exercise new accounts, returning accounts, cancellations, and expired sessions.</p>
+            </div>
+          </article>
+          <article id="role-6" class="profile">
+            <span class="av" style="--fg: #6145d0; --bg: #eeeaff"
+              ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-ScanEye"></use></svg
+            ></span>
+            <div class="notes">
+              <h3>Code Reviewer</h3>
+              <p>Compare the patch with the original requirements and flag issues before approval.</p>
+            </div>
+            <div class="sample">
+              <small>Example handoff</small>
+              <p>Check the account-linking behavior and send the patch to a human reviewer.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="wrap space" id="features">
+        <div class="eyebrow">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+            <use href="#icon-Layers"></use>
+          </svg>
+          Workspace
+        </div>
+        <h2>Keep the work connected.</h2>
+        <p class="intro">Follow a feature from its first task to its final review.</p>
+        <div class="bento">
+          <article class="tile large">
+            <div class="mini paths">
+              <span
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-ClipboardList"></use>
+                </svg>
+                Plan</span
+              ><i></i>
+              <div>
+                <span
+                  ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                    <use href="#icon-CodeXml"></use>
+                  </svg>
+                  Frontend</span
+                ><span
+                  ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                    <use href="#icon-Braces"></use>
+                  </svg>
+                  Backend</span
+                >
+              </div>
+              <i></i
+              ><span
+                ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-ScanEye"></use>
+                </svg>
+                Review</span
+              >
+            </div>
+            <b>Agent orchestration</b>
+            <p>Set the order of work and define how agents hand off tasks.</p>
+          </article>
+          <article class="tile">
+            <div class="mini checklist">
+              <div>
+                <small>Storefront</small><strong>Google sign-in</strong
+                ><span
+                  ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                    <use href="#icon-CircleCheck"></use>
+                  </svg>
+                  Define the scope</span
+                ><span
+                  ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                    <use href="#icon-CircleDashed"></use>
+                  </svg>
+                  Review consent screen</span
+                >
+              </div>
+            </div>
+            <b>Features &amp; tasks</b>
+            <p>Connect tasks, dependencies, and acceptance criteria.</p>
+          </article>
+          <article class="tile">
+            <div class="mini diff">
+              <div>
+                <span
+                  ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                    <use href="#icon-GitPullRequest"></use>
+                  </svg>
+                  auth.ts</span
+                ><code>− return anonymous()</code><code>+ return session.user</code>
+              </div>
+            </div>
+            <b>Code review</b>
+            <p>Inspect a proposed change and request another pass.</p>
+          </article>
+          <article class="tile large">
+            <div class="mini metric"><div id="bars"></div></div>
+            <b>Development metrics</b>
+            <p>See how time moves between execution, review, and rework.</p>
+          </article>
+        </div>
+        <div class="more">
+          <div>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-BookOpen"></use>
+            </svg>
+            Project knowledge
+          </div>
+          <div>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-History"></use>
+            </svg>
+            Project history
+          </div>
+          <div>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-Cable"></use>
+            </svg>
+            MCP server
+          </div>
+          <div>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-Gauge"></use>
+            </svg>
+            Execution history
+          </div>
+        </div>
+      </section>
+      <section class="wrap integrations" id="integrations">
+        <h2>Connect your existing tools.</h2>
+        <div class="marks">
+          <span><img src="assets/brands/github.svg" alt="" />GitHub</span
+          ><span><img src="assets/brands/gitlab.svg" alt="" />GitLab</span
+          ><span><img src="assets/brands/azure.svg" alt="" />Azure DevOps</span
+          ><span><img src="assets/brands/cloudflare.svg" alt="" />Cloudflare</span
+          ><span><img src="assets/brands/figma.svg" alt="" />Figma</span
+          ><span><img src="assets/brands/infisical.svg" alt="" />Infisical</span>
+        </div>
+      </section>
+      <section class="wrap space" id="plans">
+        <div class="eyebrow">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+            <use href="#icon-Layers"></use>
+          </svg>
+          Plans
+        </div>
+        <h2>Two plans. Your infrastructure.</h2>
+        <p class="intro">Both plans run on your machines. Choose based on how you use Cude.</p>
+        <div class="plans">
+          <div class="plan" id="personal">
+            <h3>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-User"></use>
+              </svg>
+              Self-Hosted
+            </h3>
+            <div class="price">Free</div>
+            <p>For learning and personal, non-commercial projects.</p>
+            <ul>
+              <li>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Check"></use>
+                </svg>
+                Host Cude on your machines
+              </li>
+              <li>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Check"></use>
+                </svg>
+                Connect your own AI tools
+              </li>
+              <li>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Check"></use>
+                </svg>
+                Manage projects and agents
+              </li>
+            </ul>
+            <a href="#install" class="btn blue">Get started</a>
+          </div>
+          <div class="plan" id="enterprise">
+            <h3>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                <use href="#icon-Building2"></use>
+              </svg>
+              Enterprise
+            </h3>
+            <div class="price">Custom</div>
+            <p>For companies, organizations, and client work.</p>
+            <ul>
+              <li>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Check"></use>
+                </svg>
+                Deploy on your infrastructure
+              </li>
+              <li>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Check"></use>
+                </svg>
+                Discuss commercial licensing terms
+              </li>
+              <li>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Check"></use>
+                </svg>
+                Get written permission before a trial
+              </li>
+            </ul>
+            <a href="https://github.com/cude-ai/cude/blob/main/PERMISSIONS.md" class="btn dark" id="contact"
+              >Contact sales</a
+            >
+          </div>
+        </div>
+        <a
+          class="link"
+          href="https://github.com/cude-ai/cude/blob/main/LICENSE"
+          target="_blank"
+          rel="noopener"
+          >Read the personal use license
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+            <use href="#icon-ExternalLink"></use></svg
+        ></a>
+      </section>
+      <section id="install">
+        <div class="wrap">
+          <img width="58" height="58" src="assets/brands/cude-icon.svg" alt="" />
+          <h2>Build your AI development team.</h2>
+          <p class="intro">
+            Install the CLI on macOS or Linux. Run the Hub on a machine with Docker and Compose v2.
+          </p>
+          <div class="cli">
+            <div class="cmdtabs">
+              <button class="on">Install CLI</button><button>Start Hub</button
+              ><button>Connect Runner</button>
+            </div>
+            <div class="cmdrow">
+              <span>$</span
+              ><code id="cmd-0"
+                >curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/main/install.sh | bash</code
+              ><code id="cmd-1">cude hub install</code
+              ><code id="cmd-2">cude runner install --hub http://127.0.0.1:7411&#10;cude runner start</code
+              ><button id="copy" aria-label="Copy command" title="Copy command">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+                  <use href="#icon-Copy"></use>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p class="installnote">
+            Review the installer before running it. Install the CLI on each machine.
+          </p>
+          <p class="installnote">Run on the Hub host. Keep the private dashboard link to yourself.</p>
+          <p class="installnote">For a Runner on the same host. Use your Hub URL on a remote machine.</p>
+          <a
+            class="link"
+            href="https://github.com/cude-ai/cude#install-the-cude-cli"
+            target="_blank"
+            rel="noopener"
+            >Installation guide
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+              <use href="#icon-BookOpen"></use></svg
+          ></a>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <span class="signature"
+          ><a class="brand" href="#home"
+            ><img width="108" height="24" src="assets/brands/cude-ai.svg" alt="Cude.ai"
+          /></a>
+          <span class="origin"
+            >Made in<button type="button" id="tower" aria-label="Berlin TV Tower" aria-describedby="city">
+              <svg width="16" height="32" viewBox="0 0 20 40" fill="none" aria-hidden="true">
+                <path d="M10 1.5v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                <path d="M10 1v7" stroke="#E85054" stroke-width="1.9" stroke-dasharray="2 1.8" />
+                <path
+                  d="M8.6 9h2.8v5H8.6zM8.9 20h2.2l1.35 17h-4.9zM5 38l2-2h6l2 2H5Z"
+                  fill="currentColor"
+                />
+                <circle cx="10" cy="16.5" r="5.6" fill="currentColor" />
+                <path
+                  d="M4.6 16.4Q10 17.8 15.4 16.4M6.5 14.5q3.5.8 7 0"
+                  stroke="white"
+                  stroke-width="1.1"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M3 38h14M8 9h4"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                /></svg
+              ><span role="tooltip" id="city" hidden>Berlin</span>
+            </button></span
+          ></span
+        >
+        <div>
+          <a href="#features">Product</a><a href="#plans">Plans</a
+          ><a
+            href="https://github.com/cude-ai/cude/blob/main/docs/roadmap.md"
+            target="_blank"
+            rel="noopener"
+            >Roadmap</a
+          ><a href="https://github.com/cude-ai/cude" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <button id="motion" aria-pressed="false">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+            <use href="#icon-Pause"></use>
+          </svg>
+          Pause motion
+        </button>
+      </div>
+    </footer>
+    <dialog id="sales" aria-labelledby="salestitle">
+      <button class="close" aria-label="Close dialog">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><use href="#icon-X"></use></svg>
+      </button>
+      <h2 id="salestitle">Enterprise plan</h2>
+      <p>
+        Request a private conversation with the Cude team through GitHub. The initial issue is public. Leave
+        company details and contact information out of it.
+      </p>
+      <a
+        class="btn dark"
+        href="https://github.com/cude-ai/cude/issues/new?title=Commercial%20use%20inquiry&amp;body=I%20would%20like%20to%20discuss%20an%20Enterprise%20license.%20Could%20you%20provide%20a%20private%20contact%20channel%3F"
+        target="_blank"
+        rel="noopener"
+        ><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+          <use href="#icon-ExternalLink"></use>
+        </svg>
+        Request a private channel</a
+      ><a
+        class="link"
+        href="https://github.com/cude-ai/cude/blob/main/PERMISSIONS.md"
+        target="_blank"
+        rel="noopener"
+        >Read permission terms</a
+      >
+    </dialog>
+    <div id="toast" role="status"></div>
+
+    <!-- Lucide symbols. See THIRD-PARTY-NOTICES.txt. -->
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <symbol id="icon-Activity" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+            ></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Blocks" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"
+            ></path>
+            <rect x="14" y="2" width="8" height="8" rx="1"></rect>
+          </g>
+        </symbol>
+        <symbol id="icon-BookOpen" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 7v14"></path>
+            <path
+              d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"
+            ></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Bot" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 8V4H8"></path>
+            <rect width="16" height="12" x="4" y="8" rx="2"></rect>
+            <path d="M2 14h2"></path>
+            <path d="M20 14h2"></path>
+            <path d="M15 13v2"></path>
+            <path d="M9 13v2"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Braces" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path>
+            <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Building2" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M10 12h4"></path>
+            <path d="M10 8h4"></path>
+            <path d="M14 21v-3a2 2 0 0 0-4 0v3"></path>
+            <path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"></path>
+            <path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Cable" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"></path>
+            <path d="M17 21v-2"></path>
+            <path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"></path>
+            <path d="M21 21v-2"></path>
+            <path d="M3 5V3"></path>
+            <path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"></path>
+            <path d="M7 5V3"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Check" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M20 6 9 17l-5-5"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-ChevronDown" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m6 9 6 6 6-6"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-ChevronRight" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m9 18 6-6-6-6"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-CircleCheck" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="m9 12 2 2 4-4"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-CircleDashed" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M10.1 2.182a10 10 0 0 1 3.8 0"></path>
+            <path d="M13.9 21.818a10 10 0 0 1-3.8 0"></path>
+            <path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"></path>
+            <path d="M2.182 13.9a10 10 0 0 1 0-3.8"></path>
+            <path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"></path>
+            <path d="M21.818 10.1a10 10 0 0 1 0 3.8"></path>
+            <path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"></path>
+            <path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-ClipboardList" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <path d="M12 11h4"></path>
+            <path d="M12 16h4"></path>
+            <path d="M8 11h.01"></path>
+            <path d="M8 16h.01"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-CodeXml" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m18 16 4-4-4-4"></path>
+            <path d="m6 8-4 4 4 4"></path>
+            <path d="m14.5 4-5 16"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Copy" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-ExternalLink" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M15 3h6v6"></path>
+            <path d="M10 14 21 3"></path>
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-FlaskConical" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"
+            ></path>
+            <path d="M6.453 15h11.094"></path>
+            <path d="M8.5 2h7"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-FolderKanban" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"
+            ></path>
+            <path d="M8 10v4"></path>
+            <path d="M12 10v2"></path>
+            <path d="M16 10v6"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Gauge" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m12 14 4-4"></path>
+            <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-GitBranch" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="6" x2="6" y1="3" y2="15"></line>
+            <circle cx="18" cy="6" r="3"></circle>
+            <circle cx="6" cy="18" r="3"></circle>
+            <path d="M18 9a9 9 0 0 1-9 9"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-GitMerge" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="18" cy="18" r="3"></circle>
+            <circle cx="6" cy="6" r="3"></circle>
+            <path d="M6 21V9a9 9 0 0 0 9 9"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-GitPullRequest" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="18" cy="18" r="3"></circle>
+            <circle cx="6" cy="6" r="3"></circle>
+            <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+            <line x1="6" x2="6" y1="9" y2="21"></line>
+          </g>
+        </symbol>
+        <symbol id="icon-History" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M12 7v5l4 2"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Laptop" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"
+            ></path>
+            <path d="M20.054 15.987H3.946"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Layers" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+            ></path>
+            <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path>
+            <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-LoaderCircle" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Menu" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 5h16"></path>
+            <path d="M4 12h16"></path>
+            <path d="M4 19h16"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Monitor" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+            <line x1="8" x2="16" y1="21" y2="21"></line>
+            <line x1="12" x2="12" y1="17" y2="21"></line>
+          </g>
+        </symbol>
+        <symbol id="icon-PanelLeft" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+            <path d="M9 3v18"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Pause" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="14" y="3" width="5" height="18" rx="1"></rect>
+            <rect x="5" y="3" width="5" height="18" rx="1"></rect>
+          </g>
+        </symbol>
+        <symbol id="icon-PenTool" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"
+            ></path>
+            <path
+              d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"
+            ></path>
+            <path d="m2.3 2.3 7.286 7.286"></path>
+            <circle cx="11" cy="11" r="2"></circle>
+          </g>
+        </symbol>
+        <symbol id="icon-Play" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+            ></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Plug" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 22v-5"></path>
+            <path d="M15 8V2"></path>
+            <path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"></path>
+            <path d="M9 8V2"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-RotateCcw" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-ScanEye" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+            <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+            <circle cx="12" cy="12" r="1"></circle>
+            <path
+              d="M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0"
+            ></path>
+          </g>
+        </symbol>
+        <symbol id="icon-Server" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="20" height="8" x="2" y="2" rx="2" ry="2"></rect>
+            <rect width="20" height="8" x="2" y="14" rx="2" ry="2"></rect>
+            <line x1="6" x2="6.01" y1="6" y2="6"></line>
+            <line x1="6" x2="6.01" y1="18" y2="18"></line>
+          </g>
+        </symbol>
+        <symbol id="icon-Settings" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+            ></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </g>
+        </symbol>
+        <symbol id="icon-Terminal" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 19h8"></path>
+            <path d="m4 17 6-6-6-6"></path>
+          </g>
+        </symbol>
+        <symbol id="icon-User" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </g>
+        </symbol>
+        <symbol id="icon-Users" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <path d="M16 3.128a4 4 0 0 1 0 7.744"></path>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+          </g>
+        </symbol>
+        <symbol id="icon-Waypoints" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="4.5" r="2.5"></circle>
+            <path d="m10.2 6.3-3.9 3.9"></path>
+            <circle cx="4.5" cy="12" r="2.5"></circle>
+            <path d="M7 12h10"></path>
+            <circle cx="19.5" cy="12" r="2.5"></circle>
+            <path d="m13.8 17.7 3.9-3.9"></path>
+            <circle cx="12" cy="19.5" r="2.5"></circle>
+          </g>
+        </symbol>
+        <symbol id="icon-Workflow" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="8" height="8" x="3" y="3" rx="2"></rect>
+            <path d="M7 11v4a2 2 0 0 0 2 2h4"></path>
+            <rect width="8" height="8" x="13" y="13" rx="2"></rect>
+          </g>
+        </symbol>
+        <symbol id="icon-X" viewBox="0 0 24 24">
+          <g
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+  </body>
+</html>
