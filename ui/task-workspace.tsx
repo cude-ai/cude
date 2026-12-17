@@ -386,6 +386,7 @@ export function TaskWorkspace({
   function renderDetails(t: Row, visible: Row[], filtered: boolean, clear: () => void) {
     const index = visible.findIndex((r) => r.ID === t.ID)
     const unavailable = !!(blocker && blocker.ID !== t.ID)
+    const gate = s.Quality?.find((g) => g.Task === t.ID)
     const runnable = pendingSteps(s.Plan!, t).every((key) => ready(s, key))
     const review = t.Status === "review"
     const canEdit = !["running", "accepted", "review"].includes(t.Status)
@@ -622,8 +623,20 @@ export function TaskWorkspace({
                   {t.Check.Label}
                 </Tag>
                 <span className="text-muted-foreground">
-                  Revision {t.Check.Revision.slice(0, 10)} · No project tests run
+                  Revision {t.Check.Revision.slice(0, 10)} ·{" "}
+                  {gate ? "Quality gate · " + gate.Status : "No project tests run"}
                 </span>
+                {gate && (
+                  <Button
+                    variant="outline"
+                    type="button"
+                    size="sm"
+                    disabled={locked || !gate.Runnable}
+                    onClick={() => dispatch({ Op: "runChecks", TaskID: t.ID })}
+                  >
+                    Run checks
+                  </Button>
+                )}
               </div>
             )}
             {code && t.Workspace ? (
@@ -692,7 +705,13 @@ export function TaskWorkspace({
                 <div className={line}>
                   {code ? (
                     <>
-                      <Button type="button" disabled={locked} onClick={() => show("approve")}>
+                      <Button
+                        type="button"
+                        disabled={
+                          locked || (!!gate && !["passed", "warning"].includes(gate.Status))
+                        }
+                        onClick={() => show("approve")}
+                      >
                         <Check />
                         {__PREVIEW__ ? "Preview approval" : "Approve and save version"}
                       </Button>
@@ -1288,8 +1307,9 @@ function TaskDialog({
               )}
               {panel === "approve" && current?.Check && (
                 <p>
-                  {current.Check.Label} · Revision {current.Check.Revision.slice(0, 10)}. No project
-                  tests run. {current.Output && "Review the Markdown before saving."}
+                  {current.Check.Label} · Revision {current.Check.Revision.slice(0, 10)}.{" "}
+                  {s.Quality?.find((g) => g.Task === current.ID)?.Reason ?? "No project tests run."}{" "}
+                  {current.Output && "Review the Markdown before saving."}
                 </p>
               )}
               {panel === "approve" && current?.Output === "report" && (

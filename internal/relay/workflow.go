@@ -40,6 +40,7 @@ func writePrivate(path string, b []byte) error {
 }
 
 type Plan struct {
+	Verifications                   []VerificationRun       `json:",omitempty"`
 	Profiles                        map[string]CheckProfile `json:",omitempty"`
 	Branching                       string                  `json:",omitempty"`
 	MergeAuthority                  string                  `json:",omitempty"`
@@ -94,6 +95,11 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	PendingCheck                                        *VerificationRun  `json:",omitempty"`
+	CheckEnvironment                                    string            `json:",omitempty"`
+	SupportsChecks                                      bool              `json:",omitempty"`
+	Checking                                            bool              `json:",omitempty"`
+	Quality                                             []QualityGate     `json:",omitempty"`
 	SupportsProfiles                                    bool              `json:",omitempty"`
 	ShareExecutions                                     bool              `json:",omitempty"`
 	SupportsGitPlan                                     bool              `json:",omitempty"`
@@ -226,6 +232,14 @@ func (r *runner) initialize(id string) error {
 	s.Name = o.Name
 	s.SupportsAgents = true
 	s.SupportsProfiles = true
+	s.SupportsChecks = true
+	s.Checking = false
+	if s.PendingCheck != nil {
+		if err := r.interruptChecks(); err != nil {
+			return err
+		}
+	}
+	s.CheckEnvironment = checkEnvironment()
 	s.SupportsWorkflows = true
 	s.SupportsConversation = true
 	s.SupportsProjectStatus = true
@@ -498,7 +512,7 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	if projectChange(a.Op) {
 		return r.changeProject(a)
 	}
-	if a.Op == "scanProfile" || a.Op == "task" || a.Op == "askTask" || a.Op == "planTasks" {
+	if a.Op == "runChecks" || a.Op == "scanProfile" || a.Op == "task" || a.Op == "askTask" || a.Op == "planTasks" {
 		s.BusyProjectID = s.Current.ID
 		defer func() { s.BusyProjectID = "" }()
 	}
@@ -636,6 +650,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	}
 	if s.Phase != "active" {
 		return invalid
+	}
+	if a.Op == "runChecks" {
+		return r.verifyChanges(ctx, a)
 	}
 	if profileAction(a.Op) {
 		return r.updateProfile(ctx, a)
@@ -820,6 +837,12 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 		}
 		if writePrivate(filepath.Join(s.Path, name), []byte(t.Code)) != nil {
 			return errors.New("Cannot save the approved version.")
+		}
+		if t.Check != nil && t.Check.Status == "unavailable" && s.hasProjectCheck(*t) {
+			copyCheck := *t.Check
+			copyCheck.Status = "pass"
+			copyCheck.Label = "Project checks passed"
+			t.Check = &copyCheck
 		}
 		t.ApprovedRevision = t.revision()
 		t.Order = highest + 1

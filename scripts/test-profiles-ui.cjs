@@ -127,12 +127,20 @@ async function test() {
       assert.equal(await p.$eval(row, (e) => e.value), "Required")
       assert(await p.$eval(repo, (e) => e.disabled))
       await p.select(policy, "no-new-regressions")
+      const drop = 'input[aria-label="Maximum coverage drop"]'
+      await p.type(drop, "2")
+      await p.$$eval('main input[type="checkbox"]', (items) => items.forEach((e) => e.click()))
       await button("Save rules")
       await waitText("Owner settings")
       await waitText("Revision 4")
       await p.select('select[aria-label="Discovery"]', "local")
       await button("Rescan")
       await waitText("Revision 5")
+      assert.equal(await p.$eval(drop, (e) => e.value), "2")
+      assert.equal(
+        await p.$$eval('main input[type="checkbox"]:checked', (items) => items.length),
+        2,
+      )
       assert.equal(await p.$eval(policy, (e) => e.value), "no-new-regressions")
       assert.equal(await p.$eval(row, (e) => e.value), "Required")
       await button("Show suggestions")

@@ -65,6 +65,7 @@ async function test() {
       await p.select("[role=dialog] select", "separate")
       await button("Save policy")
       await waitText("Separate acceptance")
+      await button("Run feature checks")
       await button("Review revisions")
       await waitText("Accept and authorize")
       await fit()

@@ -104,7 +104,13 @@ export function TeamEditor({ s, locked, go, version, save }: TeamProps) {
             v={
               locked
                 ? "neutral"
-                : rows.every((r) => r.usable || r.role === "Product Owner" || r.role === "QA Agent")
+                : rows.every(
+                      (r) =>
+                        r.usable ||
+                        r.role === "Product Owner" ||
+                        r.role === "QA Agent" ||
+                        r.role === "Independent Reviewer",
+                    )
                   ? "success"
                   : "warning"
             }
@@ -164,7 +170,9 @@ export function TeamEditor({ s, locked, go, version, save }: TeamProps) {
                     <div>
                       <h3 className="text-sm">{stepName(s, role)}</h3>
                       <p className="mt-0.5 text-xs">
-                        {role === "Product Owner" || role === "QA Agent"
+                        {role === "Product Owner" ||
+                        role === "QA Agent" ||
+                        role === "Independent Reviewer"
                           ? "Optional"
                           : "Task execution"}
                       </p>

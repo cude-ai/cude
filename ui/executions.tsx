@@ -58,6 +58,7 @@ const operations: Record<string, string> = {
   task: "Task run",
   askTask: "Conversation",
   planTasks: "Task suggestions",
+  runChecks: "Repository verification",
   scanProfile: "Check discovery",
 }
 const statuses: Record<string, string> = {

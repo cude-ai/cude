@@ -348,6 +348,25 @@ function RepositoryProfile({
                     }}
                   />
                 </label>
+                {s.SupportsChecks && (
+                  <label className="grid min-w-0 flex-[1_1_9rem] gap-1.5 text-sm font-medium">
+                    Max. drop (points)
+                    <Input
+                      type="number"
+                      aria-label="Maximum coverage drop"
+                      min={0}
+                      max={100}
+                      disabled={readonly}
+                      placeholder="Off"
+                      value={policy.MaximumDrop ?? ""}
+                      onChange={(e) => {
+                        const n = Number(e.target.value)
+                        if (Number.isInteger(n) && n >= 0 && n <= 100)
+                          patch({ MaximumDrop: e.target.value === "" ? undefined : n })
+                      }}
+                    />
+                  </label>
+                )}
                 {admin && (
                   <label className="grid min-w-0 flex-[1_1_11rem] gap-1.5 text-sm font-medium">
                     Requirement preset
@@ -383,6 +402,21 @@ function RepositoryProfile({
                       <option value="full">Full · all required</option>
                     </NativeSelect>
                   </label>
+                )}
+                {s.SupportsChecks && (
+                  <div className="flex flex-wrap gap-4 text-sm">
+                    {(["RequireQA", "RequireReview"] as const).map((key) => (
+                      <label key={key} className={line}>
+                        <input
+                          type="checkbox"
+                          disabled={readonly}
+                          checked={!!policy[key]}
+                          onChange={(e) => patch({ [key]: e.target.checked })}
+                        />
+                        {key === "RequireQA" ? "Require QA Agent" : "Require independent review"}
+                      </label>
+                    ))}
+                  </div>
                 )}
                 {admin && !editing && (
                   <Button
@@ -482,8 +516,8 @@ function RepositoryProfile({
               empty="No checks yet. An administrator can add a custom check."
             />
             <p className="text-xs">
-              Rules are saved for future verification. This preview does not run checks or change
-              approvals.
+              Run saved rules in Check runs. Commands and supplemental QA tests execute with the
+              Runner account’s access. Keep secrets out of arguments.
             </p>
           </div>
         </>

@@ -125,6 +125,7 @@ export type Note = {
   Revision: number
 }
 export type Plan = {
+  Verifications?: import("./check-runs").CheckRun[]
   Profiles?: Record<string, CheckProfile>
   Knowledge?: Note[]
   Acceptance?: Acceptance
@@ -149,6 +150,9 @@ export type Machine = {
 }
 export type State = {
   SupportsProfiles?: boolean
+  SupportsChecks?: boolean
+  Checking?: boolean
+  Quality?: import("./check-runs").Gate[]
   ShareExecutions?: boolean
   SupportsKnowledge?: boolean
   SupportsDecisions?: boolean
@@ -317,6 +321,9 @@ export type CheckStep = {
   Required: boolean
 }
 export type CheckPolicy = {
+  MaximumDrop?: number
+  RequireQA?: boolean
+  RequireReview?: boolean
   Regression: "all-pass" | "no-new-regressions"
   MinimumCoverage: number
   Steps: CheckStep[]

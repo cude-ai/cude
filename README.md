@@ -4,13 +4,13 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.21.0-preview.1 • Developer preview**
+**Self-hosted agent workspace • 0.21.0-preview.8 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
 ## Repository check profiles
 
-Open [Projects → your project → Check profiles](docs/check-profiles.md) to inspect a shared branch in a mapped Runner clone. Discover checks across packages, request an independent QA strategy and save custom commands, requirements, coverage and regression settings. This preview plans checks. It does not execute them or change approval decisions.
+Open [Projects → your project → Check profiles](docs/check-profiles.md) to inspect a shared branch in a mapped Runner clone. Discover checks across packages, request an independent QA strategy and save custom commands, requirements, coverage and regression settings. Open **Check runs** to run saved checks on repository drafts and combined feature changes. Review test regressions, coverage, optional independent QA and code review before approval. Commands execute directly as the Runner user. Map only trusted clones.
 
 ## Runner execution history
 
@@ -24,7 +24,7 @@ Use [Cude Bot planning](docs/git-planning.md) to check a reviewed patch against 
 
 ## Connect an MCP client
 
-Open **Settings → MCP** on the Hub. Create one expiring token per trusted client, starting with **Read only**. Copy the server URL and select Streamable HTTP with a bearer token. Use HTTPS for remote connections. See the [MCP guide](docs/mcp.md) for all 46 tools, access levels, monitoring and limits.
+Open **Settings → MCP** on the Hub. Create one expiring token per trusted client, starting with **Read only**. Copy the server URL and select Streamable HTTP with a bearer token. Use HTTPS for remote connections. See the [MCP guide](docs/mcp.md) for all 55 tools, access levels, monitoring and limits.
 
 ## Install the Cude CLI
 
@@ -173,7 +173,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Upgrade the hub and Cude Runner together to 0.21.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Upgrade the hub and Cude Runner together to 0.21.0-preview.8 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 

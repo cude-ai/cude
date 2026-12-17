@@ -41,7 +41,7 @@ func (q taskChange) action(id string) (Action, error) {
 }
 
 var errToolFields = errors.New("Check the operation, IDs, version and required fields.")
-var workOps = []string{"scanProfile", "open", "add", "edit", "task", "askTask", "planTasks", "idea", "dismiss", "saveFeature", "reviewHeads", "checkMerge", "reject", "setWorkflow", "stopProjectJob", "next", "refresh", "verify"}
+var workOps = []string{"runChecks", "stopChecks", "scanProfile", "open", "add", "edit", "task", "askTask", "planTasks", "idea", "dismiss", "saveFeature", "reviewHeads", "checkMerge", "reject", "setWorkflow", "stopProjectJob", "next", "refresh", "verify"}
 var manageOps = []string{"saveProfile", "branching", "mergeAuthority", "new", "ready", "connected", "explore", "back", "recommend", "install", "cancelProject", "reopenProject", "restoreProject", "archiveProject", "knowledge", "verification", "acceptance", "installCLI", "updateCLI"}
 
 func (t mcpTools) submit(ctx context.Context, a Action) (any, error) {
@@ -94,6 +94,7 @@ func (t mcpTools) submit(ctx context.Context, a Action) (any, error) {
 }
 
 func (t mcpTools) addWork() {
+	t.addCheckActions()
 	tool(t, "discover_checks", "Scan the shared branch in the mapped local clone. Set revision to zero for the first scan. With QA enabled, send derived tool and check metadata to the assigned model. No proposed project commands are executed.", false, func(ctx context.Context, q struct {
 		changeInput
 		Repository string `json:"repository"`

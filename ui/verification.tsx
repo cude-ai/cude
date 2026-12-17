@@ -78,7 +78,7 @@ export function Verification({ s, stale, locked, admin, save, open }: Props) {
             <span className="text-sm tabular-nums">
               {result.ReadyScopes} of {result.Scopes.length} features passed
             </span>
-            <p>Task status stays unchanged. Project tests are not included.</p>
+            <p>See Check runs for repository tests and quality gates.</p>
             {!admin && <p>Only an administrator can change the project policy.</p>}
           </div>
           <ListTable

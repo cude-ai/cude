@@ -49,9 +49,10 @@ type agentAttempt struct {
 
 type execution struct {
 	executionRecord
-	dir, path string
-	owner     *os.File
-	modes     map[string]string
+	checkBlocked bool
+	dir, path    string
+	owner        *os.File
+	modes        map[string]string
 }
 
 type executionKey struct{}
@@ -232,6 +233,9 @@ func (r *runner) execute(ctx context.Context, a Action, fn func(context.Context)
 	}()
 	err = fn(context.WithValue(ctx, executionKey{}, x))
 	outcome = executionOutcome(ctx, err)
+	if a.Op == "runChecks" && outcome == "succeeded" && x.checkBlocked {
+		outcome = "blocked"
+	}
 	if a.Op == "task" && outcome == "succeeded" {
 		for _, t := range r.state.Tasks {
 			if t.ID == a.TaskID && (t.Status == "review" || t.Status == "blocked") {

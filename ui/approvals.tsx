@@ -39,7 +39,8 @@ function inbox(s: State): Item[] {
       task: t.ID,
       kind: "Task draft",
       status: "Review needed",
-      note: t.Check?.Label || "Check unavailable",
+      note:
+        s.Quality?.find((g) => g.Task === t.ID)?.Reason || t.Check?.Label || "Check unavailable",
       action: "Open task",
     }))
   for (const f of s.Plan?.Features || []) {
@@ -50,11 +51,16 @@ function inbox(s: State): Item[] {
     const integrated = merged === f.Changes.length
     if (!f.Acceptance && !integrated) continue
     const authorized = !!f.Decision || !f.Acceptance
-    const ready = f.TaskIDs.every((id) => tasks.some((t) => t.ID === id && t.DependencyReady))
+    const gate = s.Quality?.find((g) => g.Feature === f.ID)
+    const ready =
+      (!f.Review || !gate || ["passed", "warning"].includes(gate.Status)) &&
+      f.TaskIDs.every((id) => tasks.some((t) => t.ID === id && t.DependencyReady))
     const action = authorized
       ? "Open feature"
       : !ready
-        ? "View checks"
+        ? gate?.Runnable && f.Review && !["passed", "warning"].includes(gate.Status)
+          ? "Run feature checks"
+          : "View checks"
         : f.Review
           ? "Review revisions"
           : "Check revisions"
@@ -77,7 +83,12 @@ function inbox(s: State): Item[] {
           : f.Review
             ? "Review needed"
             : "Check revisions",
-      note: merged + " of " + f.Changes.length + " merges verified",
+      note:
+        merged +
+        " of " +
+        f.Changes.length +
+        " merges verified" +
+        (gate ? " · Quality gate " + gate.Status : ""),
       action,
     })
   }
@@ -107,6 +118,7 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
   const choose = (row: Item) => {
     if (row.task) return open(row.task)
     const f = row.feature!
+    if (row.action === "Run feature checks") return void act({ Op: "runChecks", FeatureID: f.ID })
     if (row.action === "Check revisions") return void act({ Op: "reviewHeads", FeatureID: f.ID })
     if (row.action === "Review revisions") return select({ version: s.Version, feature: f })
     open(undefined, f.ID)
@@ -184,7 +196,9 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={i.action === "Check revisions" && disabled}
+                  disabled={
+                    ["Run feature checks", "Check revisions"].includes(i.action) && disabled
+                  }
                   onClick={() => choose(i)}
                 >
                   {i.action}

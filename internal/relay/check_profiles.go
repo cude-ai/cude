@@ -27,6 +27,9 @@ type CheckStep struct {
 }
 
 type CheckPolicy struct {
+	MaximumDrop     *int `json:",omitempty"`
+	RequireQA       bool `json:",omitempty"`
+	RequireReview   bool `json:",omitempty"`
 	Regression      string
 	MinimumCoverage int
 	Steps           []CheckStep
@@ -87,7 +90,7 @@ func validSteps(steps []CheckStep) bool {
 }
 
 func (p *CheckPolicy) valid() bool {
-	return p != nil && (p.Regression == "all-pass" || p.Regression == "no-new-regressions") &&
+	return p != nil && (p.MaximumDrop == nil || *p.MaximumDrop >= 0 && *p.MaximumDrop <= 100) && (p.Regression == "all-pass" || p.Regression == "no-new-regressions") &&
 		p.MinimumCoverage >= 0 && p.MinimumCoverage <= 100 && len(p.Steps) > 0 && validSteps(p.Steps)
 }
 

@@ -156,6 +156,12 @@ export function Features({
           <section className="grid min-w-0 gap-2 rounded-lg border p-4">
             <h2 className="text-base">Acceptance criteria</h2>
             <p className="whitespace-pre-wrap text-sm">{current.Criteria}</p>
+            {s.Quality?.find((g) => g.Feature === current.ID) && (
+              <p className="text-sm">
+                Quality gate · {s.Quality.find((g) => g.Feature === current.ID)?.Status} · See Check
+                runs for details.
+              </p>
+            )}
             {s.Evaluation?.Scopes.find((scope) => scope.FeatureID === current.ID)?.Reasons?.map(
               (reason) => (
                 <p key={reason} className="text-sm">

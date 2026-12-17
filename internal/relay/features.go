@@ -112,6 +112,9 @@ func (s State) validateFeature(a Action) error {
 	if a.FeatureID != "" && (f == nil || f.Confirmed) {
 		return versionConflict
 	}
+	if (a.Op == "authorizeMerge" || a.Op == "confirmFeature") && f != nil && !s.featureQuality(*f) {
+		return errQuality
+	}
 	switch a.Op {
 	case "reviewHeads", "authorizeMerge":
 		if !s.SupportsDecisions || f == nil || !f.canReview(s.Tasks) {

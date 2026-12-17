@@ -29,6 +29,7 @@ export const stepName = (s: State, key: string) =>
       ? "Task suggestions"
       : getStep(s.Plan, key)?.Name || key
 export function defaultAgent(s: State, key: string) {
+  if (key === "Independent Reviewer") return "reviewer"
   if (!s.Plan?.Workflow) {
     const matches = s.Assigned?.filter((b) => b.Spec.Role === key) || []
     if (matches.length > 1) return ""
@@ -50,7 +51,12 @@ export const availableModels = (s: State) => (s.Models || []).filter((m) => elig
 export const teamProject = (s: State) => (s.Phase === "active" ? s.Current.ID : "")
 export const teamRoles = (s: State) =>
   s.Phase === "active"
-    ? ["Product Owner", ...(s.Plan?.Roles || []), ...(s.SupportsProfiles ? ["QA Agent"] : [])]
+    ? [
+        "Product Owner",
+        ...(s.Plan?.Roles || []),
+        ...(s.SupportsProfiles ? ["QA Agent"] : []),
+        ...(s.SupportsChecks ? ["Independent Reviewer"] : []),
+      ]
     : []
 export function attach(s: State, c: AgentCatalog): State {
   const Assigned: Binding[] = [],

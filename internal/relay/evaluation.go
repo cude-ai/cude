@@ -40,19 +40,21 @@ func policy(mode string) string {
 func prepareEvaluation(m *machine) {
 	s := &m.State
 	s.Evaluation = nil
+	s.Quality = nil
 	if !s.SupportsEvaluation || s.Phase != "active" || s.Plan == nil || s.Plan.ID != s.Current.ID {
 		return
 	}
 	// Never annotate the cached Runner snapshot or the on-disk board.
 	s.Tasks = slices.Clone(s.Tasks)
 	for i, t := range s.Tasks {
-		s.Tasks[i].DependencyReady = dependencyReady(t)
+		s.Tasks[i].DependencyReady = dependencyReady(t) && s.gateAllows(t.ID, "")
 		if t.Status == "review" {
 			s.Tasks[i].DraftRevision = t.revision()
 		}
 	}
 	if m.Online {
 		s.Evaluation = evaluate(s.Plan, s.Tasks)
+		s.Quality = s.qualityOverview()
 	}
 }
 

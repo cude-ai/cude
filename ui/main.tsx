@@ -41,6 +41,7 @@ import { Approvals } from "./approvals"
 import { Executions } from "./executions"
 import { Metrics } from "./metrics"
 import { ProjectHistory } from "./project-history"
+import { CheckRuns } from "./check-runs"
 import { CheckProfiles } from "./check-profiles"
 import { Verification } from "./verification"
 import { Features } from "./features"
@@ -118,6 +119,7 @@ type ProjectSection =
   | "executions"
   | "metrics"
   | "history"
+  | "checks"
   | "profiles"
   | "verification"
   | "features"
@@ -128,6 +130,7 @@ type ProjectSection =
 type Route = {
   flows?: WorkflowPage
   repository?: string
+  detail?: string
   run?: string
   before?: string
   revision?: number
@@ -192,6 +195,14 @@ function readRoute(): Route {
   const id = q.get("project") || q.get("machine") || ""
   if (page === "tasks") {
     const section = q.get("panel")
+    if (section === "checks")
+      return {
+        page,
+        id,
+        section,
+        run: q.get("run") || undefined,
+        detail: q.get("detail") || undefined,
+      }
     if (section === "profiles")
       return { page, id, section, repository: q.get("repository") || undefined }
     if (section === "executions")
@@ -235,6 +246,7 @@ function remember(route: Route, replace = false) {
     "repository",
     "revision",
     "run",
+    "detail",
     "before",
     "screen",
     "task",
@@ -267,6 +279,9 @@ function remember(route: Route, replace = false) {
       )
     )
       query.delete(name)
+  if (route.detail) query.set("detail", route.detail)
+  if (route.run) query.set("run", route.run)
+  if (route.before) query.set("before", route.before)
   if (route.repository) query.set("repository", route.repository)
   if (route.revision) query.set("revision", String(route.revision))
   if (route.feature) query.set("feature", route.feature)
@@ -386,6 +401,7 @@ function App() {
   useEffect(() => {
     if (
       __PREVIEW__ ||
+      route.section === "checks" ||
       route.section === "verification" ||
       route.section === "knowledge" ||
       route.section === "executions" ||
@@ -646,7 +662,7 @@ function App() {
       blocked ||
       !host.Online ||
       host.Pending ||
-      (before.Busy && !["next", "cancel", "stopProjectJob"].includes(a.Op))
+      (before.Busy && !["next", "cancel", "stopProjectJob", "stopChecks"].includes(a.Op))
     )
       return false
     fail("")
@@ -748,6 +764,7 @@ function App() {
           route.section === "metrics" ||
           route.section === "knowledge" ||
           route.section === "approvals" ||
+          route.section === "checks" ||
           route.section === "profiles" ||
           route.section === "verification" ||
           route.section === "history") &&
@@ -756,6 +773,8 @@ function App() {
       ) {
         if (scene === "empty" && next.Plan && route.section !== "history") {
           next.Plan.Profiles = {}
+          next.Plan.Verifications = []
+          next.Quality = []
           next.Plan.Knowledge = []
           next.Plan.Features = []
           if (route.section === "verification" || route.section === "approvals") next.Tasks = []
@@ -948,6 +967,7 @@ function App() {
     window.scrollTo({ top: 0 })
   }, [
     route.repository,
+    route.detail,
     route.run,
     route.before,
     route.feature,
@@ -960,7 +980,15 @@ function App() {
     chosen,
   ])
   const selectProjectSection = (next: ProjectSection | "setup") => {
-    if (next === section && !route.feature && !route.revision && !route.run && !route.before) return
+    if (
+      next === section &&
+      !route.detail &&
+      !route.feature &&
+      !route.revision &&
+      !route.run &&
+      !route.before
+    )
+      return
     if (
       recordsOpen &&
       next !== "history" &&
@@ -1243,6 +1271,7 @@ function App() {
                               { id: "knowledge", label: "Knowledge" },
                               { id: "verification", label: "Verification" },
                               { id: "profiles", label: "Check profiles" },
+                              { id: "checks", label: "Check runs" },
                               { id: "executions", label: "Executions" },
                               { id: "metrics", label: "Metrics" },
                               { id: "history", label: "History" },
@@ -1348,6 +1377,23 @@ function App() {
                         remember(target)
                         setRoute(target)
                       }}
+                    />
+                  ) : page === "tasks" && s.Plan && route.section === "checks" ? (
+                    <CheckRuns
+                      key={[s.ID, s.Current.ID, route.run, route.detail].join("/")}
+                      s={s}
+                      locked={locked || readOnly}
+                      stale={stale}
+                      run={route.run}
+                      detail={route.detail}
+                      navigate={(detail, run) => {
+                        const next = { ...route, detail, run }
+                        remember(next)
+                        setRoute(next)
+                      }}
+                      dispatch={async (a) =>
+                        !!owner && !!current?.active && !readOnly && perform(owner, a)
+                      }
                     />
                   ) : page === "tasks" && s.Plan && route.section === "profiles" ? (
                     <CheckProfiles

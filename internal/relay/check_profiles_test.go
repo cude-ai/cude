@@ -89,7 +89,7 @@ case "$prompt" in *'testFiles":3'*'Vitest'*) printf '%s' '{"strategy":"Check API
 	if err := command(r, a); err != versionConflict {
 		t.Fatal("stale scan", err)
 	}
-	policy := &CheckPolicy{"no-new-regressions", 83, []CheckStep{{"Custom", "ui", "local-check", []string{"all"}, true}}}
+	policy := &CheckPolicy{Regression: "no-new-regressions", MinimumCoverage: 83, Steps: []CheckStep{{"Custom", "ui", "local-check", []string{"all"}, true}}}
 	save := Action{Op: "saveProfile", Profile: &ProfileRequest{Repository: "github:1", Branch: "main", Revision: 1, Policy: policy}, Sources: a.Sources}
 	must(t, r, save)
 	a.Profile.Revision = 2
@@ -208,7 +208,7 @@ func TestProfileHistory(t *testing.T) {
 		t.Fatal(e)
 	}
 	q.Revision = 1
-	q.Policy = &CheckPolicy{"all-pass", 80, []CheckStep{{"Test", ".", "go", []string{"test", "./..."}, true}}}
+	q.Policy = &CheckPolicy{Regression: "all-pass", MinimumCoverage: 80, Steps: []CheckStep{{"Test", ".", "go", []string{"test", "./..."}, true}}}
 	a.Op = "saveProfile"
 	a.Snapshot = nil
 	if h.records.authorize(ctx, m, &a, Actor{Role: memberRole}) == nil {
@@ -368,7 +368,7 @@ case "$prompt" in *UNSHARED_BODY*) exit 7;; *check:contracts*) printf '%s' '{"st
 	if !strings.Contains(result, commit) || !strings.Contains(result, "Include contract tests.") || strings.Contains(result, "UNSHARED_BODY") {
 		t.Fatal("invalid inventory", result)
 	}
-	save := fields{"version": r.state.Version, "repository": "github:1", "branch": "main", "revision": 1, "policy": CheckPolicy{"all-pass", 85, []CheckStep{{"Contract tests", ".", "npm", []string{"run", "check:contracts"}, true}}}}
+	save := fields{"version": r.state.Version, "repository": "github:1", "branch": "main", "revision": 1, "policy": CheckPolicy{Regression: "all-pass", MinimumCoverage: 85, Steps: []CheckStep{{"Contract tests", ".", "npm", []string{"run", "check:contracts"}, true}}}}
 	call(work.Secret, "save_verification_profile", save)
 	if poll() != nil {
 		t.Fatal("work token wrote a policy")
