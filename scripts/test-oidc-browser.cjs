@@ -50,13 +50,13 @@ async function run() {
     await p.select("[role=dialog] select", "Admin")
     await press("Create invitation")
     await see("Invitation created")
-    await p.click('[aria-label="Account for Local administrator"]')
+    await p.click('[aria-label="LA · Account for Local administrator"]')
     await press("Sign out")
     await see("Continue with SSO")
     await press("Continue with SSO")
     await see("Connect your first machine")
     step = "viewer"
-    await p.waitForSelector('[aria-label="Account for Alice Example"]')
+    await p.waitForSelector('[aria-label="AE · Account for Alice Example"]')
     assert(
       await p.evaluate(
         () =>
@@ -91,7 +91,7 @@ async function run() {
     )
     await p.reload()
     await see("Invited team@example.org")
-    await p.click('[aria-label="Account for Alice Example"]')
+    await p.click('[aria-label="AE · Account for Alice Example"]')
     await press("Sign out")
     await see("Continue with SSO")
     console.log(

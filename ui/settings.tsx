@@ -89,7 +89,7 @@ export function SignIn({ result, onPreview }: { result: string | null; onPreview
             Try again
           </Button>
         )}
-        {__PREVIEW__ && <p className="text-xs">DR-16 v1.0 / {innerWidth}px / Offline preview</p>}
+        {__PREVIEW__ && <p className="text-xs">DR-16 v1.1 / {innerWidth}px / Offline preview</p>}
       </section>
     </main>
   )
@@ -98,21 +98,23 @@ export function Account({ person, logout }: { person: Actor; logout: () => Promi
   const [open, show] = useState(false),
     [error, fail] = useState(false),
     [waiting, wait] = useState(false)
+  const initials = person.Name.trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase()
   return (
     <>
       <Button
         size="icon"
         variant="ghost"
         className="rounded-full bg-muted text-xs font-semibold"
-        aria-label={"Account for " + person.Name}
+        aria-label={initials + " · Account for " + person.Name}
         title={person.Name}
         onClick={() => show(true)}
       >
-        {person.Name.split(/\s+/)
-          .slice(0, 2)
-          .map((s) => s[0])
-          .join("")
-          .toUpperCase()}
+        {initials}
       </Button>
       {open && (
         <Modal

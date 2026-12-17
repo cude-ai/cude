@@ -17,7 +17,7 @@ async function test() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) errors.push("unexpected network request")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.1.html")).href
     const click = async (selector) => {
       await p.click(selector)
       await wait()

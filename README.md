@@ -148,7 +148,7 @@ Use one trusted team and trusted machines per hub. Keep unrelated organizations 
 
 ## Local previews
 
-Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR16-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
+Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR16-v1.1.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
 
 ## Source and documentation
 
