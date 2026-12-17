@@ -1,9 +1,12 @@
 import { build } from "esbuild"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, writeFileSync, readFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, writeFileSync, readFileSync } from "node:fs"
 mkdirSync("dist", { recursive: true })
 mkdirSync("preview", { recursive: true })
 mkdirSync("dist/brands", { recursive: true })
+copyFileSync("../assets/brand/cude-icon.png", "dist/brands/cude-icon.png")
+const inlineIcon =
+  "data:image/svg+xml;base64," + readFileSync("../assets/brand/cude-icon.svg", "base64")
 execFileSync(
   "../node_modules/.bin/tailwindcss",
   ["-i", "theme.css", "-o", "dist/app.css", "--minify"],
@@ -65,10 +68,16 @@ for (const preview of [true, false]) {
   }
   const css = readFileSync("dist/app.css", "utf8")
   const title = "cude | Organization"
+  const icons = preview
+    ? `<link rel="icon" type="image/svg+xml" sizes="any" href="${inlineIcon}">`
+    : '<link rel="icon" type="image/png" sizes="1024x1024" href="/brands/cude-icon.png">' +
+      '<link rel="icon" type="image/svg+xml" sizes="any" href="/brands/cude-icon.svg">' +
+      '<link rel="apple-touch-icon" href="/brands/cude-icon.png">'
   const head =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="application-name" content="cude"><meta name="description" content="Manage projects, agents, machines and integrations across your organization."><title>' +
     title +
-    "</title>"
+    "</title>" +
+    icons
   const body =
     '</head><body><div id="root"></div><noscript>Enable JavaScript to use this workspace.</noscript>'
   if (preview)

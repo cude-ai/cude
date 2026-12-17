@@ -22,7 +22,7 @@ install_cude_cli() {
     echo "Usage: bash install.sh [--source DIR]" >&2
     return 1
   fi
-  expected=4dcb79956c3bae625f91c3724b3008489410b02d51b07b3e143731b7fa913d44
+  expected=3e5c565b3f352e4f49def83b38ddf082faaeef7448e85891e4eb496fc4bba5b2
   if command -v sha256sum >/dev/null; then actual=$(sha256sum "$stage"); else actual=$(shasum -a 256 "$stage"); fi
   if [[ "${actual%% *}" != "$expected" ]]; then
     echo "CLI checksum mismatch. No changes were made to the installed CLI." >&2

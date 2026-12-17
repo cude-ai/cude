@@ -11,6 +11,9 @@
 !internal/**
 !packages/
 !packages/**
+!assets/brand/
+!assets/brand/*.svg
+!assets/brand/cude-icon.png
 !package*.json
 !ui/
 !ui/**

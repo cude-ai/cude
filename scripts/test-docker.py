@@ -324,6 +324,8 @@ try:
         assert get("/healthz") == b"ok\n" and b"app.js" in get("/")
         assert api("workspace")["Downloads"]
         assert b'name="application-name" content="cude"' in get("/")
+        for name in ("cude-ai.svg", "cude-ai-dark.svg", "cude-icon.svg", "cude-icon.png"):
+            assert get("/brands/" + name) == (ROOT / "assets" / "brand" / name).read_bytes()
         assert b"https://cude.ai" in get("/app.js")
         verify_distribution()
         settings = api("integrations", Op="list")

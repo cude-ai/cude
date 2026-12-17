@@ -154,6 +154,26 @@ async function test(offline, width, theme, entry = "machine") {
     await wait(120)
     assert.deepEqual(errors, [])
     assert.equal(d.documentElement.classList.contains("dark"), theme === "dark")
+    const favicon = q('link[rel="icon"][type="image/svg+xml"]')
+    if (offline) {
+      assert.match(favicon.href, /^data:image\/svg\+xml;base64,/)
+      assert.match(q('aside [aria-label="cude projects"] img').src, /^data:image\/svg\+xml/)
+    } else {
+      assert.equal(favicon.getAttribute("href"), "/brands/cude-icon.svg")
+      assert.equal(q('link[rel="apple-touch-icon"]').getAttribute("href"), "/brands/cude-icon.png")
+      const brand = () => q('aside [aria-label="cude projects"] img').getAttribute("src")
+      const logo = (dark) => "/brands/cude-ai" + (dark ? "-dark" : "") + ".svg"
+      assert.equal(brand(), logo(theme === "dark"))
+      if (entry === "machine" && theme === "light") {
+        await click(q('[aria-label="Switch to dark mode"]'))
+        assert.equal(brand(), logo(true))
+        await click(q('[aria-label="Collapse sidebar"]'))
+        assert.equal(brand(), favicon.getAttribute("href"))
+        await click(q('[aria-label="Switch to light mode"]'))
+        await click(q('[aria-label="Expand sidebar"]'))
+        assert.equal(brand(), logo(false))
+      }
+    }
     function assertSplit(id, rail) {
       const content = q("#" + id)
       assert(content && content.querySelector("h1"), "Place the page heading in the right column")
