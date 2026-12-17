@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.12.0-preview.1 • Developer preview**
+**Self-hosted agent workspace • 0.13.0-preview.1 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -101,7 +101,7 @@ Review the suggested development workflow. You can choose a different saved revi
 1. In **Agents**, start with an empty spec or copy Product Owner, Architect, Developer or Reviewer. Customize instructions, expected output and guidance. Assign each agent to the target machine and choose a primary model and up to two fallbacks there.
 2. In **Workflows**, create an ordered list of steps or copy a starter from **Templates**. Choose an agent, output and priority condition for each step. The same agent can appear several times. Drafts require human approval.
 3. For an existing project, open **Development pipeline** to preview a revision and select **Apply workflow**. Saving an organization workflow leaves existing projects pinned to their selected revision. Use the project team page to override the agent for an individual step.
-4. In **Tasks**, add work manually or ask an assigned agent for suggestions. Run the applicable steps, then request changes or save the reviewed module or patch on the runner. Rate limits can move an unfinished step to the next configured model. Authentication failures stop the run.
+4. In **Tasks**, add work manually or ask an assigned agent for suggestions. Run the applicable steps, then request changes or save the reviewed module, patch, document or report on the runner. Rate limits can move an unfinished step to the next configured model. Authentication failures stop the run.
 
 5. Open **Conversation** on a task to ask one agent at a time. Review **Task context** before sending. The agent can use the current draft and recent replies from other agents on that task. Replies do not change a task, approve a draft or trigger a workflow. See [task conversations](docs/operator.md#task-conversations) for retention, sharing and recovery.
 
@@ -115,9 +115,11 @@ Review the suggested development workflow. You can choose a different saved revi
 ## Track a feature through merge
 
 1. Open a project and choose **Features → New feature**. Define its outcome, priority and acceptance criteria. Link required tasks. Each task belongs to at most one feature.
-2. Add every required GitHub pull request or GitLab merge request, with its shared repository, request number and intended target branch. A draft can be saved before the requests exist.
+2. Add every required GitHub pull request or GitLab merge request, with its shared repository, request number and intended target branch. Link the code tasks covered by each request. Mark the changes that reach the final target. A draft can be saved before the requests exist.
 3. Approve local task drafts. In your Git provider, review and merge each change manually. Use **Verify merge** in Cude to read the provider record. The GitHub App needs read access to pull requests. The existing GitLab registration uses `read_api`.
 4. Review the merged revisions against all acceptance criteria and choose **Confirm acceptance**. The hub rechecks every request and its repository access before locking the feature. A changed record requires a new review. At least one approved task and one verified change are required. Saving edits to an unconfirmed scope resets its merge checks. The provider verifies merge facts. The human reviewer must verify that the changes cover the requested work.
+
+Open **Projects → Verification** to compare current task status with revision checks. The comparison never closes tasks or changes archive eligibility. Missing checks and unlinked changes stay unresolved. The default **Hybrid** policy applies to newly saved scopes. Admins can choose **Strict** or **Autonomous** per project. These choices show the next review step. Cude never dispatches a reviewer automatically in this preview.
 
 See [feature verification](docs/features.md) for limitations and the scope of integration access.
 
@@ -133,7 +135,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.12.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.13.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
@@ -155,7 +157,7 @@ Use one trusted team and trusted machines per hub. Keep unrelated organizations 
 
 ## Local previews
 
-Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR17-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
+Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR18-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
 
 ## Source and documentation
 
@@ -164,7 +166,7 @@ Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR17-v1.0.html` an
 | `install.sh` and `internal/relay/manager.sh` | Management CLI installer, hub and runner lifecycle |
 | `cmd/cude` | Go entry point for hub, runner and local modes |
 | `internal/relay` | Enrollment, assignment, workflow, provider adapters and tests |
-| `packages/contracts` | Shared agent and workflow templates consumed by Go and TypeScript |
+| `packages/contracts` | Shared templates and verification example for Go and TypeScript |
 | `ui` | React, TypeScript, shadcn/ui and Tailwind workspace |
 | `scripts/test-docker.py` | Isolated Compose and runner integration test |
 | [Operator guide](docs/operator.md) | Discovery scope, authentication, fallback and native builds |

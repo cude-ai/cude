@@ -36,6 +36,7 @@ import { attach, emptyCatalog } from "./agent-data"
 import { TeamEditor } from "./team"
 import { PairMachine } from "./pairing"
 import { MachineDetails } from "./agents"
+import { Verification } from "./verification"
 import { Features } from "./features"
 import { TaskWorkspace } from "./task-workspace"
 import { Board, Setup } from "./projects"
@@ -58,8 +59,7 @@ if (__PREVIEW__ && !routeParams().has("page")) {
   const q = routeParams()
   q.set("page", "tasks")
   q.set("project", "sample~demo-01")
-  q.set("task","3")
-  q.set("inspect","code")
+  q.set("panel", "verification")
   writeRouteParams(q, true)
 }
 const params = routeParams()
@@ -104,7 +104,7 @@ async function request<T>(path: string, data: unknown = {}): Promise<T> {
   return res.json()
 }
 
-type ProjectSection = "features" | "tasks" | "pipeline" | "resources" | "team"
+type ProjectSection = "verification" | "features" | "tasks" | "pipeline" | "resources" | "team"
 type Route = {
   flows?: WorkflowPage
   feature?: string
@@ -168,7 +168,10 @@ function readRoute(): Route {
     return {
       page,
       id,
-      section: section === "resources" || section === "pipeline" ? section : "tasks",
+      section:
+        section === "verification" || section === "resources" || section === "pipeline"
+          ? section
+          : "tasks",
     }
   }
   return { page, id: ["team", "tasks", "setup"].includes(page) ? id : "" }
@@ -323,7 +326,13 @@ function App() {
   } | null>(null)
   const [state, setState] = useState<Scenario>(__PREVIEW__ ? "full" : "loading")
   useEffect(() => {
-    if (__PREVIEW__ || !["setup", "tasks"].includes(page) || state !== "full") return
+    if (
+      __PREVIEW__ ||
+      route.section === "verification" ||
+      !["setup", "tasks"].includes(page) ||
+      state !== "full"
+    )
+      return
     let current = true
     request<Data>("integrations", { Op: "list" })
       .then((d) => {
@@ -661,13 +670,14 @@ function App() {
       prefer("")
       if (
         page === "tasks" &&
-        route.section === "features" &&
+        (route.section === "features" || route.section === "verification") &&
         route.id === "sample~demo-01" &&
         scene !== "new"
       ) {
         if (scene === "empty" && next.Plan) {
           next.Plan.Features = []
-          const target: Route = { page, id: route.id, section: "features" }
+          if (route.section === "verification") next.Tasks = []
+          const target: Route = { page, id: route.id, section: route.section }
           setRoute(target)
           remember(target, true)
         }
@@ -1119,6 +1129,7 @@ function App() {
                           ? [
                               { id: "features", label: "Features" },
                               { id: "tasks", label: "Tasks" },
+                              { id: "verification", label: "Verification" },
                               { id: "pipeline", label: "Development pipeline" },
                               { id: "team", label: "Team" },
                               { id: "resources", label: "Resources" },
@@ -1138,6 +1149,31 @@ function App() {
                       catalog={catalog}
                       openDevelopment={openDevelopment}
                       resources={resourcesFor(connections)}
+                    />
+                  ) : page === "tasks" && s.Plan && route.section === "verification" ? (
+                    <Verification
+                      key={s.ID + "~" + s.Current.ID}
+                      s={s}
+                      stale={stale}
+                      locked={locked || readOnly}
+                      admin={viewer?.Role === "Admin"}
+                      save={async (Choice) =>
+                        !!owner &&
+                        !!current?.active &&
+                        !readOnly &&
+                        perform(owner, { Op: "verification", Choice })
+                      }
+                      open={(task, feature) => {
+                        const target: Route = {
+                          page: "tasks",
+                          id: route.id,
+                          section: task ? "tasks" : "features",
+                          task,
+                          feature,
+                        }
+                        remember(target)
+                        setRoute(target)
+                      }}
                     />
                   ) : page === "tasks" && s.Plan && route.section === "features" ? (
                     <Features

@@ -227,7 +227,8 @@ func TestReadyBoardAndReview(t *testing.T) {
 	}
 	must(t, r, Action{Op: "reject", TaskID: id, Text: "Try a named export"})
 	must(t, r, Action{Op: "task", TaskID: id, Choice: "codex"})
-	must(t, r, Action{Op: "accept", TaskID: id})
+	if command(r,Action{Op:"accept",TaskID:id})==nil {t.Fatal("missing standalone revision accepted")}
+ must(t, r, Action{Op: "accept", TaskID: id, DraftRevision:r.state.Tasks[0].revision()})
 	task := r.state.Tasks[0]
 	if task.Status != "accepted" || len(task.Results) != 2 {
 		t.Fatal("review missing")

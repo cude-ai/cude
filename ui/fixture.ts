@@ -20,6 +20,9 @@ const featureSamples: Feature[] = [
       "Apply the same capitalization and whitespace rules in the catalog API and storefront. Preserve the original display name.",
     Priority: "P1",
     TaskIDs: ["2"],
+    Links: { "github:1/142": ["2"] },
+    FinalChanges: ["github:2/87"],
+    Verification: "hybrid",
     Changes: [
       { Repository: "github:1", Branch: "main", Number: 142 },
       { Repository: "github:2", Branch: "main", Number: 87 },
@@ -34,6 +37,9 @@ const featureSamples: Feature[] = [
     Criteria: "Reject empty queries and return each product once.",
     Priority: "P1",
     TaskIDs: ["3", "4"],
+    Links: { "github:1/146": ["3", "4"] },
+    FinalChanges: ["github:1/146"],
+    Verification: "hybrid",
     Changes: [{ Repository: "github:1", Branch: "main", Number: 146 }],
     Evidence: [null],
     Revision: 1,
@@ -67,6 +73,9 @@ const featureSamples: Feature[] = [
     Criteria: "Return a successful response without accessing the search index.",
     Priority: "P2",
     TaskIDs: ["1"],
+    Links: { "github:1/128": ["1"] },
+    FinalChanges: ["github:1/128"],
+    Verification: "hybrid",
     Changes: [{ Repository: "github:1", Branch: "main", Number: 128 }],
     Evidence: [exampleProof],
     Revision: 1,
@@ -224,6 +233,7 @@ export function fixture(): Machine {
       SupportsProjectStatus: true,
       SupportsFeatures: true,
       SupportsWorkspaces: true,
+      SupportsEvaluation: true,
       SupportsWorkflows: true,
       SupportsAgents: true,
       SupportsTools: true,
@@ -341,12 +351,18 @@ export function simulate(
       )
     }
   }
+  if (s.Plan && a.Op === "verification") {
+    s.Plan.Verification = a.Choice as import("./types").VerificationMode
+    s.Version++
+    return m
+  }
   if (s.Plan && ["saveFeature", "checkMerge", "confirmFeature"].includes(a.Op)) {
     const features = (s.Plan.Features ||= [])
     const current = features.find((f) => f.ID === a.FeatureID)
     if (a.Op === "saveFeature" && a.Draft) {
       const updated = {
         ...a.Draft,
+        Verification: s.Plan.Verification || ("hybrid" as const),
         ID: current?.ID || "local-" + (features.length + 1),
         Revision: (current?.Revision || 0) + 1,
         Confirmed: false,
@@ -498,6 +514,9 @@ export function simulate(
         Engine: "",
         ID: String(s.Tasks.length + 1),
         Title: a.Text || s.Ideas[0]?.Title || "New task",
+        Output: a.Output,
+        Workspace: undefined,
+        Check: undefined,
         Criteria: a.Criteria || s.Ideas[0]?.Criteria || "",
         Priority: a.Priority || "P2",
         Status: "backlog",
@@ -508,7 +527,15 @@ export function simulate(
     case "edit": {
       const t = s.Tasks.find((t) => t.ID === a.TaskID)
       if (t) {
-        Object.assign(t, { Title: a.Text, Priority: a.Priority, Criteria: a.Criteria })
+        Object.assign(t, {
+          Output: a.Output,
+          Workspace: undefined,
+          Code: "",
+          Check: undefined,
+          Title: a.Text,
+          Priority: a.Priority,
+          Criteria: a.Criteria,
+        })
         if (t.Status === "waiting") Object.assign(t, { Status: "backlog", Code: "", Results: [] })
       }
       break

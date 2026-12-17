@@ -20,12 +20,16 @@ type MergeEvidence struct {
 }
 
 type FeatureDraft struct {
+	FinalChanges              []string            `json:",omitempty"`
+	Links                     map[string][]string `json:",omitempty"`
 	Title, Criteria, Priority string
 	TaskIDs                   []string
 	Changes                   []ChangeRef
 }
 
 type Feature struct {
+	Verification string                           `json:",omitempty"`
+	Comparisons  map[string]map[string]Comparison `json:",omitempty"`
 	FeatureDraft
 	ID        string
 	Revision  uint64
@@ -144,7 +148,7 @@ func (s State) validateFeature(a Action) error {
 		used[id] = true
 	}
 	for _, ch := range d.Changes {
-		key := fmt.Sprintf("%s/%d", ch.Repository, ch.Number)
+		key := ch.key()
 		if links[key] || !validChangeRef(ch) || (s.Plan.Kind == "connected" && !slices.Contains(s.Plan.ResourceKeys, ch.Repository)) {
 			return invalidChange
 		}
@@ -152,6 +156,28 @@ func (s State) validateFeature(a Action) error {
 			return invalidChange
 		}
 		links[key] = true
+	}
+	if (len(d.Links) > 0 || len(d.FinalChanges) > 0) && !s.SupportsEvaluation {
+		return versionConflict
+	}
+	final := map[string]bool{}
+	for _, key := range d.FinalChanges {
+		if !links[key] || final[key] {
+			return invalidChange
+		}
+		final[key] = true
+	}
+	for key, ids := range d.Links {
+		if !links[key] || len(ids) == 0 || len(ids) > len(d.TaskIDs) {
+			return invalidChange
+		}
+		seen := map[string]bool{}
+		for _, id := range ids {
+			if seen[id] || !slices.Contains(d.TaskIDs, id) || !slices.ContainsFunc(s.Tasks, func(t Task) bool { return t.ID == id && t.Output == "" }) {
+				return invalidChange
+			}
+			seen[id] = true
+		}
 	}
 	return nil
 }
@@ -172,6 +198,8 @@ func (r *runner) applyFeature(a Action) error {
 		f.Title = strings.TrimSpace(f.Title)
 		f.Criteria = strings.TrimSpace(f.Criteria)
 		f.Revision++
+		f.Verification = policy(s.Plan.Verification)
+		f.Comparisons = nil
 		f.Evidence = make([]*MergeEvidence, len(f.Changes))
 		r.message(fmt.Sprintf("Feature scope saved · %s · v%d", f.Title, f.Revision))
 	case "checkMerge":
@@ -180,6 +208,10 @@ func (r *runner) applyFeature(a Action) error {
 		}
 		f.Evidence[a.ChangeIndex] = a.Merge
 		ch := f.Changes[a.ChangeIndex]
+		if f.Comparisons == nil {
+			f.Comparisons = map[string]map[string]Comparison{}
+		}
+		f.Comparisons[ch.key()] = a.Comparison
 		r.message(fmt.Sprintf("Merge verified · %s · %s #%d into %s · %s", f.Title, ch.Repository, ch.Number, ch.Branch, a.Merge.Commit))
 	case "confirmFeature":
 		f.Confirmed = true

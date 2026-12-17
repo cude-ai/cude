@@ -302,6 +302,9 @@ func (h *hub) handler() http.Handler {
 			catalog := h.catalog
 			h.mu.Unlock()
 			if r.URL.Path == "/api/workspace" {
+				for i := range list {
+					prepareEvaluation(&list[i])
+				}
 				out.Encode(map[string]any{"Viewer": person, "Activity": h.access.recent(), "ToolDefaults": tools, "Catalog": catalog, "Machines": list, "Downloads": h.downloads != ""})
 			} else {
 				out.Encode(list)
@@ -319,11 +322,15 @@ func (h *hub) handler() http.Handler {
 			out.Encode(code)
 		case "/api/action":
 			var a Action
-			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Merge != nil || a.Snapshot != nil ||
+			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
 				(a.Checkout != nil && a.Op != "task") ||
 				(a.DraftRevision != "" && (a.Op != "accept" || !revisionID.MatchString(a.DraftRevision))) ||
 				len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
 				w.WriteHeader(400)
+				return
+			}
+			if a.Op == "verification" && person.Role != adminRole {
+				w.WriteHeader(http.StatusForbidden)
 				return
 			}
 			if !validCLIAction(a) || len(a.Recipient) > 180 || len(a.MessageID) > 64 || (a.Op != "askTask" && (a.Recipient != "" || a.MessageID != "")) {

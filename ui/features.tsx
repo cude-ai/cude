@@ -70,6 +70,8 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
             Priority: f.Priority,
             TaskIDs: f.TaskIDs || [],
             Changes: f.Changes || [],
+            Links: f.Links,
+            FinalChanges: f.FinalChanges,
           }
         : { Title: "", Criteria: "", Priority: "P2", TaskIDs: [], Changes: [] },
     })
@@ -139,6 +141,21 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
           <section className="grid min-w-0 gap-2 rounded-lg border p-4">
             <h2 className="text-base">Acceptance criteria</h2>
             <p className="whitespace-pre-wrap text-sm">{current.Criteria}</p>
+            {s.Evaluation?.Scopes.find((scope) => scope.FeatureID === current.ID)?.Reasons?.map(
+              (reason) => (
+                <p key={reason} className="text-sm">
+                  {reason}
+                </p>
+              ),
+            )}
+            {s.SupportsEvaluation && (
+              <p className="text-xs text-muted-foreground">
+                Merge verification ·{" "}
+                {current.Verification
+                  ? current.Verification[0].toUpperCase() + current.Verification.slice(1)
+                  : "Legacy scope"}
+              </p>
+            )}
           </section>
           <section className="grid min-w-0 gap-3">
             <div className={between}>
@@ -216,6 +233,16 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
                         {change.Repository.startsWith("github:") ? "GitHub PR #" : "GitLab MR !"}
                         {change.Number}
                       </p>
+                      {s.SupportsEvaluation && (
+                        <p className="mt-1 text-xs">
+                          {current.FinalChanges?.includes(
+                            change.Repository + "/" + change.Number,
+                          ) && "Final change · "}
+                          {current.Links?.[change.Repository + "/" + change.Number]
+                            ?.map((id) => tasks.find((t) => t.ID === id)?.Title)
+                            .join(", ") || "No linked tasks"}
+                        </p>
+                      )}
                     </div>
                   ),
                 },
@@ -239,14 +266,37 @@ export function Features({ s, selected, locked, resources, dispatch, open }: Pro
                   title: "Actions",
                   cell: ({ index, proof }) =>
                     proof ? (
-                      <details className="text-xs">
-                        <summary className="font-mono">{proof.Commit.slice(0, 7)}</summary>
-                        <div className="max-w-40 text-left">
-                          Source {proof.Head}
-                          <br />
-                          Merged {proof.Commit}
-                        </div>
-                      </details>
+                      <div className="grid justify-items-end gap-1">
+                        <details className="text-xs">
+                          <summary className="font-mono">{proof.Commit.slice(0, 7)}</summary>
+                          <div className="max-w-40 text-left">
+                            Source {proof.Head}
+                            <br />
+                            Merged {proof.Commit}
+                          </div>
+                        </details>
+                        {s.SupportsEvaluation &&
+                          !current.Confirmed &&
+                          current.Links?.[
+                            changes[index].change.Repository + "/" + changes[index].change.Number
+                          ]?.length && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={readonly}
+                              aria-label={"Recheck merge " + changes[index].change.Number}
+                              onClick={() =>
+                                submit({
+                                  Op: "checkMerge",
+                                  FeatureID: current.ID,
+                                  ChangeIndex: index,
+                                })
+                              }
+                            >
+                              Recheck
+                            </Button>
+                          )}
+                      </div>
                     ) : (
                       <Button
                         variant="outline"
@@ -418,8 +468,17 @@ function FeatureForm({
     warn("")
     set({ ...draft, ...delta })
   }
-  const update = (idx: number, change: Partial<ChangeRef>) =>
+  const [final, setFinal] = useState(() =>
+    editor.draft.Changes.map(
+      (c) => !!editor.draft.FinalChanges?.includes(c.Repository + "/" + c.Number),
+    ),
+  )
+  const [mappings, mapTasks] = useState(() =>
+    editor.draft.Changes.map((c) => editor.draft.Links?.[c.Repository + "/" + c.Number] || []),
+  )
+  const update = (idx: number, change: Partial<ChangeRef>) => {
     patch({ Changes: draft.Changes.map((item, i) => (i === idx ? { ...item, ...change } : item)) })
+  }
   const available = (state.Tasks || []).filter(
     (t) => !state.Plan?.Features?.some((f) => f.ID !== editor.id && f.TaskIDs?.includes(t.ID)),
   )
@@ -447,7 +506,23 @@ function FeatureForm({
         return warn("Choose a shared repository, a target branch and a unique request number.")
       keys.add(key)
     }
-    save({ ...draft, Title, Criteria })
+    const Links: Record<string, string[]> = {}
+    draft.Changes.forEach((c, i) => {
+      const ids = (mappings[i] || []).filter(
+        (id) => draft.TaskIDs.includes(id) && available.some((t) => t.ID === id && !t.Output),
+      )
+      if (ids.length) Links[c.Repository + "/" + c.Number] = ids
+    })
+    const FinalChanges = draft.Changes.filter((_, i) => final[i]).map(
+      (c) => c.Repository + "/" + c.Number,
+    )
+    save({
+      ...draft,
+      Title,
+      Criteria,
+      FinalChanges: FinalChanges.length ? FinalChanges : undefined,
+      Links: Object.keys(Links).length ? Links : undefined,
+    })
   }
   const stale = state.Version !== editor.version
   return (
@@ -562,6 +637,13 @@ function FeatureForm({
               : "Share a GitHub or GitLab repository in Development integrations and include it in the project."}
           </p>
         )}
+        {state.SupportsEvaluation && draft.Changes.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Saving pins the {state.Plan?.Verification || "hybrid"} policy. Mark requests into the
+            final target. Link a task only where its own work is merged. When you verify a merge,
+            Cude compares the approved files at the merge commit.
+          </p>
+        )}
         {draft.Changes.map((ch, i) => (
           <fieldset
             key={i}
@@ -609,10 +691,66 @@ function FeatureForm({
               variant="ghost"
               size="icon"
               aria-label={"Remove change " + (i + 1)}
-              onClick={() => patch({ Changes: draft.Changes.filter((_, k) => k !== i) })}
+              onClick={() => {
+                setFinal(final.filter((_, k) => k !== i))
+                mapTasks(draft.Changes.map((_, k) => mappings[k] || []).filter((_, k) => k !== i))
+                patch({ Changes: draft.Changes.filter((_, k) => k !== i) })
+              }}
             >
               <X />
             </Button>
+            {state.SupportsEvaluation && (
+              <label className="flex items-center gap-2 sm:col-span-full">
+                <Checkbox
+                  checked={!!final[i]}
+                  onCheckedChange={(v) =>
+                    setFinal(draft.Changes.map((_, k) => (k === i ? v === true : !!final[k])))
+                  }
+                />
+                Final change for this feature
+              </label>
+            )}
+            {state.SupportsEvaluation && draft.TaskIDs.length > 0 && (
+              <div className="grid min-w-0 gap-2 sm:col-span-full">
+                <p className="text-sm font-medium">Which tasks does this change cover?</p>
+                <ListTable
+                  compact
+                  label={"Tasks for change " + (i + 1)}
+                  rows={available.filter((t) => draft.TaskIDs.includes(t.ID) && !t.Output)}
+                  rowKey={(t) => t.ID}
+                  searchText={(t) => t.Title}
+                  empty="Only code tasks need a change."
+                  filters={[
+                    { label: "Task priority", all: "All priorities", value: (t) => t.Priority },
+                  ]}
+                  columns={[
+                    {
+                      title: "Linked task",
+                      cell: (t) => (
+                        <label className="flex items-center gap-2">
+                          <Checkbox
+                            checked={!!mappings[i]?.includes(t.ID)}
+                            onCheckedChange={(v) =>
+                              mapTasks((prev) =>
+                                draft.Changes.map((_, k) => {
+                                  const ids = prev[k] || []
+                                  return i !== k
+                                    ? ids
+                                    : v
+                                      ? [...ids, t.ID]
+                                      : ids.filter((id) => id !== t.ID)
+                                }),
+                              )
+                            }
+                          />
+                          {t.Title}
+                        </label>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+            )}
           </fieldset>
         ))}
         {stale ? (

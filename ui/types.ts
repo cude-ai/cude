@@ -11,7 +11,29 @@ export type Engine = {
 }
 export type ChangeRef = { Repository: string; Branch: string; Number: number }
 export type Evidence = { Head: string; Commit: string; MergedAt: string }
+export type VerificationMode = "strict" | "hybrid" | "autonomous"
+export type TaskEvaluation = {
+  TaskID: string
+  FeatureID: string
+  Policy: VerificationMode
+  Current: string
+  Result: "Ready" | "Waiting" | "Blocked" | "Unavailable"
+  Check: string
+  Required: number
+  Merged: number
+  Matched: number
+  Reasons: string[] | null
+}
+export type Evaluation = {
+  Scopes: { FeatureID: string; Reasons: string[] | null }[]
+  ReadyScopes: number
+  Rows: TaskEvaluation[]
+  Current: number
+  Verified: number
+}
 export type FeatureDraft = {
+  FinalChanges?: string[]
+  Links?: Record<string, string[]>
   Title: string
   Criteria: string
   Priority: string
@@ -19,6 +41,7 @@ export type FeatureDraft = {
   Changes: ChangeRef[]
 }
 export type Feature = FeatureDraft & {
+  Verification?: VerificationMode
   ID: string
   Revision: number
   Confirmed: boolean
@@ -59,7 +82,11 @@ export type TaskTurn = {
   Model: string
 }
 export type Checkout = { Repository: string; Branch: string; Paths: string[] }
+export type OutputKind = "" | "document" | "report"
 export type Task = Idea & {
+  Output?: OutputKind
+  DraftRevision?: string
+  Check?: { Revision: string; Status: string; Label: string }
   Workspace?: Checkout & { Label: string; Commit: string; Revision: string; Changed: string[] }
   Conversation?: TaskTurn[]
   EarlierTurns?: boolean
@@ -83,6 +110,7 @@ export type Step = { ID: string; Name: string; Kind: string; AgentID: string; Wh
 export type Workflow = { ID: string; Name: string; Revision: number; Steps: Step[] }
 export type WorkflowChange = { Op: "workflow"; Version: number; Workflow: Workflow }
 export type Plan = {
+  Verification?: VerificationMode
   Features?: Feature[]
   Workflow?: Workflow
   ResourceKeys?: string[]
@@ -96,6 +124,8 @@ export type Plan = {
 }
 export type Machine = { Online: boolean; Pending: boolean; State: State }
 export type State = {
+  SupportsEvaluation?: boolean
+  Evaluation?: Evaluation
   ID: string
   Name: string
   Platform: string
@@ -134,6 +164,7 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  Output?: OutputKind
   Checkout?: Checkout
   DraftRevision?: string
   Draft?: FeatureDraft

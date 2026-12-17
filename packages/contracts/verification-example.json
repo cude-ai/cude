@@ -1,0 +1,12 @@
+{
+  "TaskID": "1",
+  "FeatureID": "health",
+  "Policy": "hybrid",
+  "Current": "Completed",
+  "Result": "Ready",
+  "Check": "Syntax passed",
+  "Required": 1,
+  "Merged": 1,
+  "Matched": 1,
+  "Reasons": null
+}

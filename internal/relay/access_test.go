@@ -297,6 +297,9 @@ func TestAccessRecoveryAndExpiry(t *testing.T) {
 	if raw == "" {
 		t.Fatal("no session")
 	}
+	if sessionCall(h, "action", raw, "one", a.origin, Action{Op: "verification", Choice: "strict"}).Code != http.StatusForbidden {
+		t.Fatal("member could configure verification")
+	}
 	a.sessions[digest(raw)] = browserSession{ID: "one", Until: time.Now().Add(-time.Minute)}
 	if sessionCall(h, "workspace", raw, "one", a.origin, nil).Code != 401 {
 		t.Fatal("expired session accepted")

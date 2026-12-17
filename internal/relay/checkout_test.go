@@ -138,7 +138,7 @@ func TestSourceBoundaries(t *testing.T) {
 	a := sampleCheckout()
 	task := Task{ID: "two", Workspace: &Workspace{CheckoutRequest: *a.Checkout}}
 	for _, bad := range [][]SourceFile{nil, {{"src/api.ts", ""}}, {{"src/api.ts", "alpha\n"}}, {{"src/other.ts", "bad"}}, {{"src/api.ts", "x"}, {"src/api.ts", "y"}}, {{"src/api.ts", strings.Repeat("x", maxSourceBytes+1)}}} {
-		if task.stagePatch(t.TempDir(), a.Snapshot, bad) == nil {
+		if task.stagePatch(t.Context(), t.TempDir(), a.Snapshot, bad) == nil {
 			t.Fatal("Unexpected draft allowed")
 		}
 	}
