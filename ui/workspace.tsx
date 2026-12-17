@@ -27,6 +27,7 @@ import {
   SheetTrigger,
 } from "./components/ui/sheet"
 import { Tag } from "./common"
+import { CudeLogo } from "./cude-logo"
 import { cn } from "./lib/utils"
 import type { Page, Scenario } from "./types"
 
@@ -116,14 +117,13 @@ export function WorkspaceShell({
     <button
       type="button"
       className={cn(
-        "flex h-[var(--header-height)] shrink-0 items-center gap-2.5 text-lg font-semibold",
+        "flex h-[var(--header-height)] shrink-0 items-center",
         compact ? "justify-center" : "px-5",
       )}
       aria-label="cude projects"
       onClick={() => navigate("projects")}
     >
-      <Workflow className="size-[22px]" aria-hidden="true" />
-      {!compact && "cude"}
+      <CudeLogo dark={dark} compact={compact} alt="" className={compact ? "size-7" : "w-30"} />
     </button>
   )
   const navigation = (compact = false) => (
@@ -250,19 +250,28 @@ export function WorkspaceShell({
             </Button>
             <span className="mr-1 hidden h-5 border-l lg:block" />
             <span className="hidden items-center gap-2 text-muted-foreground sm:flex">
-              <Building2 className="size-4" />
+              <Building2 className="hidden size-4 lg:block" />
+              <CudeLogo dark={dark} compact className="size-6 lg:hidden" />
               {org}
               <ChevronRight aria-hidden="true" className="size-3.5" />
             </span>
             <span className="grid min-w-0 gap-0.5 sm:hidden">
-              <span className="truncate font-semibold">{page === "tasks" ? detail : "cude"}</span>
+              {page === "tasks" ? (
+                <span className="truncate font-semibold">{detail}</span>
+              ) : (
+                <CudeLogo
+                  dark={dark}
+                  compact={width < 360}
+                  className={width < 360 ? "size-6" : "w-24"}
+                />
+              )}
               {__PREVIEW__ &&
                 (page === "tasks" ||
                   page === "projects" ||
                   page === "settings" ||
                   page === "activities") && (
                   <span className="truncate text-[11px] text-muted-foreground">
-                    DR-24 v1.0 / {width}px
+                    {width >= 390 && "DR-24 v1.0 / "}{width}px
                   </span>
                 )}
             </span>

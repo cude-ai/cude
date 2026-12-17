@@ -87,7 +87,7 @@ if [[ "$target" == hub ]]; then
     [[ $op != update || -s "$current" ]] || fail "Run cude hub install first."
     mkdir "$work/src"
     if [[ -n "$source_dir" ]]; then
-      (cd "$source_dir" && tar --exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=ui/dist --exclude=ui/preview --exclude=.git -cf - .dockerignore Dockerfile LICENSE PERMISSIONS.md compose.yaml go.mod go.sum package.json package-lock.json cmd internal legal packages ui database) | tar -xf - -C "$work/src"
+      (cd "$source_dir" && tar --exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=ui/dist --exclude=ui/preview --exclude=.git -cf - .dockerignore Dockerfile LICENSE PERMISSIONS.md compose.yaml go.mod go.sum package.json package-lock.json cmd internal legal packages ui database assets/brand) | tar -xf - -C "$work/src"
     else
       curl -fsS --proto '=https' --max-time 180 https://codeload.github.com/cude-ai/cude/tar.gz/refs/heads/main -o "$work/source.tar.gz"
       tar -xzf "$work/source.tar.gz" --strip-components=1 -C "$work/src"

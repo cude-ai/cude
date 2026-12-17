@@ -9,11 +9,11 @@ import {
   ArrowRight,
   ShieldCheck,
   RefreshCw,
-  Workflow,
   LogOut,
   LoaderCircle,
 } from "lucide-react"
 import { Button } from "./components/ui/button"
+import { CudeLogo } from "./cude-logo"
 import { Input } from "./components/ui/input"
 import { NativeSelect } from "./components/ui/native-select"
 import { Checkbox } from "./components/ui/checkbox"
@@ -32,7 +32,15 @@ import {
   type Role,
 } from "./access-data"
 
-export function SignIn({ result, onPreview }: { result: string | null; onPreview: () => void }) {
+export function SignIn({
+  dark,
+  result,
+  onPreview,
+}: {
+  dark: boolean
+  result: string | null
+  onPreview: () => void
+}) {
   const [enabled, set] = useState<boolean | undefined>(__PREVIEW__ ? true : undefined)
   const [failed, fail] = useState(false)
   useEffect(() => {
@@ -49,10 +57,7 @@ export function SignIn({ result, onPreview }: { result: string | null; onPreview
   return (
     <main className="grid min-h-dvh place-items-center px-5 py-12">
       <section className="grid w-full max-w-sm gap-6">
-        <div className="flex items-center gap-2 text-xl font-semibold">
-          <Workflow aria-hidden="true" />
-          cude
-        </div>
+        <CudeLogo dark={dark} className="w-36" />
         <div className="grid gap-2">
           <h1>Sign in to cude</h1>
           <p className="text-sm">

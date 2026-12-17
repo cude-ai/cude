@@ -953,6 +953,7 @@ function App() {
   if ((!__PREVIEW__ && state === "denied") || loginScreen)
     return (
       <SignIn
+        dark={dark}
         result={loginResult}
         onPreview={() => {
           showLogin(false)

@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 COPY ui/package.json ui/package.json
 RUN npm ci --no-fund --no-audit
 COPY packages packages
+COPY assets/brand assets/brand
 COPY ui ui
 RUN npm run build
 
