@@ -1,5 +1,5 @@
-/* Hallmark 2.0.0 | shape: app screen | theme: shadcn Neutral (by request) | genre: modern-minimal | signature: sign-in settings and activity attribution | scope: app | surface: absolute */
-/* Critique: Keep identity settings separate from invitations and show who initiated each action. */
+/* Hallmark 2.0.0 | shape: app screen | theme: shadcn Neutral (by request) | genre: modern-minimal | signature: feature scope and verified merges | scope: app | surface: absolute */
+/* Critique: Show local approvals and verified merges separately before feature acceptance. */
 /* Hallmark · waive 7b · ADR-019 locks shadcn Neutral · Keep the shared light background */
 /* Hallmark · waive 22 · ADR-019 locks shadcn Neutral · Neutral tokens have zero chroma */
 @import "tailwindcss" source(none);

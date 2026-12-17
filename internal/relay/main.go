@@ -227,9 +227,12 @@ func validURL(raw string) bool {
 }
 func Run() error {
 	args := os.Args
+	if len(args) > 1 && (managedStart(args) || args[1] == "update" || args[1] == "agent" || (args[1] == "hub" && len(args) > 2 && !strings.HasPrefix(args[2], "-")) || (args[1] == "runner" && len(args) > 2 && (args[2] == "install" || args[2] == "update"))) {
+		return manage(args[1:])
+	}
 	if len(args) > 1 && args[1] == "runner" {
 		if len(args) == 2 || args[2] == "-h" || args[2] == "--help" {
-			fmt.Println("Cude Runner · cude runner join | start | auth | version [flags]")
+			fmt.Println("Cude Runner · cude runner install | update | join | start | auth | version [flags]")
 			return nil
 		}
 		switch args[2] {
@@ -252,7 +255,7 @@ func Run() error {
 	}
 
 	if len(args) < 2 || !(args[1] == "auth" || args[1] == "start" || args[1] == "hub" || args[1] == "join") {
-		fmt.Println("Cude Runner · cude start | hub | join | auth [flags]   ·   cude start -h")
+		fmt.Println("Cude · cude hub install | update · cude runner install | update · cude start | hub | join | auth [flags]")
 		fmt.Println("Project website: https://cude.ai")
 		return nil
 	}
@@ -358,7 +361,7 @@ func Run() error {
 			}
 		}()
 		if *container {
-			fmt.Println("cude hub ready. Run ./start.sh for the private dashboard link.")
+			fmt.Println("cude hub ready. Run cude hub dashboard for the private dashboard link.")
 		} else {
 			fmt.Printf("Private dashboard (do not share)\n%s/#%s\n", o.Hub, h.admin)
 		}

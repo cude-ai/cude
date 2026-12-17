@@ -1,3 +1,4 @@
+import { scopeDone } from "./feature-data"
 import { useEffect, useState } from "react"
 import { Archive, ArchiveRestore, CircleSlash, RotateCcw, Square, LoaderCircle } from "lucide-react"
 import type { Machine, Action } from "./types"
@@ -37,7 +38,7 @@ export type ProjectDispatch = (host: Machine, a: Action) => Promise<boolean>
 function options(row: ProjectRow): Op[] {
   if (row.project.Archived) return ["restoreProject"]
   if (row.project.Canceled) return ["reopenProject", "archiveProject"]
-  if (row.stats?.Total && row.stats.Completed === row.stats.Total) return ["archiveProject"]
+  if (row.stats && scopeDone(row.stats)) return ["archiveProject"]
   return ["cancelProject"]
 }
 const stopping = (row: ProjectRow) =>
@@ -45,7 +46,11 @@ const stopping = (row: ProjectRow) =>
 function blocked(row: ProjectRow, op: Op) {
   const { host, stats } = row
   if (!host.Online) return "Machine offline"
-  if (!host.State.SupportsProjectStatus) return "Update Cude Runner"
+  if (
+    !host.State.SupportsProjectStatus ||
+    (op === "archiveProject" && !host.State.SupportsFeatures)
+  )
+    return "Update Cude Runner"
   if (!stats) return "Data unavailable"
   if (host.Pending) return "Waiting for runner"
   if ((host.State.Busy || stats.Running) && !(op === "cancelProject" && stopping(row)))
@@ -199,7 +204,10 @@ export function useProjectActions(rows: ProjectRow[], locked: boolean, dispatch:
           <span className="text-muted-foreground">
             {target.host.State.Name} ·{" "}
             {target.stats
-              ? target.stats.Completed + " of " + target.stats.Total + " tasks approved"
+              ? (target.stats.Approved ?? target.stats.Completed) +
+                " of " +
+                target.stats.Total +
+                " tasks approved locally"
               : "Task count unavailable"}
           </span>
         </div>
@@ -208,7 +216,9 @@ export function useProjectActions(rows: ProjectRow[], locked: boolean, dispatch:
         ) : stale || reason ? (
           <div role="alert">
             <Tag v="warning">
-              {stale ? "This project changed. Close this dialog and check the latest status." : reason}
+              {stale
+                ? "This project changed. Close this dialog and check the latest status."
+                : reason}
             </Tag>
           </div>
         ) : null}

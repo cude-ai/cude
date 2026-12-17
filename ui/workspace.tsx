@@ -19,7 +19,13 @@ import {
 } from "lucide-react"
 import { Button } from "./components/ui/button"
 import { NativeSelect } from "./components/ui/native-select"
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "./components/ui/sheet"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "./components/ui/sheet"
 import { Tag } from "./common"
 import { cn } from "./lib/utils"
 import type { Page, Scenario } from "./types"
@@ -84,7 +90,7 @@ export function WorkspaceShell({
   account,
   member,
 }: Props) {
-  const [slim, collapse] = useState(page === "tasks"),
+  const [slim, collapse] = useState(page === "tasks" && routeParams().get("panel") !== "features"),
     [drawer, open] = useState(false)
   const active = sectionOf(page),
     label = menu.find((row) => row[0] === active)![1]
@@ -154,7 +160,7 @@ export function WorkspaceShell({
       <div>
         <Tag v="neutral">Design review</Tag>
       </div>
-      <span>DR-15 / v1.0 · {width} px</span>
+      <span>DR-16 / v1.0 · {width} px</span>
       <span>Offline preview · cude.ai</span>
     </div>
   ) : (
@@ -205,7 +211,12 @@ export function WorkspaceShell({
                 }}
               >
                 <SheetTrigger asChild>
-                  <Button className="min-w-11" size="icon" variant="ghost" aria-label="Open navigation">
+                  <Button
+                    className="min-w-11"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Open navigation"
+                  >
                     <Menu className="size-5" />
                   </Button>
                 </SheetTrigger>
@@ -255,7 +266,7 @@ export function WorkspaceShell({
                   page === "settings" ||
                   page === "activities") && (
                   <span className="truncate text-[11px] text-muted-foreground">
-                    DR-15 v1.0 / {width}px
+                    DR-16 v1.0 / {width}px
                   </span>
                 )}
             </span>
@@ -280,7 +291,7 @@ export function WorkspaceShell({
               <>
                 {slim && (
                   <span className="hidden text-xs text-muted-foreground lg:block">
-                    DR-15 / v1.0 · {width} px / Offline review
+                    DR-16 / v1.0 · {width} px / Offline review
                   </span>
                 )}
                 <span className="hidden text-sm text-muted-foreground md:block">Preview state</span>
@@ -335,7 +346,7 @@ export function WorkspaceShell({
         </main>
         {__PREVIEW__ && (
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4 text-xs text-muted-foreground lg:hidden">
-            <span>DR-15 / v1.0 · {width} px</span>
+            <span>DR-16 / v1.0 · {width} px</span>
             <span>Offline design review · cude.ai</span>
           </footer>
         )}

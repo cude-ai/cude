@@ -64,8 +64,8 @@ export function SignIn({ result, onPreview }: { result: string | null; onPreview
         </div>
         {result === "failed" && (
           <p role="alert" className="text-sm">
-            <Tag v="destructive">Sign-in failed</Tag> Check your invitation and verified email, then try
-            again.
+            <Tag v="destructive">Sign-in failed</Tag> Check your invitation and verified email, then
+            try again.
           </p>
         )}
         {(failed || result === "unavailable") && (
@@ -89,7 +89,7 @@ export function SignIn({ result, onPreview }: { result: string | null; onPreview
             Try again
           </Button>
         )}
-        {__PREVIEW__ && <p className="text-xs">DR-15 v1.0 / {innerWidth}px / Offline preview</p>}
+        {__PREVIEW__ && <p className="text-xs">DR-16 v1.0 / {innerWidth}px / Offline preview</p>}
       </section>
     </main>
   )
@@ -193,7 +193,11 @@ function CopyValue({
         {!iconOnly && (copied ? "Copied" : label)}
       </Button>
       {manual && (
-        <Modal title={label} desc="Select the address and copy it manually." close={() => show(false)}>
+        <Modal
+          title={label}
+          desc="Select the address and copy it manually."
+          close={() => show(false)}
+        >
           <Input readOnly value={value} aria-label="Address" onFocus={(e) => e.target.select()} />
         </Modal>
       )}
@@ -212,7 +216,14 @@ const title = (name: string, description: string, action?: ReactNode) => (
   </div>
 )
 type Save = (change: Omit<ChangeAccess, "Panel">, notice: string) => Promise<boolean>
-type Props = { data: Access; locked: boolean; busy: boolean; save: Save; person: Actor; error: string }
+type Props = {
+  data: Access
+  locked: boolean
+  busy: boolean
+  save: Save
+  person: Actor
+  error: string
+}
 function Provider({ data, locked, save, busy, person }: Props) {
   const [issuer, setIssuer] = useState(data.Issuer || ""),
     [client, setClient] = useState(data.ClientID || ""),
@@ -266,7 +277,9 @@ function Provider({ data, locked, save, busy, person }: Props) {
               value={issuer}
               onChange={(e) => setIssuer(e.target.value)}
             />
-            <span className={help}>Cude discovers the sign-in and token endpoints from this URL.</span>
+            <span className={help}>
+              Cude discovers the sign-in and token endpoints from this URL.
+            </span>
           </label>
           <div className="grid min-w-0 gap-5 @2xl:grid-cols-2">
             <label className={field}>
@@ -306,7 +319,9 @@ function Provider({ data, locked, save, busy, person }: Props) {
               </output>
               <CopyValue value={data.Callback!} label="Copy redirect URI" iconOnly />
             </div>
-            <p className={help}>Register this exact address in your provider’s application settings.</p>
+            <p className={help}>
+              Register this exact address in your provider’s application settings.
+            </p>
           </div>
         </fieldset>
         <div className="flex items-start gap-3 border-t p-4 @lg:px-6 @lg:py-5">
@@ -350,8 +365,8 @@ function Roles({ role, set }: { role: Role; set: (r: Role) => void }) {
         <option>Admin</option>
       </NativeSelect>
       <span className={help}>
-        Both roles can run projects and manage development resources. Admins also manage sign-in, users
-        and invitations.
+        Both roles can run projects and manage development resources. Admins also manage sign-in,
+        users and invitations.
       </span>
     </label>
   )
@@ -548,7 +563,9 @@ function Invitations({ data, locked, save, error }: Props) {
                   size="sm"
                   variant="outline"
                   disabled={locked}
-                  onClick={() => save({ Op: "renew", ID: i.ID }, "Invitation renewed for seven days.")}
+                  onClick={() =>
+                    save({ Op: "renew", ID: i.ID }, "Invitation renewed for seven days.")
+                  }
                 >
                   Renew
                 </Button>

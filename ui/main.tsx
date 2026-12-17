@@ -24,13 +24,19 @@ import { clearDemoBoards } from "./fixture"
 import { Button } from "./components/ui/button"
 
 import { Integrations } from "./integrations"
-import { routeParams, writeRouteParams, integrationPage, type IntegrationPage } from "./route-params"
+import {
+  routeParams,
+  writeRouteParams,
+  integrationPage,
+  type IntegrationPage,
+} from "./route-params"
 import { demoConnections, resourcesFor, type Data } from "./connection-data"
 import { GlobalAgents } from "./catalog"
 import { attach, emptyCatalog } from "./agent-data"
 import { TeamEditor } from "./team"
 import { PairMachine } from "./pairing"
 import { MachineDetails } from "./agents"
+import { Features } from "./features"
 import { TaskWorkspace } from "./task-workspace"
 import { Board, Setup } from "./projects"
 import { Tag, Modal, line, between } from "./common"
@@ -50,8 +56,9 @@ import type {
 
 if (__PREVIEW__ && !routeParams().has("page")) {
   const q = routeParams()
-  q.set("page", "settings")
-  q.set("panel", "sso")
+  q.set("page", "tasks")
+  q.set("project", "sample~demo-01")
+  q.set("panel", "features")
   writeRouteParams(q, true)
 }
 const params = routeParams()
@@ -87,14 +94,20 @@ async function request<T>(path: string, data: unknown = {}): Promise<T> {
   }
   if (!res.ok)
     throw new Error(
-      res.status === 403 || res.status === 401 ? "denied" : res.status === 409 ? "conflict" : "error",
+      res.status === 403 || res.status === 401
+        ? "denied"
+        : res.status === 409
+          ? "conflict"
+          : "error",
     )
   return res.json()
 }
 
-type ProjectSection = "tasks" | "pipeline" | "resources" | "team"
+type ProjectSection = "features" | "tasks" | "pipeline" | "resources" | "team"
 type Route = {
   flows?: WorkflowPage
+  feature?: string
+  task?: string
   section?: ProjectSection
   page: Page
   id: string
@@ -131,7 +144,11 @@ function readRoute(): Route {
   if (page === "projects") return { page, id: "", archived: q.get("panel") === "archived" }
   if (page === "workflows") {
     const panel = q.get("panel")
-    return { page, id: "", flows: panel === "templates" || panel === "versions" ? panel : "library" }
+    return {
+      page,
+      id: "",
+      flows: panel === "templates" || panel === "versions" ? panel : "library",
+    }
   }
   if (page === "team" && !q.get("project")) page = "setup"
   if (page === "integrations") return { page, id: "", integration: integrationPage(q) }
@@ -146,7 +163,12 @@ function readRoute(): Route {
   const id = q.get("project") || q.get("machine") || ""
   if (page === "tasks") {
     const section = q.get("panel")
-    return { page, id, section: section === "resources" || section === "pipeline" ? section : "tasks" }
+    if (section === "features") return { page, id, section, feature: q.get("feature") || undefined }
+    return {
+      page,
+      id,
+      section: section === "resources" || section === "pipeline" ? section : "tasks",
+    }
   }
   return { page, id: ["team", "tasks", "setup"].includes(page) ? id : "" }
 }
@@ -156,6 +178,7 @@ function remember(route: Route, replace = false) {
     "project",
     "screen",
     "task",
+    "feature",
     "layout",
     "inspect",
     "drawer",
@@ -174,7 +197,18 @@ function remember(route: Route, replace = false) {
     "status",
   ])
     query.delete(k)
-  for (const name of [...query.keys()]) if (name.startsWith("list_")) query.delete(name)
+  for (const name of [...query.keys()])
+    if (
+      name.startsWith("list_") &&
+      !(
+        route.section === "features" &&
+        name.startsWith("list_features_") &&
+        query.get("page") === "tasks"
+      )
+    )
+      query.delete(name)
+  if (route.feature) query.set("feature", route.feature)
+  if (route.task) query.set("task", route.task)
   query.set("page", route.page)
   if (route.page === "settings") query.set("panel", route.settings || "sso")
   if (route.page === "projects" && route.archived) query.set("panel", "archived")
@@ -193,7 +227,9 @@ function remember(route: Route, replace = false) {
   writeRouteParams(query, replace)
 }
 function App() {
-  const [viewer, setViewer] = useState<Actor | undefined>(() => (__PREVIEW__ ? sampleAdmin : undefined))
+  const [viewer, setViewer] = useState<Actor | undefined>(() =>
+    __PREVIEW__ ? sampleAdmin : undefined,
+  )
   const [activity, setActivity] = useState<Entry[]>([])
   const [loginScreen, showLogin] = useState(__PREVIEW__ && params.get("screen") === "login")
   const access = useRef<ReturnType<typeof sampleAccess> | null>(null)
@@ -249,7 +285,8 @@ function App() {
     writeRouteParams(params, true)
   }
   const saveWorkflow = async (change: WorkflowChange) => {
-    if (change.Version !== catalog.Version) throw new Error("The catalog changed. Reopen this editor.")
+    if (change.Version !== catalog.Version)
+      throw new Error("The catalog changed. Reopen this editor.")
     if (__PREVIEW__) {
       const next = structuredClone(catalog)
       const w = change.Workflow
@@ -297,7 +334,7 @@ function App() {
     return () => {
       current = false
     }
-  }, [page, state])
+  }, [page, state, route.section])
   const [dark, toggle] = useState(
     params.get("mode") === "dark" ||
       (!params.has("mode") && matchMedia("(prefers-color-scheme: dark)").matches),
@@ -326,7 +363,9 @@ function App() {
       setDownloads(!!result.Downloads)
       const data = result.Machines
       if (result.ToolDefaults)
-        setDefaults((old) => (result.ToolDefaults!.Version >= old.Version ? result.ToolDefaults! : old))
+        setDefaults((old) =>
+          result.ToolDefaults!.Version >= old.Version ? result.ToolDefaults! : old,
+        )
       setCatalog((old) => (result.Catalog.Version >= old.Version ? result.Catalog : old))
       data.sort((a, b) => a.State.Name.localeCompare(b.State.Name))
       setList(data)
@@ -389,7 +428,8 @@ function App() {
     setRoute(next)
     remember(next)
   }
-  const canRevoke = page === "machine" && !!direct && !blocked && !direct.State.Busy && !direct.Pending
+  const canRevoke =
+    page === "machine" && !!direct && !blocked && !direct.State.Busy && !direct.Pending
   const selectPanel = (panel: MachinePanel) => {
     if (page !== "machine" || panel === (route.panel || "auth")) return
     const next = { ...route, panel }
@@ -418,7 +458,9 @@ function App() {
     if (dest === "agents") {
       prefer(role ? s?.ID || "" : "")
       const agent =
-        agentID || s?.Bindings?.[role || ""]?.Spec.ID || (role && s ? defaultAgent(s, role) : undefined)
+        agentID ||
+        s?.Bindings?.[role || ""]?.Spec.ID ||
+        (role && s ? defaultAgent(s, role) : undefined)
       nav("agents")
       if (agent) chooseAgent(agent)
       return
@@ -618,6 +660,22 @@ function App() {
       prefer("")
       if (
         page === "tasks" &&
+        route.section === "features" &&
+        route.id === "sample~demo-01" &&
+        scene !== "new"
+      ) {
+        if (scene === "empty" && next.Plan) {
+          next.Plan.Features = []
+          const target: Route = { page, id: route.id, section: "features" }
+          setRoute(target)
+          remember(target, true)
+        }
+        fail("")
+        setList(machines)
+        return
+      }
+      if (
+        page === "tasks" &&
         (!route.section || route.section === "tasks") &&
         scene !== "new" &&
         route.id === "sample~demo-01"
@@ -693,7 +751,15 @@ function App() {
                 : ""
   const props = { s, go, send, locked }
   const openDevelopment = () => nav("integrations", "", false, "development")
-  const rootProps = { list, rows, events, go, locked: blocked, open: openProject, machine: openMachine }
+  const rootProps = {
+    list,
+    rows,
+    events,
+    go,
+    locked: blocked,
+    open: openProject,
+    machine: openMachine,
+  }
   const inaccessible = state === "denied" || state === "error"
   const unavailable =
     !owner ||
@@ -783,9 +849,18 @@ function App() {
   const section = page === "team" ? "team" : page === "setup" ? "setup" : route.section || "tasks"
   useEffect(() => {
     window.scrollTo({ top: 0 })
-  }, [route.panel, route.settings, route.archived, route.section, route.flows, integration, chosen])
+  }, [
+    route.feature,
+    route.panel,
+    route.settings,
+    route.archived,
+    route.section,
+    route.flows,
+    integration,
+    chosen,
+  ])
   const selectProjectSection = (next: ProjectSection | "setup") => {
-    if (next === section) return
+    if (next === section && !route.feature) return
     const target: Route = {
       page: next === "setup" || next === "team" ? next : "tasks",
       id: route.id,
@@ -866,12 +941,16 @@ function App() {
                     {
                       id: "current",
                       label: "Projects",
-                      count: countsKnown ? rows.filter((r) => !r.project.Archived).length : undefined,
+                      count: countsKnown
+                        ? rows.filter((r) => !r.project.Archived).length
+                        : undefined,
                     },
                     {
                       id: "archived",
                       label: "Archived",
-                      count: countsKnown ? rows.filter((r) => r.project.Archived).length : undefined,
+                      count: countsKnown
+                        ? rows.filter((r) => r.project.Archived).length
+                        : undefined,
                     },
                   ]}
                 />
@@ -912,7 +991,9 @@ function App() {
                   const ids = new Set(targets.map((m) => m.State.ID))
                   if (__PREVIEW__) {
                     setList((old) =>
-                      old.map((m) => (ids.has(m.State.ID) ? updateDemoTool(m, key, "connectCLI") : m)),
+                      old.map((m) =>
+                        ids.has(m.State.ID) ? updateDemoTool(m, key, "connectCLI") : m,
+                      ),
                     )
                     return []
                   }
@@ -997,7 +1078,10 @@ function App() {
                   </Button>
                 </>
               )}
-              <Button variant="outline" onClick={() => selectDirectory(!!current?.project.Archived)}>
+              <Button
+                variant="outline"
+                onClick={() => selectDirectory(!!current?.project.Archived)}
+              >
                 {current?.project.Archived ? "View archived projects" : "Back to projects"}
               </Button>
             </div>
@@ -1032,6 +1116,7 @@ function App() {
                       items={
                         projectDetail
                           ? [
+                              { id: "features", label: "Features" },
                               { id: "tasks", label: "Tasks" },
                               { id: "pipeline", label: "Development pipeline" },
                               { id: "team", label: "Team" },
@@ -1053,7 +1138,33 @@ function App() {
                       openDevelopment={openDevelopment}
                       resources={resourcesFor(connections)}
                     />
-                  ) : page === "tasks" && s.Plan && (!route.section || route.section === "tasks") ? (
+                  ) : page === "tasks" && s.Plan && route.section === "features" ? (
+                    <Features
+                      key={s.ID + "~" + s.Current.ID + "~" + (route.feature || "")}
+                      s={s}
+                      locked={locked || readOnly}
+                      selected={route.feature}
+                      resources={resourcesFor(connections)}
+                      dispatch={(a) =>
+                        owner && current?.active && !readOnly
+                          ? perform(owner, a)
+                          : Promise.resolve(false)
+                      }
+                      open={(feature, task) => {
+                        const next: Route = {
+                          page: "tasks",
+                          id: route.id,
+                          section: task ? "tasks" : "features",
+                          feature,
+                          task,
+                        }
+                        remember(next)
+                        setRoute(next)
+                      }}
+                    />
+                  ) : page === "tasks" &&
+                    s.Plan &&
+                    (!route.section || route.section === "tasks") ? (
                     <TaskWorkspace
                       key={s.ID + "~" + s.Current.ID}
                       {...props}

@@ -4,9 +4,75 @@ import templates from "../packages/contracts/workflow-templates.json"
 import { summarize } from "./directory"
 import { emptyCatalog, stepKeys } from "./agent-data"
 import type { AgentCatalog, Change } from "./types"
-import type { Machine, Model, Task, Action, State, Project } from "./types"
+import type { Machine, Model, Task, Action, State, Project, Feature } from "./types"
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString()
 type LocalBoard = Pick<State, "Plan" | "Tasks" | "Ideas" | "Path">
+const exampleProof = {
+  Head: "2be904a".padEnd(40, "1"),
+  Commit: "e87af31".padEnd(40, "0"),
+  MergedAt: ago(40),
+}
+const featureSamples: Feature[] = [
+  {
+    ID: "normalization",
+    Title: "Consistent product names",
+    Criteria:
+      "Apply the same capitalization and whitespace rules in the catalog API and storefront. Preserve the original display name.",
+    Priority: "P1",
+    TaskIDs: ["2"],
+    Changes: [
+      { Repository: "github:1", Branch: "main", Number: 142 },
+      { Repository: "github:2", Branch: "main", Number: 87 },
+    ],
+    Evidence: [exampleProof, null],
+    Revision: 2,
+    Confirmed: false,
+  },
+  {
+    ID: "search",
+    Title: "Search results",
+    Criteria: "Reject empty queries and return each product once.",
+    Priority: "P1",
+    TaskIDs: ["3", "4"],
+    Changes: [{ Repository: "github:1", Branch: "main", Number: 146 }],
+    Evidence: [null],
+    Revision: 1,
+    Confirmed: false,
+  },
+  {
+    ID: "filters",
+    Title: "Category filters",
+    Criteria: "Allow shoppers to filter by category and sort by relevance.",
+    Priority: "P2",
+    TaskIDs: ["5", "6", "7"],
+    Changes: [],
+    Evidence: [],
+    Revision: 1,
+    Confirmed: false,
+  },
+  {
+    ID: "errors",
+    Title: "Error reference",
+    Criteria: "Document each validation error with a working example.",
+    Priority: "P3",
+    TaskIDs: [],
+    Changes: [],
+    Evidence: [],
+    Revision: 1,
+    Confirmed: false,
+  },
+  {
+    ID: "health",
+    Title: "API health check",
+    Criteria: "Return a successful response without accessing the search index.",
+    Priority: "P2",
+    TaskIDs: ["1"],
+    Changes: [{ Repository: "github:1", Branch: "main", Number: 128 }],
+    Evidence: [exampleProof],
+    Revision: 1,
+    Confirmed: true,
+  },
+]
 const saved = new Map<string, LocalBoard>()
 function sampleBoard(p: Project): LocalBoard {
   const base = fixture().State
@@ -33,6 +99,18 @@ function sampleBoard(p: Project): LocalBoard {
     Ideas: [],
     Plan: {
       ...base.Plan!,
+      Features:
+        p.ID === "demo-04" || p.ID === "demo-05"
+          ? [
+              {
+                ...featureSamples[4],
+                Title: "Import validation",
+                Criteria: p.Goal,
+                TaskIDs: tasks.map((_, i) => String(i + 1)),
+              },
+            ]
+          : [],
+      ResourceKeys: ["github:1", "github:2"],
       Kind: "connected",
       Title: p.Name,
       ID: p.ID,
@@ -98,6 +176,7 @@ export function fixture(): Machine {
       Current: project,
       Projects: [project, { ID: "demo-02", Name: "Storefront", Goal: "Improve the web catalog" }],
       Plan: {
+        Features: structuredClone(featureSamples),
         Title: "Cloudflare Worker",
         ID: project.ID,
         Kind: "worker",
@@ -143,6 +222,7 @@ export function fixture(): Machine {
       ],
       SupportsConversation: true,
       SupportsProjectStatus: true,
+      SupportsFeatures: true,
       SupportsWorkflows: true,
       SupportsAgents: true,
       SupportsTools: true,
@@ -213,9 +293,13 @@ export function simulate(
   const m = structuredClone(machine),
     s = m.State
   if (
-    ["archiveProject", "restoreProject", "cancelProject", "reopenProject", "stopProjectJob"].includes(
-      a.Op,
-    )
+    [
+      "archiveProject",
+      "restoreProject",
+      "cancelProject",
+      "reopenProject",
+      "stopProjectJob",
+    ].includes(a.Op)
   ) {
     const p = s.Projects.find((p) => p.ID === a.PlanID)
     if (!p) return machine
@@ -225,7 +309,8 @@ export function simulate(
       s.BusyProjectID = undefined
       for (const t of s.Tasks) if (t.Status === "running") t.Status = "error"
     }
-    if (a.Op === "archiveProject" || a.Op === "restoreProject") p.Archived = a.Op === "archiveProject"
+    if (a.Op === "archiveProject" || a.Op === "restoreProject")
+      p.Archived = a.Op === "archiveProject"
     if (a.Op === "cancelProject" || a.Op === "reopenProject") p.Canceled = a.Op === "cancelProject"
     const labels: Record<string, string> = {
       archiveProject: "Project archived",
@@ -235,7 +320,12 @@ export function simulate(
       stopProjectJob: "Job stopped",
     }
     const At = ago(0)
-    s.Events.unshift({ Actor: sampleAdmin, At, ProjectID: p.ID, Text: labels[a.Op] + " · " + p.Name })
+    s.Events.unshift({
+      Actor: sampleAdmin,
+      At,
+      ProjectID: p.ID,
+      Text: labels[a.Op] + " · " + p.Name,
+    })
     if (p.Stats) p.Stats.Updated = At
     s.Version++
     return m
@@ -249,6 +339,31 @@ export function simulate(
         structuredClone({ Tasks: s.Tasks, Ideas: s.Ideas, Plan: s.Plan, Path: s.Path }),
       )
     }
+  }
+  if (s.Plan && ["saveFeature", "checkMerge", "confirmFeature"].includes(a.Op)) {
+    const features = (s.Plan.Features ||= [])
+    const current = features.find((f) => f.ID === a.FeatureID)
+    if (a.Op === "saveFeature" && a.Draft) {
+      const updated = {
+        ...a.Draft,
+        ID: current?.ID || "local-" + (features.length + 1),
+        Revision: (current?.Revision || 0) + 1,
+        Confirmed: false,
+        Evidence: a.Draft.Changes.map(() => null),
+      }
+      if (current) Object.assign(current, updated)
+      else features.unshift(updated)
+    } else if (current && a.Op === "checkMerge")
+      current.Evidence[a.ChangeIndex || 0] = { ...exampleProof, Commit: "45c180f".padEnd(40, "9") }
+    else if (current && a.Op === "confirmFeature") current.Confirmed = true
+    s.Version++
+    s.Events.unshift({
+      Actor: sampleAdmin,
+      At: ago(0),
+      ProjectID: s.Current.ID,
+      Text: "Feature updated · " + (a.Draft?.Title || current?.Title),
+    })
+    return m
   }
   if (a.Op === "askTask" || a.Op.startsWith("preview-")) return simulateTask(m, a, catalog)
   const choice = a.Choice || ""
@@ -265,7 +380,9 @@ export function simulate(
       break
     case "connected": {
       const rows = (resources || []).filter((r) => a.ResourceKeys?.includes(r.key))
-      const development = rows.filter((r) => ["github", "gitlab", "azure"].includes(r.provider)).length
+      const development = rows.filter((r) =>
+        ["github", "gitlab", "azure"].includes(r.provider),
+      ).length
       const cloud = rows.some((r) => r.provider === "cloudflare" || r.provider === "infisical")
       const flow = templates[development > 1 || cloud ? 2 : 1]
       s.Phase = "plan"
@@ -560,7 +677,9 @@ export function changeDemo(c: AgentCatalog, list: Machine[], a: Change): AgentCa
       Profiles: [],
     })
   } else {
-    const current = next.Assignments.find((b) => b.Machine === a.Machine && b.AgentID === a.AgentID)!
+    const current = next.Assignments.find(
+      (b) => b.Machine === a.Machine && b.AgentID === a.AgentID,
+    )!
     if (a.Op === "configure") current.Profiles = a.Profiles!
     else next.Assignments = next.Assignments.filter((b) => b !== current)
   }

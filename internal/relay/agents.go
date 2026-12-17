@@ -251,6 +251,9 @@ func (c AgentCatalog) prepare(s State, a *Action) error {
 	if err := s.validateProjectAction(*a); err != nil {
 		return err
 	}
+	if featureAction(a.Op) {
+		return s.validateFeature(*a)
+	}
 	if err := c.prepareFlow(s, a); err != nil {
 		return err
 	}

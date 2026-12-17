@@ -21,6 +21,9 @@ func statusFixture(t *testing.T) *runner {
 			t.Fatal(err)
 		}
 		s.Tasks = []Task{{ID: "one", Title: "Check input", Status: "accepted", Code: "export default 1", File: "approved.mjs", Conversation: []TaskTurn{{Question: "How?", Answer: "Test the limit."}}}}
+		if i == 1 {
+			s.Plan.Features = []Feature{verifiedFixture()}
+		}
 		if i == 0 {
 			s.Tasks = append(s.Tasks, Task{ID: "two", Status: "review", Code: "draft"})
 		}

@@ -67,7 +67,7 @@ func (p Project) canChange(op string, stats *ProjectStats) error {
 	if stats.Running != 0 {
 		return errors.New("Stop the current job before changing project status.")
 	}
-	complete := stats.Total > 0 && stats.Completed == stats.Total
+	complete := stats.VerifiedScope && stats.Total > 0 && stats.Completed == stats.Total && stats.FeatureCount > 0 && stats.CompletedFeatures == stats.FeatureCount
 	switch op {
 	case "archiveProject":
 		if !p.Archived && (p.Canceled || complete) {

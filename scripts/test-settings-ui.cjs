@@ -17,7 +17,7 @@ async function check() {
     p.on("request", (r) => {
       if (/^https?:/.test(r.url())) errors.push("Network access in preview")
     })
-    const file = pathToFileURL(path.resolve("ui/preview/cude-DR15-v1.0.html")).href
+    const file = pathToFileURL(path.resolve("ui/preview/cude-DR16-v1.0.html")).href
     const open = async (query) => {
       await p.goto("about:blank")
       await p.goto(file + "#page=" + query + "&mode=" + (p.viewport().width < 500 ? "dark" : "light"))
@@ -72,7 +72,7 @@ async function check() {
       assert.deepEqual(issues, [], width + " " + name + " " + issues)
       if ((width === 1440 || width === 390) && process.env.CAPTURE_DIR)
         await p.screenshot({
-          path: path.join(process.env.CAPTURE_DIR, "DR15-" + name + "-" + width + ".png"),
+          path: path.join(process.env.CAPTURE_DIR, "DR16-" + name + "-" + width + ".png"),
           fullPage,
         })
     }

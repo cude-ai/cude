@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Cude management CLI. Shared by the stand-alone installer and the native executable.
+set -euo pipefail
+umask 077
+version=0.10.0-preview.1
+home=${CUDE_HOME:-"$HOME/.local/share/cude"}
+origin=https://raw.githubusercontent.com/cude-ai/cude/main
+fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
+usage() {
+  cat <<'HELP'
+Cude · Personal, non-commercial use only. Organizations need prior written permission.
+  cude version | update
+  cude hub install | update [--source DIR]
+  cude hub start | stop | restart | status | dashboard | version
+  cude runner install --hub URL [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
+  cude runner update | start | version
+  cude runner auth [--data DIR] TOOL
+The agent alias runs the same commands as runner. Use one CUDE_HOME per installation.
+HELP
+}
+case "$home" in /*) ;; *) fail "CUDE_HOME must be absolute" ;; esac
+case "${1:-help}" in
+  help|-h|--help) usage; exit ;;
+  version|--version) echo "cude $version"; exit ;;
+  hub|runner|agent|update) target=$1; shift ;;
+  *) usage >&2; exit 2 ;;
+esac
+mkdir -p "$home"
+[[ ! -L "$home" && -O "$home" && "$home" != / && "$home" != "$HOME" ]] || fail "Choose a dedicated private CUDE_HOME."
+work=
+cleanup() { if [[ -n "$work" ]]; then rm -rf -- "$work"; fi; }
+trap cleanup EXIT
+work=$(mktemp -d "$home/.install.XXXXXXXX")
+if [[ "$target" == update ]]; then
+  [[ $# == 0 ]] || fail "Usage: cude update"
+  curl -fsS --proto '=https' --max-time 60 "$origin/install.sh" -o "$work/install.sh"
+  bash "$work/install.sh"
+  exit
+fi
+op=${1:-help}
+if [[ $# -gt 0 ]]; then shift; fi
+case "$op" in help|--help|-h) usage; exit ;; esac
+if [[ "$target" == hub ]]; then
+  hub="$home/hub"
+  mkdir -p "$hub"
+  envfile="$hub/hub.env"
+  if [[ ! -f "$envfile" ]]; then
+    : > "$envfile"
+    if [[ -n "${CUDE_PORT:-}" ]]; then
+      [[ "$CUDE_PORT" =~ ^[0-9]{1,5}$ ]] || fail "Invalid CUDE_PORT."
+      printf 'CUDE_PORT=%s\n' "$CUDE_PORT" > "$envfile"
+    fi
+  fi
+  source_dir=
+  case "$op" in
+    install|update)
+      if [[ $# == 2 && $1 == --source ]]; then
+        source_dir=$(cd "$2" && pwd -P)
+        shift 2
+      fi ;;
+    start|stop|restart|status|dashboard|version) ;;
+    *) fail "Unknown hub command. See cude help." ;;
+  esac
+  [[ $# == 0 ]] || fail "Unexpected arguments. See cude help."
+  docker info >/dev/null 2>&1 || fail "Start Docker and check access to the engine."
+  docker compose version >/dev/null || fail "Docker Compose v2 is required."
+  current="$hub/current"
+  # A stable project name preserves the existing Compose volume across source upgrades.
+  project=${COMPOSE_PROJECT_NAME:-cude}
+  if [[ -s "$hub/project" ]]; then
+    saved=$(cat "$hub/project")
+    [[ -z "${COMPOSE_PROJECT_NAME:-}" || "$saved" == "$project" ]] || fail "Choose another CUDE_HOME for a different Compose project."
+    project=$saved
+  fi
+  compose() {
+    docker compose --project-name "$project" --project-directory "$src" --env-file "$envfile" -f "$src/compose.yaml" "$@"
+  }
+  if [[ $op == install || $op == update ]]; then
+    [[ $op != update || -s "$current" ]] || fail "Run cude hub install first."
+    mkdir "$work/src"
+    if [[ -n "$source_dir" ]]; then
+      (cd "$source_dir" && tar --exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=ui/dist --exclude=ui/preview --exclude=.git -cf - .dockerignore Dockerfile LICENSE PERMISSIONS.md compose.yaml go.mod go.sum package.json package-lock.json cmd internal legal packages ui) | tar -xf - -C "$work/src"
+    else
+      curl -fsS --proto '=https' --max-time 180 https://codeload.github.com/cude-ai/cude/tar.gz/refs/heads/main -o "$work/source.tar.gz"
+      tar -xzf "$work/source.tar.gz" --strip-components=1 -C "$work/src"
+    fi
+    [[ -f "$work/src/compose.yaml" && -f "$work/src/Dockerfile" && -f "$work/src/LICENSE" ]] || fail "Incomplete hub source."
+    previous=
+    if [[ -s "$current" ]]; then previous=$(cat "$current"); fi
+    src=$(mktemp -d "$hub/source.XXXXXXXX")
+    mv "$work/src" "$src/app"
+    src="$src/app"
+    if ! compose config --quiet || ! compose up --build --detach --wait; then
+      echo "Hub setup failed. The active source pointer and volume are unchanged. Check cude hub status." >&2
+      exit 1
+    fi
+    printf '%s\n' "$project" > "$work/project"
+    mv "$work/project" "$hub/project"
+    printf '%s\n' "$src" > "$work/current"
+    mv "$work/current" "$current"
+    if [[ -n "$previous" ]]; then printf '%s\n' "$previous" > "$hub/previous"; fi
+    echo "Hub ready. Private settings: $envfile"
+    compose exec -T hub /cude dashboard
+    exit
+  fi
+  [[ -s "$current" ]] || fail "Run cude hub install first."
+  src=$(cat "$current")
+  [[ "$src" == "$hub"/source.*/app && -f "$src/compose.yaml" ]] || fail "Invalid managed hub directory."
+  case "$op" in
+    start) compose up --detach --wait; compose exec -T hub /cude dashboard ;;
+    restart) compose up --force-recreate --detach --wait; compose exec -T hub /cude dashboard ;;
+    stop) compose stop hub ;;
+    status) compose ps ;;
+    version|dashboard) compose exec -T hub /cude "$op" ;;
+  esac
+  exit
+fi
+
+runner="$home/runner"
+mkdir -p "$runner"
+binary="$runner/cude"
+if [[ $op == install || $op == update ]]; then
+  if [[ $op == install ]]; then
+    [[ $# -ge 2 && $1 == --hub ]] || fail "Usage: cude runner install --hub URL [flags]"
+    url=${2%/}
+    shift 2
+    [[ "$url" =~ ^https://[a-zA-Z0-9._-]+(:[0-9]+)?$ || "$url" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]] || fail "Use a trusted HTTPS hub origin or loopback HTTP."
+    if [[ -f "$runner/hub" && "$(cat "$runner/hub")" != "$url" ]]; then fail "Choose another CUDE_HOME and --data directory for another hub."; fi
+    printf '%s\n' "$url" > "$work/hub"
+    : > "$work/args"
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --tools|--name|--data|--project|--github|--gitlab|--gitlab-host|--azure|--worker|--cf-account)
+          [[ $# -ge 2 && -n "$2" && $2 != --* ]] || fail "Missing value for $1."
+          if [[ $1 == --project || $1 == --data ]]; then [[ $2 == /* ]] || fail "Use an absolute path for $1."; fi
+          printf '%s\0%s\0' "$1" "$2" >> "$work/args"; shift 2 ;;
+        --interactive-login) printf '%s\0' "$1" >> "$work/args"; shift ;;
+        *) fail "Unexpected runner option. See cude help." ;;
+      esac
+    done
+  else
+    [[ $# == 0 && -s "$runner/hub" && -f "$runner/args" ]] || fail "Run cude runner install --hub URL first."
+    url=$(cat "$runner/hub")
+  fi
+  case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) fail "Supported platforms are macOS and Linux." ;; esac
+  case "$(uname -m)" in arm64|aarch64) arch=arm64 ;; x86_64|amd64) arch=amd64 ;; *) fail "Unsupported machine architecture." ;; esac
+  file=cude-$os-$arch
+  curl -fsS --max-time 60 "$url/downloads/SHA256SUMS" -o "$work/sums"
+  expected=$(awk -v file="$file" '$2==file {print $1}' "$work/sums")
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || fail "A unique runner checksum is required."
+  curl -fsS --max-time 240 "$url/downloads/$file" -o "$work/cude"
+  if command -v sha256sum >/dev/null; then actual=$(sha256sum "$work/cude"); else actual=$(shasum -a 256 "$work/cude"); fi
+  [[ "${actual%% *}" == "$expected" ]] || fail "Runner checksum mismatch. The current runner was preserved."
+  chmod 700 "$work/cude"
+  "$work/cude" runner version
+  mv -f "$work/cude" "$binary"
+  if [[ $op == install ]]; then
+    mv "$work/hub" "$runner/hub"
+    mv "$work/args" "$runner/args"
+    echo "Runner installed. Run cude runner start to pair and stay connected."
+  else
+    echo "Runner updated. Restart the runner when its current work has finished."
+  fi
+  exit
+fi
+[[ -x "$binary" && -s "$runner/hub" && -f "$runner/args" ]] || fail "Run cude runner install --hub URL first."
+cleanup
+trap - EXIT
+case "$op" in
+  start)
+    [[ $# == 0 || ( $# == 1 && $1 == --pair ) ]] || fail "Usage: cude runner start [--pair]"
+    args=(--hub "$(cat "$runner/hub")")
+    while IFS= read -r -d '' item; do args+=("$item"); done < "$runner/args"
+    exec "$binary" runner join "${args[@]}" "$@" ;;
+  auth|version|join) exec "$binary" runner "$op" "$@" ;;
+  *) fail "Unknown runner command. See cude help." ;;
+esac

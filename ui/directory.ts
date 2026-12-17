@@ -1,4 +1,5 @@
 import type { AgentCatalog, Machine, Project, ProjectStats, State } from "./types"
+import { featureDone, scopeDone } from "./feature-data"
 import { attach } from "./agent-data"
 
 export type ProjectRow = {
@@ -29,7 +30,13 @@ export function summarize(s: State): ProjectStats {
   return {
     Workflow: s.Plan?.Workflow,
     Total: tasks.length,
-    Completed: count("accepted"),
+    VerifiedScope: !!s.SupportsFeatures,
+    Approved: count("accepted"),
+    FeatureCount: s.Plan?.Features?.length || 0,
+    CompletedFeatures: (s.Plan?.Features || []).filter((f) => featureDone(f, tasks)).length,
+    Completed: tasks.filter((t) =>
+      s.Plan?.Features?.some((f) => f.TaskIDs?.includes(t.ID) && featureDone(f, tasks)),
+    ).length,
     Review: count("review"),
     Attention: count("blocked", "rejected", "error", "waiting"),
     Running: count("running"),
@@ -94,11 +101,15 @@ export function projectRows(machines: Machine[], catalog: AgentCatalog): Project
                     ? "In progress"
                     : !stats.Total
                       ? "Planning"
-                      : stats.Completed === stats.Total
+                      : scopeDone(stats)
                         ? "Complete"
-                        : stats.Completed
-                          ? "In progress"
-                          : "Planned"
+                        : stats.Approved === stats.Total && !stats.FeatureCount
+                          ? "Needs feature"
+                          : stats.Approved === stats.Total
+                            ? "Awaiting merge"
+                            : stats.Approved
+                              ? "In progress"
+                              : "Planned"
         const plan = active
           ? s.Plan
           : stats

@@ -319,7 +319,7 @@ func (h *hub) handler() http.Handler {
 			out.Encode(code)
 		case "/api/action":
 			var a Action
-			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
+			if decoder.Decode(&a) != nil || a.AuditRef != "" || a.Merge != nil || len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
 				w.WriteHeader(400)
 				return
 			}
@@ -327,7 +327,15 @@ func (h *hub) handler() http.Handler {
 				w.WriteHeader(400)
 				return
 			}
-			if a.Op == "connected" || a.Op == "planTasks" || a.Op == "task" || a.Op == "install" {
+			if a.Op == "checkMerge" {
+				h.integrations.mu.Lock()
+				defer h.integrations.mu.Unlock()
+				if err := h.checkMerge(r.Context(), &a); err != nil {
+					w.WriteHeader(409)
+					out.Encode(map[string]string{"Error": err.Error()})
+					return
+				}
+			} else if a.Op == "saveFeature" || a.Op == "connected" || a.Op == "planTasks" || a.Op == "task" || a.Op == "install" {
 				h.integrations.mu.Lock()
 				defer h.integrations.mu.Unlock()
 				a.Sources = h.integrations.sources()
@@ -343,6 +351,11 @@ func (h *hub) handler() http.Handler {
 			if !m.State.SupportsWorkflows && (a.Op == "install" || a.Op == "connected" || a.Op == "ready" || a.Op == "explore" || a.Op == "task" || a.Op == "planTasks") {
 				w.WriteHeader(409)
 				out.Encode(map[string]string{"Error": "Update Cude Runner before starting a project or workflow."})
+				return
+			}
+			if a.Op == "archiveProject" && !m.State.SupportsFeatures {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Update Cude Runner to verify project completion."})
 				return
 			}
 			if cliAction(a.Op) && !m.State.SupportsTools {
@@ -385,6 +398,13 @@ func (h *hub) handler() http.Handler {
 					a.Sources = forProject(a.Sources, a.ResourceKeys)
 				} else if m.State.Plan != nil && m.State.Plan.Kind == "connected" {
 					a.Sources = forProject(a.Sources, m.State.Plan.ResourceKeys)
+				}
+				if a.Op == "saveFeature" && a.Draft != nil {
+					keys := []string{}
+					for _, ch := range a.Draft.Changes {
+						keys = append(keys, ch.Repository)
+					}
+					a.Sources = forProject(a.Sources, keys)
 				}
 				if a.Op == "connected" && (len(a.Sources) == 0 || len(a.Sources) != len(a.ResourceKeys)) {
 					w.WriteHeader(409)

@@ -9,7 +9,26 @@ export type Engine = {
   ManagedVersion?: string
   Release?: string
 }
+export type ChangeRef = { Repository: string; Branch: string; Number: number }
+export type Evidence = { Head: string; Commit: string; MergedAt: string }
+export type FeatureDraft = {
+  Title: string
+  Criteria: string
+  Priority: string
+  TaskIDs: string[]
+  Changes: ChangeRef[]
+}
+export type Feature = FeatureDraft & {
+  ID: string
+  Revision: number
+  Confirmed: boolean
+  Evidence: (Evidence | null)[]
+}
 export type ProjectStats = {
+  VerifiedScope?: boolean
+  Approved?: number
+  FeatureCount?: number
+  CompletedFeatures?: number
   Workflow?: Workflow
   Total: number
   Completed: number
@@ -62,6 +81,7 @@ export type Step = { ID: string; Name: string; Kind: string; AgentID: string; Wh
 export type Workflow = { ID: string; Name: string; Revision: number; Steps: Step[] }
 export type WorkflowChange = { Op: "workflow"; Version: number; Workflow: Workflow }
 export type Plan = {
+  Features?: Feature[]
   Workflow?: Workflow
   ResourceKeys?: string[]
   Title: string
@@ -96,6 +116,7 @@ export type State = {
   ToolErrors?: Record<string, string>
   SupportsIntegrations?: boolean
   SupportsConversation?: boolean
+  SupportsFeatures?: boolean
   SupportsProjectStatus?: boolean
   BusyProjectID?: string
   SupportsWorkflows?: boolean
@@ -110,6 +131,9 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  Draft?: FeatureDraft
+  FeatureID?: string
+  ChangeIndex?: number
   ResourceKeys?: string[]
   WorkflowID?: string
   WorkflowRevision?: number
@@ -164,7 +188,12 @@ export type AgentSpec = {
   Output: string
   Revision: number
 }
-export type Assignment = { AgentID: string; Machine: string; MachineName: string; Profiles: Model[] }
+export type Assignment = {
+  AgentID: string
+  Machine: string
+  MachineName: string
+  Profiles: Model[]
+}
 export type ProjectTeam = {
   Machine: string
   Project: string

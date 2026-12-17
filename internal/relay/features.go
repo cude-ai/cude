@@ -1,0 +1,167 @@
+package relay
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Only feature drafts come from the browser. Evidence is resolved by the hub.
+type ChangeRef struct {
+	Repository, Branch string
+	Number             int
+}
+
+type MergeEvidence struct {
+	Head, Commit, MergedAt string
+}
+
+type FeatureDraft struct {
+	Title, Criteria, Priority string
+	TaskIDs                   []string
+	Changes                   []ChangeRef
+}
+
+type Feature struct {
+	FeatureDraft
+	ID        string
+	Revision  uint64
+	Evidence  []*MergeEvidence
+	Confirmed bool
+}
+
+var repositoryID = regexp.MustCompile(`^(github|gitlab):[1-9][0-9]{0,18}$`)
+var revisionID = regexp.MustCompile(`^([a-f0-9]{40}|[a-f0-9]{64})$`)
+var invalidFeature = errors.New("Check the feature title, priority, acceptance criteria and scope.")
+var invalidChange = errors.New("Choose a shared repository, target branch and a unique request number.")
+
+func (e *MergeEvidence) valid() bool {
+	if e == nil || !revisionID.MatchString(e.Head) || !revisionID.MatchString(e.Commit) {
+		return false
+	}
+	_, err := time.Parse(time.RFC3339, e.MergedAt)
+	return err == nil
+}
+func (f Feature) ready(tasks []Task) bool {
+	if len(f.TaskIDs) == 0 || len(f.Changes) == 0 || len(f.Changes) != len(f.Evidence) || strings.TrimSpace(f.Criteria) == "" {
+		return false
+	}
+	for _, id := range f.TaskIDs {
+		if !slices.ContainsFunc(tasks, func(t Task) bool { return t.ID == id && t.Status == "accepted" }) {
+			return false
+		}
+	}
+	for _, e := range f.Evidence {
+		if !e.valid() {
+			return false
+		}
+	}
+	return true
+}
+func (p *Plan) feature(id string) *Feature {
+	if p != nil {
+		for i := range p.Features {
+			if p.Features[i].ID == id {
+				return &p.Features[i]
+			}
+		}
+	}
+	return nil
+}
+func featureAction(op string) bool {
+	return op == "saveFeature" || op == "checkMerge" || op == "confirmFeature"
+}
+
+func (s State) validateFeature(a Action) error {
+	if !s.SupportsFeatures || s.Phase != "active" || s.Plan == nil || s.Plan.ID != a.PlanID || s.Current.ID != a.PlanID || s.readOnlyProject() {
+		return versionConflict
+	}
+	f := s.Plan.feature(a.FeatureID)
+	if a.FeatureID != "" && (f == nil || f.Confirmed) {
+		return versionConflict
+	}
+	switch a.Op {
+	case "checkMerge":
+		if f == nil || a.ChangeIndex < 0 || a.ChangeIndex >= len(f.Changes) {
+			return invalidChange
+		}
+		return nil
+	case "confirmFeature":
+		if f == nil || !f.ready(s.Tasks) {
+			return errors.New("Approve all required tasks and verify every merge before confirming acceptance.")
+		}
+		return nil
+	case "saveFeature":
+	default:
+		return invalidFeature
+	}
+	d := a.Draft
+	if d == nil || !validText(strings.TrimSpace(d.Title), 120) || strings.ContainsAny(d.Title, "\r\n\t") || !validText(strings.TrimSpace(d.Criteria), 1600) || !slices.Contains([]string{"P1", "P2", "P3"}, d.Priority) || len(d.TaskIDs) > 30 || len(d.Changes) > 20 || (f == nil && len(s.Plan.Features) >= 100) {
+		return invalidFeature
+	}
+	used := map[string]bool{}
+	links := map[string]bool{}
+	for _, other := range s.Plan.Features {
+		if other.ID == a.FeatureID {
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(d.Title), other.Title) {
+			return errors.New("A feature already has this title.")
+		}
+		for _, id := range other.TaskIDs {
+			used[id] = true
+		}
+	}
+	for _, id := range d.TaskIDs {
+		if used[id] || !slices.ContainsFunc(s.Tasks, func(t Task) bool { return t.ID == id }) {
+			return errors.New("A required task is unavailable or already belongs to another feature.")
+		}
+		used[id] = true
+	}
+	for _, ch := range d.Changes {
+		key := fmt.Sprintf("%s/%d", ch.Repository, ch.Number)
+		if links[key] || ch.Number < 1 || ch.Number > 2147483647 || !repositoryID.MatchString(ch.Repository) || !validText(ch.Branch, 240) || strings.ContainsAny(ch.Branch, " \r\t\n~^:?*[\\") || strings.Contains(ch.Branch, "..") || (s.Plan.Kind == "connected" && !slices.Contains(s.Plan.ResourceKeys, ch.Repository)) {
+			return invalidChange
+		}
+		if !slices.ContainsFunc(a.Sources, func(src Source) bool { return src.Key == ch.Repository }) {
+			return invalidChange
+		}
+		links[key] = true
+	}
+	return nil
+}
+
+func (r *runner) applyFeature(a Action) error {
+	s := &r.state
+	if err := s.validateFeature(a); err != nil {
+		return err
+	}
+	f := s.Plan.feature(a.FeatureID)
+	switch a.Op {
+	case "saveFeature":
+		if f == nil {
+			s.Plan.Features = append(s.Plan.Features, Feature{ID: token(8)})
+			f = &s.Plan.Features[len(s.Plan.Features)-1]
+		}
+		f.FeatureDraft = *a.Draft
+		f.Title = strings.TrimSpace(f.Title)
+		f.Criteria = strings.TrimSpace(f.Criteria)
+		f.Revision++
+		f.Evidence = make([]*MergeEvidence, len(f.Changes))
+		r.message(fmt.Sprintf("Feature scope saved · %s · v%d", f.Title, f.Revision))
+	case "checkMerge":
+		if !a.Merge.valid() || len(f.Evidence) != len(f.Changes) {
+			return invalidChange
+		}
+		f.Evidence[a.ChangeIndex] = a.Merge
+		ch := f.Changes[a.ChangeIndex]
+		r.message(fmt.Sprintf("Merge verified · %s · %s #%d into %s · %s", f.Title, ch.Repository, ch.Number, ch.Branch, a.Merge.Commit))
+	case "confirmFeature":
+		f.Confirmed = true
+		r.message(fmt.Sprintf("Feature completed · %s · v%d", f.Title, f.Revision))
+	}
+	return nil
+}

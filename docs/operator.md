@@ -1,4 +1,4 @@
-# cude 0.9.0-preview.1 operator guide
+# cude 0.10.0-preview.1 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
 
@@ -221,7 +221,7 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 ## Project status
 
-Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.9.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
+Back up runner and hub data before upgrading. Keep the existing runner enrollment and data directory. Upgrade both components to 0.10.0-preview.1. Older installations without status fields start with all projects in **Projects**. An older runner may lose these fields if it writes the same index.
 
 Choose the project by name and machine. The hub addresses it by runner ID and project ID. The runner can change status on a saved board without switching its current board. The status survives reconnects and restarts.
 
@@ -232,7 +232,7 @@ Choose the project by name and machine. The hub addresses it by runner ID and pr
 | Complete or canceled | Archive project | Read only in Archived, previous status retained |
 | Archived | Restore project | Back in Projects, still canceled if it was canceled before archiving |
 
-A project is complete once at least one task exists and every task is approved. A missing summary has unavailable counts. A known empty board has zero tasks and can be canceled.
+A project can be archived as complete only when all features have confirmed acceptance and every task belongs to a completed feature. See [feature verification](features.md). A missing summary has unavailable counts. A known empty board has zero tasks and can be canceled.
 
 For a running project, **Cancel** first offers **Stop job**. This can discard unsaved output. After the runner stops, the project stays open until you confirm **Cancel project**. Choosing **Keep project** at this point leaves the stopped job stopped. If another project or a machine operation owns the runner, wait for that operation to finish.
 
@@ -242,7 +242,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use the matching 0.9.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
+Use the matching 0.10.0-preview.1 hub and Cude Runner. Back up the data directories before upgrading and keep the existing enrollment and data path. Older runners cannot answer task messages and older versions may discard unfamiliar fields on save. One installation serves one trusted team. Anyone with workspace access can see the workspace, including these conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
@@ -256,4 +256,4 @@ The runner persists the newest 20 successful exchanges per task with its board a
 
 ## Offline review
 
-After `npm run build`, open the interactive preview or the two-width review under `ui/preview/` in a browser. The preview opens **Settings → Single Sign On**. Explore **Users** and **Invitations**, then filter **Activities** by actor. Open **Projects**, cancel Catalog API, read its task history, archive the project and restore it from **Archived**. Choose **Reopen** to resume editing. Try the running example to inspect the two confirmations. On narrow screens, open **Project lists** to switch lists. Use **Integrations → Development** to test a sample Figma link and **AI** to inspect CLI subscriptions. Select a project to inspect its development pipeline, then choose the sample new project state to try setup. Both files contain synthetic data and keep changes in memory. They cannot pair a real runner, install a project or approve a real job.
+After `npm run build`, open the interactive preview or the two-width review under `ui/preview/` in a browser. The preview opens **Projects → Features**. Open a feature to inspect its required tasks and merge checks. In **Settings**, choose **Single Sign On**. Explore **Users** and **Invitations**, then filter **Activities** by actor. Open **Projects**, cancel Catalog API, read its task history, archive the project and restore it from **Archived**. Choose **Reopen** to resume editing. Try the running example to inspect the two confirmations. On narrow screens, open **Project lists** to switch lists. Use **Integrations → Development** to test a sample Figma link and **AI** to inspect CLI subscriptions. Select a project to inspect its development pipeline, then choose the sample new project state to try setup. Both files contain synthetic data and keep changes in memory. They cannot pair a real runner, install a project or approve a real job.

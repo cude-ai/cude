@@ -8,6 +8,8 @@ import (
 
 // Keep the project index small. Source, drafts and task details stay in the local board.
 type ProjectStats struct {
+	Approved, FeatureCount, CompletedFeatures    int
+	VerifiedScope                                bool
 	Workflow                                     *Workflow `json:",omitempty"`
 	Total, Completed, Review, Attention, Running int
 	Roles                                        []string
@@ -19,10 +21,24 @@ func summarizeProject(plan *Plan, tasks []Task, updated string) *ProjectStats {
 		return nil
 	}
 	stats := &ProjectStats{Workflow: plan.Workflow, Total: len(tasks), Roles: append([]string{"Product Owner"}, plan.Roles...), Updated: updated}
+	stats.VerifiedScope = true
+	stats.FeatureCount = len(plan.Features)
+	verified := map[string]bool{}
+	for _, f := range plan.Features {
+		if f.Confirmed && f.ready(tasks) {
+			stats.CompletedFeatures++
+			for _, id := range f.TaskIDs {
+				verified[id] = true
+			}
+		}
+	}
 	for _, task := range tasks {
 		switch task.Status {
 		case "accepted":
-			stats.Completed++
+			stats.Approved++
+			if verified[task.ID] {
+				stats.Completed++
+			}
 		case "review":
 			stats.Review++
 		case "running":
@@ -61,7 +77,11 @@ func (s *State) updateProjectIndex() {
 func (r *runner) restoreProjectIndex() {
 	s := &r.state
 	for i, p := range s.Projects {
-		if p.Stats != nil || p.ID == s.Current.ID || !repoSegment.MatchString(p.ID) {
+		if s.Phase == "active" && p.ID == s.Current.ID {
+			s.updateProjectIndex()
+			continue
+		}
+		if p.Stats != nil && p.Stats.VerifiedScope || !repoSegment.MatchString(p.ID) {
 			continue
 		}
 		var b board
