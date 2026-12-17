@@ -42,7 +42,7 @@ func (q taskChange) action(id string) (Action, error) {
 
 var errToolFields = errors.New("Check the operation, IDs, version and required fields.")
 var workOps = []string{"open", "add", "edit", "task", "askTask", "planTasks", "idea", "dismiss", "saveFeature", "reviewHeads", "checkMerge", "reject", "setWorkflow", "stopProjectJob", "next", "refresh", "verify"}
-var manageOps = []string{"new", "ready", "connected", "explore", "back", "recommend", "install", "cancelProject", "reopenProject", "restoreProject", "archiveProject", "knowledge", "verification", "acceptance", "installCLI", "updateCLI"}
+var manageOps = []string{"branching", "mergeAuthority", "new", "ready", "connected", "explore", "back", "recommend", "install", "cancelProject", "reopenProject", "restoreProject", "archiveProject", "knowledge", "verification", "acceptance", "installCLI", "updateCLI"}
 
 func (t mcpTools) submit(ctx context.Context, a Action) (any, error) {
 	if a.Machine == "" || !(slices.Contains(workOps, a.Op) || t.scope == "manage" && slices.Contains(manageOps, a.Op)) {
@@ -290,12 +290,12 @@ func (t mcpTools) addManagement() {
 		a.Note = &q.Note
 		return t.submit(ctx, a)
 	})
-	tool(t, "project_policy", "Set acceptance to combined or separate, or verification to strict, hybrid or autonomous. Existing scopes retain their policy.", false, func(ctx context.Context, q struct {
+	tool(t, "project_policy", "Set acceptance to combined or separate, or verification to strict, hybrid or autonomous. Existing scopes retain their policy. For Git planning choose branching (hybrid, task or feature) or mergeAuthority (manual or authorized-bot). Provider writes stay disabled.", false, func(ctx context.Context, q struct {
 		changeInput
 		Policy string `json:"policy"`
 		Value  string `json:"value"`
 	}) (any, error) {
-		if q.Policy != "acceptance" && q.Policy != "verification" {
+		if q.Policy != "acceptance" && q.Policy != "verification" && !validGitSetting(q.Policy, q.Value) {
 			return nil, errToolFields
 		}
 		a := q.command(q.Policy)

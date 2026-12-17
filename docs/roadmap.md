@@ -16,7 +16,17 @@ Project owners run all downstream pipelines and deployments manually outside Cud
 | 0.15 | Dependencies and bounded parallel work across runners |
 | 0.16 | Approval inbox and explicit decisions from conversations |
 | 0.17 | Versioned project knowledge and agent context |
-| 0.18 | Time to verified merge, review delays and runner utilization |
-| 1.0 | Recovery, upgrades, compatibility, security review and documentation |
+| 0.18 | Time to verified merge, review delays, Runner utilization and scoped MCP access |
+| 0.19 | [Cude Bot and Git operations](git-planning.md). Validate the approved patch, project policy, provider identity and protected branches before any writes. Rehearse branches, commits, pushes, PRs and MRs, review replies, conflicts and authorized merges in designated repositories. |
+| 0.20 | Isolate agent processes, checkouts, credentials, resource limits and cleanup. Prove one job cannot read another project or leave processes behind. |
+| 0.21 | Run approved project checks in isolation. Record reproducible build, test and review evidence against the exact revision and invalidate stale results. |
+| 0.22 | Discuss the scheduling design, then support eligible Runners, bounded parallel slots, cancellation, recovery and protection from duplicate work. |
+| 0.23 | Connect Product Owner and Architect planning, development, review and rework. Enforce budgets, human decisions and verified completion across repositories. |
+| 0.24 | Verify provider compatibility, authentication expiry, model limits and fallback with designated test accounts. |
+| 0.25 | Review access boundaries, OIDC, MCP, audit integrity, secret rotation and failure handling. Resolve blocking security findings. |
+| 0.26 | Verify diagnostics, service health, capacity, recovery targets and incident procedures against realistic load and failures. |
+| 0.27 | Validate distribution, artifact provenance, upgrades, rollback and compatibility on the supported host matrix. |
+| 1.0 RC | Run the complete acceptance matrix on a clean installation and an upgraded one. Document evidence, remaining risks and owner decisions. |
+| 1.0 | Release only after production readiness review and acceptance of all required evidence. |
 
 See the [operational readiness checklist](operational-readiness.md) for the evidence and remaining release gates. Milestones describe goals. Check the README for the capabilities of the checked-out revision. Discuss changes to the execution or queue architecture before implementation.
