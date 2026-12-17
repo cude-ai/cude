@@ -67,7 +67,11 @@ export function sampleTasks(
   ]
   return rows.map(([title, status, priority, Criteria], i) => {
     const task = { ...create(String(i + 1), title, status, priority), Criteria }
-    if (i === 7) task.Output = "document"
+    if (i === 7) {
+      task.Output = "document"
+      task.DependsOn = ["1", "3"]
+    }
+    task.DependencyReady = status === "accepted"
     if (status === "backlog") return task
     const blocked = status === "blocked",
       approved = status === "accepted"
@@ -237,6 +241,7 @@ export function simulateTask(
   }
   if (a.Op === "preview-approve" && task.Status === "review") {
     task.Status = "accepted"
+    task.DependencyReady = true
     task.File = "accepted-" + task.ID + (task.Workspace ? ".patch" : task.Output ? ".md" : ".mjs")
   } else if (a.Op === "preview-changes" && task.Status === "review") {
     task.Decision = a.Text || ""

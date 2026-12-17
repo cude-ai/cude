@@ -43,7 +43,9 @@ func TestRecordPermitScope(t *testing.T) {
 	s := &recordStore{key: h.access.aead, org: "one"}
 	m := &machine{State: historyFixture("runner")}
 	a := Action{PlanID: "first", Op: "add"}
-	s.authorize(m, &a, localAdmin)
+	if err := s.authorize(t.Context(), m, &a, localAdmin); err != nil {
+		t.Fatal(err)
+	}
 	if _, ok := s.permission(s.projectID("runner", "first"), a.RecordPermit); !ok {
 		t.Fatal("valid permit")
 	}
@@ -69,7 +71,22 @@ func isolatedRecords(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Exec("DROP SCHEMA " + schema + " CASCADE"); db.Close() })
-	return url + " search_path=" + schema
+	// Embedded single-session PostgreSQL can ignore startup settings. Set the
+	// same path on this connection and verify a fresh connection before DDL.
+	if _, err := db.Exec("SET search_path TO " + schema); err != nil {
+		t.Fatal(err)
+	}
+	dsn := url + " search_path=" + schema
+	probe, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer probe.Close()
+	var current string
+	if err := probe.QueryRow("SELECT current_schema()").Scan(&current); err != nil || current != schema {
+		t.Fatal("test schema not isolated", err)
+	}
+	return dsn
 }
 
 func TestPostgresProjectHistory(t *testing.T) {

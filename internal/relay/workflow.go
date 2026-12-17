@@ -66,6 +66,8 @@ type board struct {
 	Project      Project
 }
 type Task struct {
+	DependencyReady                       bool        `json:",omitempty"`
+	DependsOn                             []string    `json:",omitempty"`
 	DraftRevision                         string      `json:",omitempty"`
 	Output                                string      `json:",omitempty"`
 	Check                                 *LocalCheck `json:",omitempty"`
@@ -86,6 +88,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsDependencies                                bool              `json:",omitempty"`
 	SupportsRecords                                     bool              `json:",omitempty"`
 	Transfer                                            *board            `json:",omitempty"`
 	RecordPermit                                        string            `json:",omitempty"`
@@ -118,6 +121,7 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
+	DependsOn                                 []string
 	RecordPermit                              string                `json:",omitempty"`
 	Output                                    string                `json:",omitempty"`
 	Comparison                                map[string]Comparison `json:",omitempty"`
@@ -213,6 +217,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsWorkspaces = true
 	s.SupportsEvaluation = true
 	s.SupportsRecords = true
+	s.SupportsDependencies = true
 	s.BusyProjectID = ""
 	s.SupportsTools = true
 	s.InteractiveLogin = o.Interactive && terminalActive()
@@ -379,6 +384,9 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		}
 		input := map[string]any{"connected_resources": r.sources, "kind": p.Kind, "task": title, "project_goal": s.Current.Goal, "criteria": current.Criteria, "feedback": current.Decision, "base": source, "candidate": current.Code, "notes": current.Results}
 		contract := `{"text":"short English note","code":"only for draft steps, empty otherwise","ok":true}`
+		if len(current.DependsOn) > 0 {
+			input["approved_dependencies"] = dependencyInputs(*current, s.Tasks)
+		}
 		if current.Output != "" {
 			delete(input, "base")
 			input["output"] = current.Output
@@ -665,7 +673,7 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 			if len(s.Tasks) >= 30 {
 				return errors.New("This prototype supports up to 30 tasks per project.")
 			}
-			s.Tasks = append(s.Tasks, Task{ID: token(8), Output: a.Output, Title: title, Criteria: a.Criteria, Priority: a.Priority, Status: "backlog"})
+			s.Tasks = append(s.Tasks, Task{ID: token(8), DependsOn: a.DependsOn, Output: a.Output, Title: title, Criteria: a.Criteria, Priority: a.Priority, Status: "backlog"})
 			r.message("Task added · " + title)
 			return nil
 		}
@@ -682,6 +690,7 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 					t.Results = nil
 					t.Output = a.Output
 				}
+				t.DependsOn = a.DependsOn
 				t.Title = title
 				t.Criteria = a.Criteria
 				t.Priority = a.Priority

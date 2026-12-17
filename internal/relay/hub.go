@@ -157,6 +157,11 @@ func (h *hub) handler() http.Handler {
 				return
 			}
 			m := h.machines[s.ID]
+			if m != nil && m.State.Version > s.Version {
+				h.mu.Unlock()
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
 			if m == nil || m.State.Name != s.Name || m.State.Platform != s.Platform {
 				if h.recordMachine(hash, s) != nil {
 					h.mu.Unlock()
@@ -415,6 +420,11 @@ func (h *hub) handler() http.Handler {
 				out.Encode(map[string]string{"Error": "Wait for project import or resolve the storage warning on this machine."})
 				return
 			}
+			if a.Op == "task" && h.records != nil && (!m.State.SupportsDependencies || m.State.Plan == nil || m.State.Plan.ID != a.PlanID) {
+				w.WriteHeader(409)
+				out.Encode(map[string]string{"Error": "Open the current project on an updated Runner first."})
+				return
+			}
 			if !m.State.SupportsWorkflows && (a.Op == "install" || a.Op == "connected" || a.Op == "ready" || a.Op == "explore" || a.Op == "task" || a.Op == "planTasks") {
 				w.WriteHeader(409)
 				out.Encode(map[string]string{"Error": "Update Cude Runner before starting a project or workflow."})
@@ -487,7 +497,14 @@ func (h *hub) handler() http.Handler {
 					return
 				}
 				if h.records != nil {
-					h.records.authorize(m, &a, person)
+					ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+					err := h.records.authorize(ctx, m, &a, person)
+					cancel()
+					if err != nil {
+						w.WriteHeader(http.StatusConflict)
+						out.Encode(map[string]string{"Error": err.Error()})
+						return
+					}
 				}
 				m.next = &a
 			} else {

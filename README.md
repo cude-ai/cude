@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.14.0-preview.1 • Developer preview**
+**Self-hosted agent workspace • 0.15.0-preview.1 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -51,6 +51,12 @@ cude runner start    # Reconnect with the saved settings
 ```
 
 CLI updates affect Cude itself. Cude never starts or manages the external pipelines or deployments of your projects. Project owners run those manually after merge.
+
+## Task dependencies and parallel work
+
+In **Tasks → Add task** or **Edit task**, expand **Prerequisites** to select required work. The overview links to each prerequisite and shows how many are ready. Each one needs a locally approved revision with passing checks. Completing a feature still requires its verified merges.
+
+Independent projects can run simultaneously on separate Runners. Each Runner accepts one active job. The bundled Hub records the start and finish of each committed task run and rejects superseded or expired results. See [execution limits and recovery](docs/scheduling.md).
 
 ## Organization workspace
 
@@ -138,7 +144,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Boards stay on their original machines. An offline machine can have a cached record while the hub stays up. After a restart, a runner must reconnect to provide its project summaries and recent events. Upgrade the hub and Cude Runner together to 0.14.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Upgrade the hub and Cude Runner together to 0.15.0-preview.1 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
@@ -160,7 +166,7 @@ Use one trusted team and trusted machines per hub. Keep unrelated organizations 
 
 ## Local previews
 
-Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR19-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
+Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR20-v1.0.html` and the two-width review. The examples use synthetic data. Changes stay in memory and never contact providers.
 
 ## Source and documentation
 

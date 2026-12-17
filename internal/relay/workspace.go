@@ -125,12 +125,12 @@ func (t Task) revision() string {
 	if t.Workspace != nil {
 		return t.patchRevision()
 	}
-	return digest(encoded([]any{t.ID, t.Title, t.Criteria, t.Output, t.Code}))
+	return t.inputRevision([]any{t.ID, t.Title, t.Criteria, t.Output, t.Code})
 }
 
 func (t Task) patchRevision() string {
 	w := t.Workspace
-	return digest(encoded([]any{t.ID, w.CheckoutRequest, w.Commit, w.Changed, t.Code}))
+	return t.inputRevision([]any{t.ID, w.CheckoutRequest, w.Commit, w.Changed, t.Code})
 }
 func (t *Task) stagePatch(ctx context.Context, dir string, src *SourceSnapshot, files []SourceFile) error {
 	if len(files) == 0 || len(files) > len(src.Files) {

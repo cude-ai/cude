@@ -36,6 +36,9 @@ type recordHead struct {
 	Project  Project
 }
 type recordChange struct {
+	Generation        int64
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
 	Operation         string
 	Actor             Actor
 	TaskID, FeatureID string
@@ -202,6 +205,11 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 	if current != base {
 		return head, recordConflict
 	}
+	if change.Operation == "task" {
+		if err := s.finishSlot(ctx, tx, machine, head.ID, &change); err != nil {
+			return head, err
+		}
+	}
 	head.Revision = current + 1
 	eval := evaluate(b.Plan, b.Tasks)
 	head.Project.Stats = summarizeProject(b.Plan, b.Tasks, time.Now().UTC().Format(time.RFC3339Nano))
@@ -265,13 +273,22 @@ func (s *recordStore) page(ctx context.Context, head recordHead, before int64) (
 	return page, nil
 }
 
-func (s *recordStore) authorize(m *machine, a *Action, actor Actor) {
+func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, actor Actor) error {
 	if a.PlanID == "" || a.Op == "open" || a.Op == "new" || a.Op == "refresh" || a.Op == "verify" || cliAction(a.Op) {
-		return
+		return nil
 	}
 	id := s.projectID(m.State.ID, a.PlanID)
-	p := recordPermit{id, m.heads[a.PlanID].Revision, recordChange{a.Op, actor, a.TaskID, a.FeatureID}}
+	p := recordPermit{id, m.heads[a.PlanID].Revision, recordChange{Operation: a.Op, Actor: actor, TaskID: a.TaskID, FeatureID: a.FeatureID}}
+	if a.Op == "task" {
+		if p.Base == 0 || m.State.Current.ID != a.PlanID || a.TaskID == "" {
+			return versionConflict
+		}
+		if err := s.reserveSlot(ctx, m.State.ID, id, &p.Change); err != nil {
+			return err
+		}
+	}
 	a.RecordPermit = base64.RawURLEncoding.EncodeToString(s.key.Seal(nil, nil, []byte(encoded(p)), s.aad(id, 0, "", "permit")))
+	return nil
 }
 func (s *recordStore) permission(id, permit string) (recordPermit, bool) {
 	var p recordPermit
@@ -285,6 +302,9 @@ func (s *recordStore) permission(id, permit string) (recordPermit, bool) {
 
 func validateBoard(b board) error {
 	if b.Plan == nil || !repoSegment.MatchString(b.Project.ID) || b.Plan.ID != b.Project.ID || b.Project.Name == "" || len(b.Tasks) > 30 || len(b.Plan.Features) > 100 {
+		return recordInvalid
+	}
+	if validateGraph(b.Tasks) != nil {
 		return recordInvalid
 	}
 	tasks := map[string]bool{}
@@ -341,6 +361,7 @@ func canonicalBoard(b board, p Project) board {
 	b.Tasks = slices.Clone(b.Tasks)
 	for i := range b.Tasks {
 		b.Tasks[i].DraftRevision = ""
+		b.Tasks[i].DependencyReady = false
 	}
 	return b
 }

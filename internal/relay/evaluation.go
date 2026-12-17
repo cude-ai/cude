@@ -46,6 +46,7 @@ func prepareEvaluation(m *machine) {
 	// Never annotate the cached Runner snapshot or the on-disk board.
 	s.Tasks = slices.Clone(s.Tasks)
 	for i, t := range s.Tasks {
+		s.Tasks[i].DependencyReady = dependencyReady(t)
 		if t.Status == "review" {
 			s.Tasks[i].DraftRevision = t.revision()
 		}
