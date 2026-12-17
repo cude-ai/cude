@@ -316,7 +316,11 @@ try:
         scope = json.dumps(dict(machine="runner", project="first", repository="github:1"))
         removed = subprocess.check_output([*bot, "remove"], input=scope, env=env, cwd=ROOT, text=True)
         assert json.loads(removed) == {"removed": True}
-        print("PASS private bot control socket starts with no sandbox bindings")
+        status = json.dumps(dict(machine="runner", project="first", task="one", version=1,
+                                 approvedRevision="a"*64, fingerprint="b"*64, expectedHead="c"*40))
+        probe = subprocess.run([*bot, "status"], input=status, capture_output=True, env=env, cwd=ROOT, text=True, timeout=30)
+        assert probe.returncode and not probe.stdout.strip() and "Read the current plan again" in probe.stderr
+        print("PASS private bot control socket starts empty and rejects status without a current plan")
         assert get("/healthz") == b"ok\n" and b"app.js" in get("/")
         assert api("workspace")["Downloads"]
         assert b'name="application-name" content="cude"' in get("/")

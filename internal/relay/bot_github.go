@@ -86,7 +86,14 @@ func (b *botProbe) github(ctx context.Context) (err error) {
 		Expires     time.Time `json:"expires_at"`
 		Permissions map[string]string
 	}
-	body := encoded(fields{"repository_ids": []int64{b.id}, "permissions": fields{"contents": "read"}})
+	permissions := fields{"contents": "read"}
+	if b.report.Review != nil {
+		if install.Permissions["pull_requests"] != "read" {
+			return errBotIdentity
+		}
+		permissions["pull_requests"] = "read"
+	}
+	body := encoded(fields{"repository_ids": []int64{b.id}, "permissions": permissions})
 	_, exchangeErr := b.request(ctx, jwt, "POST", path+"/access_tokens", body, &issued)
 	if !botToken(issued.Token) {
 		return errBotIdentity
@@ -99,7 +106,7 @@ func (b *botProbe) github(ctx context.Context) (err error) {
 			err = errBotRevoke
 		}
 	}()
-	if exchangeErr != nil || !readOnlyApp(issued.Permissions) || !issued.Expires.After(time.Now().Add(20*time.Second)) || issued.Expires.After(time.Now().Add(65*time.Minute)) {
+	if exchangeErr != nil || !readOnlyApp(issued.Permissions) || (b.report.Review != nil && issued.Permissions["pull_requests"] != "read") || !issued.Expires.After(time.Now().Add(20*time.Second)) || issued.Expires.After(time.Now().Add(65*time.Minute)) {
 		return errBotIdentity
 	}
 	var repos struct {
@@ -147,5 +154,5 @@ func (b *botProbe) github(ctx context.Context) (err error) {
 		return errBotRules
 	}
 	b.report.Identity = "github-app:" + strconv.FormatInt(cfg.AppID, 10)
-	return b.branches(ctx, issued.Token, prefix+"/branches/")
+	return b.branches(ctx, issued.Token, prefix)
 }

@@ -73,6 +73,10 @@ The ordered `reviewRequests` list names the proposed source and target of each G
 
 Local preparation cannot detect remote changes, expired grants or a revoked bot. Recheck the live plan and [bot evidence](bot-preflight.md) before any repository action. A bundle only represents an approved local snapshot.
 
+## Recover context after an interruption
+
+0.19.0-preview.4 adds [read-only task status](bot-preflight.md#inspect-an-interrupted-operation). If a sandbox operator loses a response after sharing a task branch or opening a request, compare a fresh plan with the original Runner receipt. The Hub reports the observed task branch and first review request. It never pushes, retries, opens or merges a request.
+
 ## Remaining 0.19 acceptance work
 
 - Verify a distinct GitHub App installation and GitLab service identity against designated disposable repositories. Keep current read-only connections unchanged. Verify least privilege, service identity, protected branches, credential renewal, revocation and independent reviews.
@@ -80,4 +84,4 @@ Local preparation cannot detect remote changes, expired grants or a revoked bot.
 - Exercise review replies, conflict recovery, changed request heads and partial completion across repositories. Require fresh authorization and provider checks against the exact reviewed manifest before any bot merge.
 - Keep the existing verified-completion rules. A successful request, local commit or approval cannot complete the feature. Downstream operations remain exclusively with the project owner.
 
-The local Git test uses two independent working copies and a temporary bare repository with file-only transport. It compares native patch application with reconstructed files under identical commit metadata, retries the same push and checks that a conflicting push leaves the destination and reviewer commit unchanged. HTTP tests use synthetic GitHub and GitLab responses. These tests do not certify live write access.
+The local Git test uses two independent working copies and a temporary bare repository with file-only transport. It compares native patch application with reconstructed files under identical commit metadata, retries the same push and checks that a conflicting push leaves the destination and reviewer commit unchanged. The bundle tests also import the actual Runner output in an independent clone, repeat a file-only push and check the resulting history with Git. The feature route exercises a local task merge while leaving the final destination unchanged. HTTP tests use synthetic GitHub and GitLab responses. These tests do not certify live write access.

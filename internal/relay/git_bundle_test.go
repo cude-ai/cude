@@ -43,6 +43,10 @@ func TestRunnerBundle(t *testing.T) {
 				provider = "gitlab:2"
 			}
 			s, snap := gitFixture(t, provider)
+			if format == "sha256" {
+				s.Plan.Branching, s.Plan.MergeAuthority = "feature", "authorized-bot"
+				s.Plan.Features = []Feature{{ID: "search", Revision: 2, FeatureDraft: FeatureDraft{TaskIDs: []string{"one"}}}}
+			}
 			snap.Files = append(snap.Files, SourceFile{"cmd/main.go", "package main\nfunc main(){}\n"})
 			if e := writeSources(repo, append(snap.Files, SourceFile{"keep.md", "original\n"})); e != nil {
 				t.Fatal(e)
@@ -126,6 +130,37 @@ func TestRunnerBundle(t *testing.T) {
 			}
 			run("bundle", "verify", path)
 			ref := "refs/heads/" + p.Branch
+			// Import the real bundle in another clone and discard the first push
+			// result. A retry must leave exactly one task commit on the server.
+			server := filepath.Join(root, "server.git")
+			reviewer := filepath.Join(root, "reviewer")
+			run("clone", "--bare", "--template=", "--no-local", repo, server)
+			run("clone", "--template=", "--no-local", server, reviewer)
+			run("-C", reviewer, "fetch", "--no-tags", path, ref+":"+ref)
+			if p.Target != p.Final {
+				run("-C", reviewer, "switch", "-c", p.Target, p.Base)
+				run("-C", reviewer, "push", "origin", "HEAD:refs/heads/"+p.Target)
+			}
+			for range 2 {
+				run("-C", reviewer, "push", "origin", ref+":"+ref)
+				if run("-C", server, "rev-parse", ref) != first.Head || run("-C", server, "rev-list", "--count", p.Base+".."+ref) != "1" || run("-C", server, "rev-parse", p.Target) != p.Base {
+					t.Fatal("push retry changed task or target")
+				}
+			}
+			if p.Target != p.Final {
+				if len(first.Requests) != 2 || first.Requests[0].RequiresHumanApproval || !first.Requests[1].RequiresHumanApproval {
+					t.Fatal("unexpected feature review route")
+				}
+				run("-C", reviewer, "merge", "--no-ff", "--no-edit", first.Head)
+				run("-C", reviewer, "push", "origin", "HEAD:refs/heads/"+p.Target)
+				if run("-C", server, "rev-parse", p.Target+"^2") != first.Head {
+					t.Fatal("feature branch missing task")
+				}
+			}
+			if run("-C", server, "rev-parse", p.Final) != p.Base {
+				t.Fatal("final branch changed")
+			}
+			run("-C", server, "fsck", "--strict")
 			run("fetch", path, ref+":"+ref)
 			if run("rev-parse", ref) != first.Head || run("rev-parse", ref+"^") != snap.Commit || run("rev-list", "--count", snap.Commit+".."+ref) != "1" || run("show", ref+":keep.md") != "original" || !strings.HasPrefix(run("ls-tree", ref, "cmd/main.go"), "100755 ") {
 				t.Fatal("incorrect branch or tree")

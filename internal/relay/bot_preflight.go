@@ -18,17 +18,23 @@ type gitPreflightInput struct {
 	Revision    string `json:"approvedRevision"`
 	Fingerprint string `json:"fingerprint"`
 }
+type gitStatusInput struct {
+	gitPreflightInput
+	ExpectedHead string `json:"expectedHead"`
+}
+
 type botReport struct {
-	Repository    string    `json:"repository"`
-	Fingerprint   string    `json:"fingerprint"`
-	Destination   string    `json:"destination"`
-	Base          string    `json:"baseCommit"`
-	Identity      string    `json:"identity"`
-	ReviewCount   int       `json:"requiredReviews"`
-	Source        string    `json:"sourceState"`
-	Intermediate  string    `json:"featureBranchState,omitempty"`
-	Checked       time.Time `json:"checkedAt"`
-	WritesEnabled bool      `json:"writesEnabled"`
+	Review        *botReview `json:"review,omitempty"`
+	Repository    string     `json:"repository"`
+	Fingerprint   string     `json:"fingerprint"`
+	Destination   string     `json:"destination"`
+	Base          string     `json:"baseCommit"`
+	Identity      string     `json:"identity"`
+	ReviewCount   int        `json:"requiredReviews"`
+	Source        string     `json:"sourceState"`
+	Intermediate  string     `json:"featureBranchState,omitempty"`
+	Checked       time.Time  `json:"checkedAt"`
+	WritesEnabled bool       `json:"writesEnabled"`
 }
 
 var (
@@ -47,9 +53,21 @@ type botProbe struct {
 	provider string
 	id       int64
 	report   botReport
+	hashes   map[string]string
 }
 
 func (h *hub) gitPreflight(parent context.Context, q gitPreflightInput, actor Actor, client string) (any, error) {
+	return h.runBotProbe(parent, q, actor, client, "")
+}
+
+func (h *hub) gitStatus(parent context.Context, q gitStatusInput, actor Actor, client string) (any, error) {
+	if !revisionID.MatchString(q.ExpectedHead) || strings.Trim(q.ExpectedHead, "0") == "" {
+		return nil, errToolFields
+	}
+	return h.runBotProbe(parent, q.gitPreflightInput, actor, client, q.ExpectedHead)
+}
+
+func (h *hub) runBotProbe(parent context.Context, q gitPreflightInput, actor Actor, client, expected string) (any, error) {
 	if actor.Role != adminRole || !hashPattern.MatchString(q.Fingerprint) || !hashPattern.MatchString(q.Revision) {
 		return nil, errToolFields
 	}
@@ -59,20 +77,27 @@ func (h *hub) gitPreflight(parent context.Context, q gitPreflightInput, actor Ac
 	if err != nil || draft.Fingerprint != q.Fingerprint {
 		return nil, errBotChanged
 	}
+	action := "Sandbox bot check"
+	if expected != "" {
+		if expected == draft.Base || len(expected) != len(draft.Base) {
+			return nil, errToolFields
+		}
+		action = "Sandbox bot status · " + expected[:12]
+	}
 	key := botScope{q.Machine, q.Project, draft.Repository}
 	v, err := h.bots.acquire(key, draft.Final)
 	if err != nil {
 		return nil, err
 	}
 	defer h.bots.release(v)
-	tag := "Sandbox bot check · " + q.Machine + " · " + q.Project + " · " + draft.Repository + " · " + q.Fingerprint[:12]
+	tag := action + " · " + q.Machine + " · " + q.Project + " · " + draft.Repository + " · " + q.Fingerprint[:12]
 	if client != "" {
 		tag = "MCP · " + client + " · " + tag
 	}
 	if h.access.record(actor, tag+" · started") != nil {
 		return nil, accessFailure
 	}
-	report, err := h.probeGit(ctx, q, v)
+	report, err := h.probeGit(ctx, q, v, expected)
 	outcome := " · blocked"
 	if err == nil {
 		outcome = " · read checks passed"
@@ -86,7 +111,7 @@ func (h *hub) gitPreflight(parent context.Context, q gitPreflightInput, actor Ac
 	return report, nil
 }
 
-func (h *hub) probeGit(ctx context.Context, q gitPreflightInput, v *botBinding) (botReport, error) {
+func (h *hub) probeGit(ctx context.Context, q gitPreflightInput, v *botBinding, expected string) (botReport, error) {
 	p, err := h.planGit(ctx, q.Machine, q.Project, q.Task, q.Version, q.Revision)
 	if err != nil {
 		return botReport{}, err
@@ -100,6 +125,14 @@ func (h *hub) probeGit(ctx context.Context, q gitPreflightInput, v *botBinding) 
 		return botReport{}, errBotIdentity
 	}
 	b := botProbe{h: h, binding: v, plan: p, provider: provider, id: id, report: botReport{Repository: p.Repository, Destination: p.Final, Base: p.Base, Fingerprint: p.Fingerprint}}
+	if expected != "" {
+		current, task, _, e := h.gitCandidate(q.Machine, q.Project, q.Task, q.Version, q.Revision)
+		if e != nil || current.Fingerprint != p.Fingerprint {
+			return botReport{}, errBotChanged
+		}
+		b.hashes = task.Check.Files
+		b.report.Review = &botReview{ExpectedHead: expected, Route: p.Requests[0], State: "not-found"}
+	}
 	switch provider {
 	case "github":
 		err = b.github(ctx)
@@ -186,7 +219,11 @@ func (b *botProbe) read(ctx context.Context, auth, path string, dst any) error {
 	return err
 }
 
-func (b *botProbe) branches(ctx context.Context, auth, prefix string) error {
+func (b *botProbe) branches(ctx context.Context, auth, repo string) error {
+	prefix := repo + "/branches/"
+	if b.provider == "gitlab" {
+		prefix = repo + "/repository/branches/"
+	}
 	head := func(branch string, optional bool) (string, error) {
 		var data struct {
 			Name      string
@@ -225,22 +262,39 @@ func (b *botProbe) branches(ctx context.Context, auth, prefix string) error {
 	if err != nil {
 		return err
 	}
-	if sha != "" {
-		return errBotCollision
-	}
 	b.report.Source = "not-found"
+	if sha != "" {
+		if b.report.Review == nil || sha != b.report.Review.ExpectedHead {
+			return errBotCollision
+		}
+		b.report.Source = "at-expected-head"
+	}
+	var intermediate string
 	if b.plan.Target != b.plan.Final {
-		sha, err = head(b.plan.Target, true)
+		intermediate, err = head(b.plan.Target, true)
 		if err != nil {
 			return err
 		}
-		switch sha {
+		switch intermediate {
 		case "":
 			b.report.Intermediate = "not-found"
 		case base:
 			b.report.Intermediate = "at-base"
 		default:
 			return errBotCollision
+		}
+	}
+	if b.report.Review != nil {
+		if err = b.inspectReview(ctx, auth, repo); err != nil {
+			return err
+		}
+		if after, e := head(b.plan.Branch, true); e != nil || after != sha {
+			return errBotChanged
+		}
+		if b.plan.Target != b.plan.Final {
+			if after, e := head(b.plan.Target, true); e != nil || after != intermediate {
+				return errBotChanged
+			}
 		}
 	}
 	// A provider can mask authorization failures as a missing branch. The

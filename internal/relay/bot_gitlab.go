@@ -56,7 +56,7 @@ func (b *botProbe) gitlab(ctx context.Context) error {
 		return errBotRules
 	}
 	b.report.Identity = "gitlab-project-bot:" + strconv.FormatInt(cfg.UserID, 10)
-	return b.branches(ctx, auth, prefix+"/repository/branches/")
+	return b.branches(ctx, auth, prefix)
 }
 
 func (b *botProbe) gitlabRules(ctx context.Context, auth, prefix string) bool {
