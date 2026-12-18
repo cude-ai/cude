@@ -1256,6 +1256,10 @@ h2 {
   width: 25px;
   height: 25px;
 }
+.integrations .marks img[src$="/gitlab.svg"] {
+  /* The GitLab mark occupies only 156 of the SVG's 380 units. */
+  transform: scale(2.4);
+}
 #plans,
 #install {
   text-align: center;
