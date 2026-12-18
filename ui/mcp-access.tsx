@@ -65,6 +65,7 @@ export function MCPAccess({ person, state, request, locked }: MCPProps) {
     : location.origin + organizationPath + "/mcp"
   const [rows, setRows] = useState<Key[]>()
   const [dialog, open] = useState<"new" | "issued" | Key>()
+  const [rotating, rotate] = useState(false)
   const [name, rename] = useState("")
   const [scope, choose] = useState<Scope>("read")
   const [days, expire] = useState(7)
@@ -104,6 +105,7 @@ export function MCPAccess({ person, state, request, locked }: MCPProps) {
   const close = () => {
     if (busy) return
     reveal("")
+    rotate(false)
     open(undefined)
     announce("")
     fail("")
@@ -138,15 +140,24 @@ export function MCPAccess({ person, state, request, locked }: MCPProps) {
               ],
               Secret: "offline-example-no-access",
             }
-          : { Keys: (rows || []).filter((row) => row.ID !== dialog.ID) }
+          : rotating
+            ? {
+                Keys: (rows || []).map((row) =>
+                  row.ID === dialog.ID
+                    ? { ...row, ID: "example-rotated-" + Date.now(), Created: day(0) }
+                    : row,
+                ),
+                Secret: "offline-example-no-access",
+              }
+            : { Keys: (rows || []).filter((row) => row.ID !== dialog.ID) }
         : await request<View>(
             "mcp-access",
             dialog === "new"
               ? { Op: "create", Name: name.trim(), Scope: scope, Days: days }
-              : { Op: "revoke", ID: dialog.ID },
+              : { Op: rotating ? "rotate" : "revoke", ID: dialog.ID },
           )
       setRows(data.Keys)
-      if (dialog === "new" && data.Secret) {
+      if ((dialog === "new" || rotating) && data.Secret) {
         reveal(data.Secret)
         open("issued")
       } else {
@@ -181,6 +192,7 @@ export function MCPAccess({ person, state, request, locked }: MCPProps) {
             expire(7)
             announce("")
             fail("")
+            rotate(false)
             open("new")
           }}
         >
@@ -272,19 +284,38 @@ export function MCPAccess({ person, state, request, locked }: MCPProps) {
             {
               title: "Actions",
               cell: (k) => (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={blocked}
-                  aria-label={"Revoke " + k.Name}
-                  onClick={() => {
-                    announce("")
-                    fail("")
-                    open(k)
-                  }}
-                >
-                  Revoke
-                </Button>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {k.Owner === person.ID && active(k) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={blocked}
+                      aria-label={"Rotate " + k.Name}
+                      onClick={() => {
+                        fail("")
+                        announce("")
+                        rotate(true)
+                        open(k)
+                      }}
+                    >
+                      Rotate
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={blocked}
+                    aria-label={"Revoke " + k.Name}
+                    onClick={() => {
+                      announce("")
+                      fail("")
+                      rotate(false)
+                      open(k)
+                    }}
+                  >
+                    Revoke
+                  </Button>
+                </div>
               ),
             },
           ]}
@@ -297,14 +328,18 @@ export function MCPAccess({ person, state, request, locked }: MCPProps) {
               ? "Create MCP token"
               : dialog === "issued"
                 ? "Copy your token"
-                : "Revoke token?"
+                : rotating
+                  ? "Rotate token?"
+                  : "Revoke token?"
           }
           desc={
             dialog === "new"
               ? "Use one token per client. Start with read-only access."
               : dialog === "issued"
                 ? "Store this token in your client’s secret settings. You can only view it once."
-                : "This client will lose access immediately. Running jobs will continue."
+                : rotating
+                  ? "The current token will stop working immediately. Copy the replacement into your client. Access level and expiration stay the same. Unassigned jobs require a retry."
+                  : "This client will lose access immediately. Running jobs will continue. Unassigned jobs require a retry."
           }
           close={close}
         >
@@ -400,8 +435,12 @@ export function MCPAccess({ person, state, request, locked }: MCPProps) {
                 <Button variant="outline" onClick={close} disabled={busy}>
                   Cancel
                 </Button>
-                <Button variant="destructive" onClick={save} disabled={blocked}>
-                  Revoke token
+                <Button
+                  variant={rotating ? "default" : "destructive"}
+                  onClick={save}
+                  disabled={blocked}
+                >
+                  {rotating ? "Rotate token" : "Revoke token"}
                 </Button>
               </div>
             </>

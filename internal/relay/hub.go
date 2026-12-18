@@ -28,6 +28,8 @@ type machine struct {
 	Online, Pending bool
 	seen            time.Time
 	next            *Action
+	nextActor       Actor
+	nextClient      string
 	cancel          bool
 	stopRef         string
 }
@@ -65,6 +67,9 @@ func newHub(dir string) *hub {
 	if h.catalogErr == nil {
 		h.access, h.catalogErr = openAccess(dir)
 		h.integrations.access = h.access
+		if h.catalogErr == nil && !h.integrations.validBinding() {
+			h.catalogErr = storageFailure
+		}
 		h.integrations.bots = &h.bots
 	}
 	return h
@@ -73,11 +78,20 @@ func equal(a, b string) bool {
 	return len(b) > 0 && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 func (h *hub) register(hash string) error {
+	if !hashPattern.MatchString(hash) || h.revoked(hash) {
+		return errors.New("Runner credential revoked. Pair again with a fresh key.")
+	}
+	if h.known(hash) {
+		return nil
+	}
 	return writePrivate(filepath.Join(h.dir, "registry", hash), []byte("registered\n"))
 }
 func (h *hub) known(hash string) bool {
-	_, err := os.Stat(filepath.Join(h.dir, "registry", hash))
-	return err == nil
+	if !hashPattern.MatchString(hash) {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(h.dir, "registry", hash))
+	return err == nil && info.Mode().IsRegular() && !h.revoked(hash)
 }
 
 type response struct {
@@ -133,6 +147,10 @@ func (h *hub) organizationHandler() http.Handler {
 		}
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			static.ServeHTTP(w, r)
+			return
+		}
+		if !h.requestScope(r) {
+			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		auth := r.Header.Get("Authorization")
@@ -239,7 +257,7 @@ func (h *hub) organizationHandler() http.Handler {
 			s.Evaluation = nil
 			m.State = s
 			m.seen = time.Now()
-			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || !h.grantCurrent(s, m.next))) {
+			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || !h.pendingAllowed(m, s) || !h.grantCurrent(s, m.next))) {
 				m.next = nil
 			}
 			if s.Busy == "" {
@@ -256,13 +274,13 @@ func (h *hub) organizationHandler() http.Handler {
 		}
 		if r.URL.Path == "/api/pair" {
 			var payload struct{ Key string }
-			if decoder.Decode(&payload) != nil || len(payload.Key) != 64 {
+			if decoder.Decode(&payload) != nil || !hashPattern.MatchString(payload.Key) {
 				w.WriteHeader(400)
 				return
 			}
 			h.mu.Lock()
 			defer h.mu.Unlock()
-			if !equal(key, h.code) || time.Now().After(h.expires) {
+			if !equal(key, h.code) || !time.Now().Before(h.expires) || !h.pairActor.mayConfigure() || !h.access.current(h.pairActor) {
 				w.WriteHeader(403)
 				return
 			}
@@ -274,13 +292,13 @@ func (h *hub) organizationHandler() http.Handler {
 				w.WriteHeader(409)
 				return
 			}
-			if h.register(digest(payload.Key)) != nil {
-				w.WriteHeader(500)
+			if h.access.record(h.pairActor, "Authorized machine pairing · "+digest(payload.Key)[:16]) != nil {
+				accessError(w, accessFailure.Error())
 				return
 			}
 			h.code = ""
-			if h.access.record(h.pairActor, "Paired machine · "+digest(payload.Key)[:16]) != nil {
-				accessError(w, accessFailure.Error())
+			if h.register(digest(payload.Key)) != nil {
+				w.WriteHeader(500)
 				return
 			}
 			out.Encode(true)
@@ -322,9 +340,17 @@ func (h *hub) organizationHandler() http.Handler {
 // The browser and the MCP adapter use the same domain handlers and version checks.
 // Only the verified server-side actor reaches this entry point.
 func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json.Decoder, person Actor, clientID string) {
+	if !person.permitsRoute(r.URL.Path) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	out := json.NewEncoder(w)
 	audit := func(text string) bool {
 		if clientID != "" {
+			if !h.access.workGrant(person, clientID) {
+				w.WriteHeader(http.StatusForbidden)
+				return false
+			}
 			text = "MCP · " + clientID + " · " + text
 		}
 		if h.access.record(person, text) != nil {
@@ -338,6 +364,8 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		h.jobsHTTP(w, r, decoder, person, audit)
 	case "/api/records", "/api/metrics":
 		h.history(w, r, decoder)
+	case "/api/audit":
+		h.access.auditHTTP(w, r, person, decoder)
 	case "/api/settings":
 		h.access.settings(w, r, person, decoder)
 	case "/api/logout":
@@ -353,6 +381,9 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		if p.Version != h.tools.Version {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": "Defaults changed. Review the latest provider settings."})
+			return
+		}
+		if !audit("Requested subscription defaults update") {
 			return
 		}
 		p.Version++
@@ -375,6 +406,9 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if h.machines[req.Machine] != nil && !audit("Requested machine revocation · "+req.Machine) {
+			return
+		}
 		if err := h.revoke(req.Machine); err != nil {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": err.Error()})
@@ -392,6 +426,13 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if !person.mayConfigure() && change.Op != "team" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if !audit("Requested agent catalog change") {
+			return
+		}
 		if err := h.changeAgent(change); err != nil {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": err.Error()})
@@ -412,8 +453,8 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 
 			item := *m
 			item.State.Scheduled = h.schedule != nil && m.State.Slots > 0
-			if len(usage.logins) > 0 {
-				item.State.Auth = usage.effectiveAuth(m.State)
+			if h.schedule != nil {
+				item.State = h.schedule.policy.sessionView(person, item.State, usage)
 			}
 			item.Online = time.Since(m.seen) < 12*time.Second
 			item.Pending = m.refreshing || m.next != nil || m.cancel || m.fetch != ""
@@ -442,15 +483,14 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		}
 	case "/api/code":
 		h.mu.Lock()
-		h.pairActor = person
-		h.code = token(16)
-		h.expires = time.Now().Add(5 * time.Minute)
-		code := h.code
-		h.mu.Unlock()
+		defer h.mu.Unlock()
 		if !audit("Created a machine pairing code") {
 			return
 		}
-		out.Encode(code)
+		h.pairActor = person
+		h.code = token(16)
+		h.expires = time.Now().Add(5 * time.Minute)
+		out.Encode(h.code)
 	case "/api/action":
 		if !h.storageHealthy(r.Context()) {
 			w.WriteHeader(503)
@@ -465,7 +505,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if (a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+		if !person.permitsAction(a.Op) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -671,6 +711,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 					return
 				}
 			}
+			m.nextActor, m.nextClient = person, clientID
 			m.next = &a
 		} else {
 			w.WriteHeader(409)

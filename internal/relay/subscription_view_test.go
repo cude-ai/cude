@@ -33,8 +33,12 @@ func TestProviderMonitoring(t *testing.T) {
 	if q.reservations().effectiveAuth(s)["codex"].Value != "login" || s.Auth["codex"].Value != "ok" {
 		t.Fatal("incorrect session status")
 	}
-	member := h.subscriptionsView(Actor{ID: "member"})
-	if member.Policy != nil || len(member.Owners) > 0 || member.Connections[0].Allowed || !slices.Contains(member.Denied, s.ID+"/codex") || member.Events[s.ID+"/profile"].Result != "ok" || member.Connections[0].LastSuccess == nil || strings.Contains(encoded(member), "secret text") {
+	owner := h.subscriptionsView(localAdmin)
+	if owner.Events[s.ID+"/profile"].Result != "ok" || owner.Connections[0].LastSuccess == nil {
+		t.Fatal("owner missing activity")
+	}
+	member := h.subscriptionsView(Actor{ID: "member", Role: memberRole})
+	if member.Policy != nil || len(member.Owners) > 0 || member.Connections[0].Allowed || !slices.Contains(member.Denied, s.ID+"/codex") || len(member.Events) != 0 || member.Connections[0].LastSuccess != nil || strings.Contains(encoded(member), "secret text") {
 		t.Fatal("unsafe or incomplete status")
 	}
 }

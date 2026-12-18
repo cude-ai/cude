@@ -27,7 +27,10 @@ const (
 var localAdmin = Actor{ID: "local", Name: "Local administrator", Method: "Local", Role: adminRole}
 var accessFailure = errors.New("Cannot open or save organization access. Check the hub data directory and identity key.")
 
-type Actor struct{ ID, Name, Email, Method, Role string }
+type Actor struct {
+	ID, Name, Email, Method, Role string
+	AccessRevision                uint64 `json:",omitempty"`
+}
 type userRecord struct {
 	Actor
 	Disabled  bool
@@ -42,7 +45,8 @@ type loginConfig struct {
 	Enabled                  bool
 }
 type accessFile struct {
-	MCP         []mcpGrant `json:",omitempty"`
+	Chain       *auditChain `json:",omitempty"`
+	MCP         []mcpGrant  `json:",omitempty"`
 	Version     uint64
 	Config      loginConfig
 	Users       []userRecord
@@ -54,10 +58,12 @@ type browserSession struct {
 	Until time.Time
 }
 type accessStore struct {
+	fileDigest          string
 	mu                  sync.Mutex
 	dir, origin, prefix string
 	aead                cipher.AEAD
 	data                accessFile
+	loginEpoch          uint64
 	sessions            map[string]browserSession
 	pending             map[string]loginAttempt
 	client              *http.Client
@@ -65,7 +71,7 @@ type accessStore struct {
 
 func openAccess(dir string) (*accessStore, error) {
 	a := &accessStore{dir: dir, origin: "http://127.0.0.1:7341", sessions: make(map[string]browserSession), pending: make(map[string]loginAttempt), data: accessFile{Version: 1}, client: &http.Client{Timeout: 7 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	raw, err := os.ReadFile(filepath.Join(dir, "identity.bin"))
+	raw, err := readProtected(filepath.Join(dir, "identity.bin"))
 	aead, e := privateCipher(filepath.Join(dir, "identity.key"), os.IsNotExist(err))
 	if e != nil {
 		return nil, accessFailure
@@ -81,6 +87,10 @@ func openAccess(dir string) (*accessStore, error) {
 	if e != nil || json.Unmarshal(b, &a.data) != nil || a.data.Version == 0 {
 		return nil, accessFailure
 	}
+	if valid, _ := a.data.Chain.verify(a.data.Events, ""); !valid {
+		return nil, accessFailure
+	}
+	a.fileDigest = digest(string(raw))
 	return a, nil
 }
 func (a *accessStore) configure(origin string) {
@@ -97,21 +107,24 @@ func (a *accessStore) sessionName() string {
 	return sessionCookie + "_" + strings.TrimPrefix(a.prefix, "/o/")
 }
 func (a *accessStore) commit(next accessFile, actor Actor, text string) error {
-	e := Event{Text: text, At: time.Now().UTC().Format(time.RFC3339Nano), Actor: &actor}
-	next.Events = append([]Event{e}, next.Events...)
-	if len(next.Events) > 500 {
-		next.Events = next.Events[:500]
+	if !a.unchanged() {
+		return accessFailure
 	}
+	next.appendEvent(Event{Text: auditLabel(text), At: time.Now().UTC().Format(time.RFC3339Nano), Actor: &actor})
 	blob := a.aead.Seal(nil, nil, []byte(encoded(next)), []byte(accessContext))
 	if writePrivate(filepath.Join(a.dir, "identity.bin"), blob) != nil {
 		return accessFailure
 	}
+	a.fileDigest = digest(string(blob))
 	a.data = next
 	return nil
 }
 func (a *accessStore) record(actor Actor, text string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if !a.currentLocked(actor) {
+		return accessFailure
+	}
 	return a.commit(a.data, actor, text)
 }
 
@@ -149,7 +162,7 @@ func (a *accessStore) recent() []Event {
 	return a.data.Events[:min(100, len(a.data.Events))]
 }
 func (a *accessStore) actor(r *http.Request) (Actor, bool) {
-	cookie, err := r.Cookie(a.sessionName())
+	cookie, err := singleCookie(r, a.sessionName())
 	if err != nil || r.Header.Get("X-Cude-Request") != "workspace" || r.Header.Get("Origin") != a.origin {
 		return Actor{}, false
 	}
@@ -231,6 +244,10 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if !a.currentLocked(actor) {
+		w.WriteHeader(403)
+		return
+	}
 	if p.Op == "list" {
 		json.NewEncoder(w).Encode(a.view(p.Panel))
 		return
@@ -329,11 +346,14 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 				text = "Renewed invitation for " + v.Email
 			}
 		}
-	case "disable", "enable", "role":
+	case "disable", "enable", "role", "signOutAll":
 		next.Users = slices.Clone(next.Users)
 		for i, u := range next.Users {
 			if u.ID != p.ID || u.ID == actor.ID {
 				continue
+			}
+			if p.Op == "signOutAll" && !u.Disabled {
+				text = "Revoked sessions and MCP tokens for " + u.Email
 			}
 			if p.Op == "disable" && !u.Disabled {
 				next.Users[i].Disabled = true
@@ -355,6 +375,12 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 		return
 	}
 	if reset || changedID != "" {
+		next.Users = slices.Clone(next.Users)
+		for i, u := range next.Users {
+			if reset || u.ID == changedID {
+				next.Users[i].AccessRevision++
+			}
+		}
 		next.MCP = slices.DeleteFunc(slices.Clone(next.MCP), func(g mcpGrant) bool { return g.Owner == changedID || reset && g.Owner != localAdmin.ID })
 	}
 	next.Version++
@@ -362,9 +388,12 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 		accessError(w, accessFailure.Error())
 		return
 	}
+	if reset || changedID != "" {
+		a.loginEpoch++
+		clear(a.pending)
+	}
 	if reset {
 		clear(a.sessions)
-		clear(a.pending)
 	}
 	if changedID != "" {
 		a.expire(changedID)
@@ -379,7 +408,7 @@ var actionLabels = map[string]string{
 	"verification": "a merge verification policy change", "saveFeature": "a feature scope change", "checkMerge": "a merge check", "confirmFeature": "feature acceptance",
 	"archiveProject": "project archive", "cancelProject": "project cancellation",
 	"reopenProject": "project reopening", "restoreProject": "project restoration",
-	"askTask": "an agent reply", "task": "a task run", "planTasks": "a planning request", "decidePlan": "a planning decision", "resolveBlock": "a human response",
+	"askTask": "an agent reply", "task": "a task run", "planTasks": "feature planning", "decidePlan": "a planning decision", "resolveBlock": "a human response",
 	"ready": "a starter", "connected": "project setup", "new": "a new project",
 	"open": "a project switch", "install": "project installation", "explore": "discovery",
 	"accept": "draft approval", "reject": "changes", "installCLI": "CLI installation",

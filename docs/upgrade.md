@@ -2,6 +2,14 @@
 
 The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
 
+## From 0.24.0-preview.8 to 0.25.0-preview.8
+
+Drain work. Back up the Hub, database, private keys, Runner state and matching binaries together. Check that private key and identity files are regular files accessible only to their owner (mode `0600`). Replace symlinks with the correct private files before restarting. Upgrade the CLI, Hub and Runners together. Storage stays at format 2.
+
+Review [organization roles](security.md) before resuming the queue. Administrators now manage machine pairing, shared agents, grants and subscription settings. Review old MCP grants and reconnect any revoked Runner using a fresh identity. The next Hub event incorporates the retained history into the audit chain. Save a separate checkpoint for each organization.
+
+Restore the coordinated backup for rollback. Older binaries cannot enforce access revisions, retired identities or audit continuity. Review restored credentials and compare external checkpoints before reconnecting clients.
+
 ## From 0.23.0-preview.1 to 0.24.0-preview.8
 
 Drain work and take a coordinated backup of Hub, database and Runner data with the matching binaries. Update the management CLI, Hub and Runners together. Storage stays at format 2. Existing connection groups remain organization-wide and previously unbound Runner sessions keep independent capacity. Review [subscription owners, sharing and routes](provider-reliability.md) in each organization before resuming the queue. Check model access on the updated Runners. No CLI credentials are transferred. Restore the coordinated backup for rollback since previous versions cannot enforce personal bindings or interpret the new recovery evidence.

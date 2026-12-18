@@ -23,7 +23,10 @@ func (h *hub) restoreRegistry() error {
 		if !hashPattern.MatchString(hash) || !entry.Type().IsRegular() {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(h.dir, "registry", hash))
+		if h.revoked(hash) {
+			return errors.New("Revoked machine registration restored.")
+		}
+		data, err := readProtected(filepath.Join(h.dir, "registry", hash))
 		if err != nil {
 			return err
 		}
@@ -52,10 +55,27 @@ func (h *hub) revoke(id string) error {
 	if m.next != nil || m.State.Busy != "" {
 		return errors.New("Wait for the current operation to finish.")
 	}
-	if err := os.Remove(filepath.Join(h.dir, "registry", m.hash)); err != nil {
+	if err := os.Rename(filepath.Join(h.dir, "registry", m.hash), filepath.Join(h.dir, "registry", "revoked-"+m.hash)); err != nil {
 		return errors.New("Could not remove the registration.")
 	}
 	delete(h.machines, id)
 	h.bots.drop(func(k botScope) bool { return k.Machine == id })
 	return nil
+}
+
+// A retired credential cannot be paired again, including after a restart or
+// into a different organization. Only its digest identifies the old key.
+func (h *hub) revoked(hash string) bool {
+	_, err := os.Lstat(filepath.Join(h.dir, "registry", "revoked-"+hash))
+	return !os.IsNotExist(err)
+}
+
+func (h *hub) pendingAllowed(m *machine, s State) bool {
+	if !h.access.current(m.nextActor) || !h.access.workGrant(m.nextActor, m.nextClient) {
+		return false
+	}
+	if h.schedule != nil && !h.schedule.policy.permitsDirect(m.nextActor.ID, s, *m.next) {
+		return false
+	}
+	return true
 }

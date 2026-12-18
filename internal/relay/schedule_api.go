@@ -121,7 +121,7 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 	for id, m := range h.machines {
 		rr := q.policy.Runners[id]
 		online := time.Since(m.seen) < 12*time.Second
-		v.Capacity = append(v.Capacity, runnerCapacity{id, m.State.Name, online, rr.Drain, m.State.Slots, usage.used[id], m.State.Capabilities, rr.Projects, rr.Groups, usage.effectiveAuth(m.State), m.seen})
+		v.Capacity = append(v.Capacity, runnerCapacity{id, m.State.Name, online, rr.Drain, m.State.Slots, usage.used[id], m.State.Capabilities, rr.Projects, rr.Groups, q.policy.sessionView(user, m.State, usage).Auth, m.seen})
 		if !online {
 			notify("runner/"+id, "", "offline", m.State.Name, "Runner offline", m.seen)
 		}
@@ -129,7 +129,7 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 			if auth.Value == "" {
 				continue
 			}
-			if usage.logins[id+"/"+k+"/"+auth.At] {
+			if usage.logins[id+"/"+k+"/"+auth.At] && (user.mayConfigure() || q.policy.permitsSession(user.ID, id, k, "")) {
 				notify("login/"+id+"/"+k+"/"+auth.At, "", "blocked", m.State.Name, "Sign in to "+k+" and verify the session on this Runner", time.Time{})
 			}
 			key, limit := q.policy.group(id, k)
@@ -303,6 +303,7 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 			return versionConflict
 		}
 		j.Actor = user
+		j.ClientID = requestClient(ctx)
 		j.set("queued", "Ready for assignment")
 	case "cancel":
 		if j.terminal() || j.Status == "stopping" {
@@ -332,6 +333,7 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 			}
 		}
 		j.Actor = user
+		j.ClientID = requestClient(ctx)
 		j.Failures = 0
 		j.ProviderRecoveries = 0
 		j.RetryAt = time.Time{}

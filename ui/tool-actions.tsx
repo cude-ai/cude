@@ -13,11 +13,13 @@ const labels = {
 type Operation = keyof typeof labels
 
 export function ToolActions({
+  admin,
   s,
   engine,
   locked,
   send,
 }: {
+  admin: boolean
   s: State
   engine: Engine
   locked: boolean
@@ -33,7 +35,7 @@ export function ToolActions({
       type="button"
       aria-haspopup="dialog"
       variant={action === "removeCLI" ? "ghost" : "outline"}
-      disabled={locked}
+      disabled={locked || (!admin && action !== "connectCLI")}
       aria-label={labels[action] + " " + engine.Label}
       onClick={() => choose(action)}
     >
@@ -51,7 +53,10 @@ export function ToolActions({
       {engine.Installed ? (
         <>
           {!verified && s.InteractiveLogin && button("connectCLI")}
-          {managed && engine.Release && engine.ManagedVersion !== engine.Release && button("updateCLI")}
+          {managed &&
+            engine.Release &&
+            engine.ManagedVersion !== engine.Release &&
+            button("updateCLI")}
           {managed && button("removeCLI")}
         </>
       ) : (

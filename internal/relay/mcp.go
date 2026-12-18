@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -65,7 +64,7 @@ func (h *hub) mcpHandler() http.Handler {
 func tool[T any](t mcpTools, name, description string, read bool, fn func(context.Context, T) (any, error)) {
 	mcp.AddTool(t.server, &mcp.Tool{Name: "cude_" + name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: read}}, func(ctx context.Context, _ *mcp.CallToolRequest, in T) (*mcp.CallToolResult, any, error) {
 		p, ok := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
-		if !ok || p.scope != t.scope || (!read && p.scope == "read") {
+		if !ok || p.scope != t.scope || (!read && p.scope == "read") || !t.h.access.liveGrant(p) {
 			return nil, nil, errors.New("Access denied.")
 		}
 		out, err := fn(ctx, in)
@@ -88,7 +87,7 @@ func (r *mcpResponse) Header() http.Header { return r.header }
 func (r *mcpResponse) WriteHeader(v int)   { r.status = v }
 func (t mcpTools) dispatch(ctx context.Context, route string, payload any) (*mcpResponse, error) {
 	p, ok := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
-	if !ok || !slices.Contains([]string{"records", "metrics", "action", "agents", "jobs"}, route) {
+	if !ok || p.scope != t.scope || !p.allows(route, payload) || !t.h.access.liveGrant(p) {
 		return nil, errors.New("Invalid MCP request.")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "/api/"+route, bytes.NewBufferString(encoded(payload)))
@@ -184,12 +183,18 @@ func (t mcpTools) addReads() {
 		}
 		return fields{"machines": rows, "catalogVersion": h.catalog.Version, "access": t.scope}, nil
 	})
-	tool(t, "models", "List CLI installation, subscription status and model profiles without credentials.", true, func(_ context.Context, q machineInput) (any, error) {
+	tool(t, "models", "List CLI installation, subscription status and model profiles without credentials.", true, func(ctx context.Context, q machineInput) (any, error) {
 		m, e := h.mcpMachine(q.Machine)
 		if e != nil {
 			return nil, e
 		}
 		s := m.State
+		if h.schedule != nil {
+			principal, _ := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
+			h.mu.Lock()
+			s = h.schedule.policy.sessionView(principal.actor, s, h.schedule.reservations())
+			h.mu.Unlock()
+		}
 		return fields{"online": m.Online, "models": s.Models, "auth": s.Auth, "checked": s.Checked, "tools": s.Engines}, nil
 	})
 	tool(t, "projects", "List registered projects, lifecycle flags, progress and saved revision numbers for one Runner.", true, func(_ context.Context, q machineInput) (any, error) {

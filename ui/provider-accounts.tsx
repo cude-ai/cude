@@ -526,7 +526,7 @@ export function ProviderAccounts({ page, admin, viewer, machines, locked, reques
                     return (
                       <Button
                         variant="outline"
-                        disabled={busy || !m.State.SupportsTools}
+                        disabled={busy || !admin || !m.State.SupportsTools}
                         onClick={() => void start(m, { Op: "installCLI", Choice: k })}
                       >
                         Install

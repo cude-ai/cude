@@ -452,7 +452,7 @@ func Run() error {
 		return err
 	}
 	keyPath := filepath.Join(o.Dir, "machine-"+digest(o.Hub)[:16])
-	data, err := os.ReadFile(keyPath)
+	data, err := readProtected(keyPath)
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}

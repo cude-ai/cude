@@ -1,6 +1,6 @@
 # Organizations in one Cude Hub
 
-A Hub installation has one owner and one or more organization workspaces. In preview.9 the local administrator created during CLI setup is the Hub owner. The owner's private dashboard link opens that identity. It rotates at Hub restart. Anyone holding that link can act as the owner. Restrict access to the Hub host, Docker daemon and dashboard link. Give teammates the organization's invitation link.
+A Hub installation has one owner and one or more organization workspaces. The local administrator created during CLI setup is the Hub owner. The owner's private dashboard link opens that identity. It rotates at Hub restart. Anyone holding that link can act as the owner. Restrict access to the Hub host, Docker daemon and dashboard link. Give teammates the organization's invitation link.
 
 ## Create and switch
 
@@ -15,7 +15,11 @@ A Hub installation has one owner and one or more organization workspaces. In pre
 | Create or rename an organization | Yes | No | No |
 | Open workspaces | All workspaces created by the owner | Active memberships | Active memberships |
 | Configure SSO, invitations and roles | Yes | Within that organization | No |
-| Work on projects and configure Runners | Yes | Within that organization | Within that organization |
+| Work on projects and assign project teams | Yes | Within that organization | Within that organization |
+| Configure Runners, shared agents, integrations and subscription defaults | Yes | Within that organization | No |
+| Check Hub audit integrity and revoke user sessions | Yes | Within that organization | No |
+
+See [organization access and audit integrity](security.md) for role boundaries and recovery steps.
 
 The Hub matches a returning person using the verified OIDC issuer and subject. Matching email alone cannot connect accounts. Providers issuing a different subject per client create separate account identities. Each organization has a separate SSO configuration and session. On a switch the target requests sign-in if its own session is absent, belongs to another account or has expired. Suspension removes that membership from the switcher. Roles, sessions and MCP tokens for other organizations stay independent. Sign out of each workspace when using a shared browser.
 

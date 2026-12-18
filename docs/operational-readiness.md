@@ -6,6 +6,7 @@ Cude remains a developer preview. Run these checks on a disposable test host, wi
 
 | Area | Verification |
 | --- | --- |
+| Access and audit | Follow the [two-organization checks](security.md#check-on-a-disposable-installation). Record the checkpoint before backup, compare after recovery and review all restored grants before reconnecting clients. |
 | Distribution | Run the clean Compose test. It checks the release version, Hub license, permissions, every bundled legal notice and the hashes of all four downloadable Runner builds. |
 | Recovery | The Compose test stops both synthetic Runners and the Hub and database. It exports each stopped data volume and restores it into a fresh, isolated Compose project. The restored Hub must read the original catalog, offline machines, project history and metrics. The old dashboard key must fail. |
 | Update and restart | The test removes the isolated copy and starts the original installation through the CLI update path. It checks the same history before and after reconnecting the original Runner. The CLI test simulates failed and interrupted Compose commands, checks the original source pointer and private settings and exercises the following successful update. |

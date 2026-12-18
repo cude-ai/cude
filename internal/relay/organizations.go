@@ -85,7 +85,7 @@ func (d *organizationDirectory) read(ctx context.Context) ([]organization, error
 	var items []organization
 	file := filepath.Join(h.dir, "organizations.bin")
 	if h.records == nil {
-		b, err := os.ReadFile(file)
+		b, err := readProtected(file)
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
@@ -185,7 +185,7 @@ func (d *organizationDirectory) open(ctx context.Context, o organization, create
 			return nil, err
 		}
 	} else {
-		b, err := os.ReadFile(marker)
+		b, err := readProtected(marker)
 		if err != nil {
 			return nil, err
 		}
@@ -245,12 +245,12 @@ func (d *organizationDirectory) entriesHandler(id string, w http.ResponseWriter,
 func (h *hub) registeredAnywhere(hash string) bool {
 	d := h.organizations
 	if d == nil {
-		return h.known(hash)
+		return h.known(hash) || h.revoked(hash)
 	}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	for _, e := range d.entries {
-		if e.hub.known(hash) {
+		if e.hub.known(hash) || e.hub.revoked(hash) {
 			return true
 		}
 	}

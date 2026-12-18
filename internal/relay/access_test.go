@@ -18,6 +18,9 @@ import (
 	"time"
 )
 
+func (a *accessStore) admit(cfg loginConfig, id, email, name string) string {
+	return a.admitLogin(loginAttempt{Epoch: a.loginEpoch, Config: cfg, Expires: time.Now().Add(time.Minute)}, id, email, name)
+}
 func sessionCall(h *hub, path, raw, id, origin string, data any) *httptest.ResponseRecorder {
 	r := httptest.NewRequest("POST", h.access.origin+"/api/"+path, strings.NewReader(encoded(data)))
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: raw})
@@ -73,6 +76,13 @@ func exerciseOIDC(t *testing.T, browser bool) {
 			}
 			claims := map[string]any{"iss": issuer, "sub": "alice", "name": "Alice Example", "aud": "client", "nonce": parts[1], "email": "alice@example.org", "email_verified": true, "iat": time.Now().Unix(), "exp": time.Now().Unix() + 300}
 			switch parts[0] {
+			case "bad-hash":
+				claims["at_hash"] = "mismatch"
+			case "ok":
+				hash := sha256.Sum256([]byte("synthetic"))
+				claims["at_hash"] = b64(hash[:16])
+			case "party":
+				claims["azp"] = "other"
 			case "nonce":
 				claims["nonce"] = "wrong"
 			case "email":
@@ -177,7 +187,7 @@ func exerciseOIDC(t *testing.T, browser bool) {
 	}
 	invite := accessRequest{Op: "invite", Panel: "invitations", Version: 2, Email: "ALICE@example.org", Role: memberRole}
 	apiCheck(t, h, "settings", h.admin, invite, 200)
-	for _, bad := range []string{"nonce", "email", "audience", "expired", "issuer", "signature"} {
+	for _, bad := range []string{"bad-hash", "party", "nonce", "email", "audience", "expired", "issuer", "signature"} {
 		if flow(bad) != "" || a.data.Invitations[0].Status != "Pending" {
 			t.Fatalf("invalid %s accepted", bad)
 		}

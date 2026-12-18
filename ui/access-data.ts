@@ -1,9 +1,10 @@
-export type Panel = "sso" | "users" | "invitations" | "mcp"
+export type Panel = "sso" | "users" | "invitations" | "mcp" | "audit"
 export const pages = [
   { id: "sso", label: "Single Sign On" },
   { id: "users", label: "Users" },
   { id: "invitations", label: "Invitations" },
   { id: "mcp", label: "MCP" },
+  { id: "audit", label: "Audit integrity" },
 ] as const
 export type Role = "Admin" | "Member"
 export type Actor = {
@@ -36,7 +37,7 @@ export type Access = {
   Invitations?: Invite[]
 }
 export type ChangeAccess = {
-  Op: "list" | "save" | "invite" | "revoke" | "renew" | "disable" | "enable" | "role"
+  Op: "list" | "save" | "invite" | "revoke" | "renew" | "disable" | "enable" | "role" | "signOutAll"
   Panel: Panel
   Version?: number
   ID?: string
@@ -173,7 +174,7 @@ export function changeAccess(prev: Access, q: ChangeAccess): Access {
   } else {
     const user = d.Users!.find((u) => u.ID === q.ID)!
     if (q.Op === "role") user.Role = q.Role!
-    else user.Disabled = q.Op === "disable"
+    else if (q.Op !== "signOutAll") user.Disabled = q.Op === "disable"
   }
   return d
 }

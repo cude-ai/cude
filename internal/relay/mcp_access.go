@@ -38,6 +38,10 @@ func (a *accessStore) mcpAccess(w http.ResponseWriter, actor Actor, d *json.Deco
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if !a.currentLocked(actor) {
+		w.WriteHeader(403)
+		return
+	}
 	now := time.Now().UTC()
 	out := mcpAccessView{Keys: []mcpKey{}}
 	next := a.data
@@ -69,6 +73,28 @@ func (a *accessStore) mcpAccess(w http.ResponseWriter, actor Actor, d *json.Deco
 		out.Secret = "cude_mcp_" + token(32)
 		next.MCP = append(next.MCP, mcpGrant{k, digest(out.Secret)})
 		event = "Created MCP token · " + k.ID + " · " + k.Scope
+	case "rotate":
+		if in.Scope != "" || in.Name != "" || in.Days != 0 {
+			w.WriteHeader(400)
+			return
+		}
+		next.MCP = slices.Clone(next.MCP)
+		for i, g := range next.MCP {
+			if g.ID != in.ID || g.Owner != actor.ID || !now.Before(g.Expires) || g.Scope == "manage" && !actor.mayConfigure() {
+				continue
+			}
+			// A replacement is issued once, under a new public ID. Ownership,
+			// effective scope and the original deadline cannot be expanded.
+			out.Secret = "cude_mcp_" + token(32)
+			g.ID, g.Created, g.Hash = token(8), now, digest(out.Secret)
+			next.MCP[i] = g
+			event = "Rotated MCP token · " + in.ID + " → " + g.ID + " · " + g.Scope
+			break
+		}
+		if event == "" {
+			w.WriteHeader(404)
+			return
+		}
 	case "revoke":
 		next.MCP = slices.DeleteFunc(slices.Clone(next.MCP), func(g mcpGrant) bool { return g.ID == in.ID && (g.Owner == actor.ID || actor.Role == adminRole) })
 		if len(next.MCP) == len(a.data.MCP) {
