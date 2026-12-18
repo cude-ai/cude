@@ -38,6 +38,7 @@ export const tools = [
   },
 ] as const
 export type SubscriptionProps = {
+  admin: boolean
   machines: Machine[]
   defaults: ToolDefaults
   saveDefaults: (p: ToolDefaults) => Promise<void>
@@ -59,6 +60,7 @@ function canStart(m: Machine, key: string) {
   )
 }
 export function Subscriptions({
+  admin,
   machines,
   defaults,
   saveDefaults,
@@ -91,7 +93,8 @@ export function Subscriptions({
       } else {
         const failed = await startLogins(key, selected)
         pick(failed)
-        if (failed.length) fail("Some runners could not start sign-in. Check their status and retry.")
+        if (failed.length)
+          fail("Some runners could not start sign-in. Check their status and retry.")
         if (failed.length < selected.length)
           announce(
             __PREVIEW__
@@ -113,8 +116,8 @@ export function Subscriptions({
     <section aria-labelledby="subscriptions-title" className="min-w-0">
       <h1 id="subscriptions-title">AI subscriptions</h1>
       <p className="mt-1 text-sm">
-        Choose CLI defaults for new machines and start sign-in on existing runners. Each machine keeps
-        its own session.
+        Choose CLI defaults for new machines and start sign-in on existing runners. Each machine
+        keeps its own session.
       </p>
       <ListTable
         className="mt-6"
@@ -212,15 +215,19 @@ export function Subscriptions({
                     : "Available during runner setup."}
                 </p>
               </div>
-              <Button variant="outline" disabled={disabled} onClick={() => change("defaults")}>
+              <Button
+                variant="outline"
+                disabled={disabled || !admin}
+                onClick={() => change("defaults")}
+              >
                 {preferred ? "Remove from defaults" : "Install by default"}
               </Button>
             </div>
             <div className="grid gap-1 border-t pt-4">
               <h3>Installed on {machinesWithTool.length} machines</h3>
               <p>
-                Start sign-in where needed. Approve each login in its own terminal. Cude never copies
-                session files.
+                Start sign-in where needed. Approve each login in its own terminal. Cude never
+                copies session files.
               </p>
             </div>
             {!machinesWithTool.length ? (

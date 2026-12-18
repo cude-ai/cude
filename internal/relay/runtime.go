@@ -28,11 +28,27 @@ func stopGroup(c *exec.Cmd) error {
 	if c.Process == nil {
 		return nil
 	}
-	err := syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
-	// On macOS a group exiting during the signal can return EPERM. Only
-	// treat it as gone when the kernel confirms there is no such group.
-	if err == syscall.ESRCH || err == syscall.EPERM && syscall.Kill(-c.Process.Pid, 0) == syscall.ESRCH {
+	group := -c.Process.Pid
+	return groupSignalResult(syscall.Kill(group, syscall.SIGKILL), func() error {
+		return syscall.Kill(group, 0)
+	})
+}
+
+// On macOS a disappearing group can return EPERM until the kernel finishes
+// reaping its last process. Retry only the existence check, never the signal.
+func groupSignalResult(err error, probe func() error) error {
+	if err == syscall.ESRCH {
 		return os.ErrProcessDone
+	}
+	if err == syscall.EPERM {
+		for i := 0; i < 6; i++ {
+			if i != 0 {
+				time.Sleep(10 * time.Millisecond)
+			}
+			if probe() == syscall.ESRCH {
+				return os.ErrProcessDone
+			}
+		}
 	}
 	return err
 }

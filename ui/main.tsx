@@ -182,7 +182,10 @@ function readRoute(): Route {
     return {
       page,
       id: "",
-      settings: panel === "users" || panel === "mcp" || panel === "invitations" ? panel : "sso",
+      settings:
+        panel === "users" || panel === "audit" || panel === "mcp" || panel === "invitations"
+          ? panel
+          : "sso",
     }
   }
   if (page === "projects") return { page, id: "", archived: q.get("panel") === "archived" }
@@ -414,6 +417,7 @@ function App() {
                 enable: "Restored access",
                 disable: "Suspended user",
                 role: "Changed role",
+                signOutAll: "Revoked sessions and MCP tokens",
                 save: "Updated Single Sign On",
               }[op],
             },
@@ -604,8 +608,9 @@ function App() {
     setRoute(next)
     remember(next)
   }
+  const isAdmin = viewer?.Role === "Admin"
   const canRevoke =
-    page === "machine" && !!direct && !blocked && !direct.State.Busy && !direct.Pending
+    isAdmin && page === "machine" && !!direct && !blocked && !direct.State.Busy && !direct.Pending
   const selectPanel = (panel: MachinePanel) => {
     if (page !== "machine" || panel === (route.panel || "auth")) return
     const next = { ...route, panel }
@@ -1211,7 +1216,12 @@ function App() {
               />
             </FeatureLayout>
           ) : page === "machines" ? (
-            <MachineDirectory {...rootProps} catalog={catalog} pair={() => pair(true)} />
+            <MachineDirectory
+              {...rootProps}
+              locked={blocked || !isAdmin}
+              catalog={catalog}
+              pair={() => pair(true)}
+            />
           ) : page === "jobs" ? (
             <Jobs
               panel={route.jobs || "overview"}
@@ -1241,6 +1251,7 @@ function App() {
               select={selectIntegration}
               subscriptions={{
                 machines: list,
+                admin: isAdmin,
                 defaults,
                 locked: blocked,
                 openMachine,
@@ -1281,13 +1292,13 @@ function App() {
               data={connections}
               setData={setConnections}
               request={request}
-              locked={blocked}
+              locked={blocked || !isAdmin}
             />
           ) : page === "workflows" ? (
             <Workflows
               catalog={catalog}
               panel={route.flows || "library"}
-              locked={blocked}
+              locked={blocked || !isAdmin}
               save={saveWorkflow}
               select={(flows) => {
                 if ((route.flows || "library") === flows) return
@@ -1305,7 +1316,7 @@ function App() {
               preferred={preferred}
               save={saveCatalog}
               openMachine={openMachine}
-              locked={blocked}
+              locked={blocked || !isAdmin}
             />
           ) : unavailable ? (
             <div className="grid justify-items-start gap-4">
@@ -1370,6 +1381,7 @@ function App() {
                   panel={route.panel || "auth"}
                   select={selectPanel}
                   canRevoke={canRevoke}
+                  admin={isAdmin}
                   onRevoke={() => {
                     if (!canRevoke) return
                     setRevoke(m)

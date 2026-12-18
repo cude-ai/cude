@@ -408,7 +408,7 @@ var actionLabels = map[string]string{
 	"verification": "a merge verification policy change", "saveFeature": "a feature scope change", "checkMerge": "a merge check", "confirmFeature": "feature acceptance",
 	"archiveProject": "project archive", "cancelProject": "project cancellation",
 	"reopenProject": "project reopening", "restoreProject": "project restoration",
-	"askTask": "an agent reply", "task": "a task run", "planTasks": "a planning request", "decidePlan": "a planning decision", "resolveBlock": "a human response",
+	"askTask": "an agent reply", "task": "a task run", "planTasks": "feature planning", "decidePlan": "a planning decision", "resolveBlock": "a human response",
 	"ready": "a starter", "connected": "project setup", "new": "a new project",
 	"open": "a project switch", "install": "project installation", "explore": "discovery",
 	"accept": "draft approval", "reject": "changes", "installCLI": "CLI installation",

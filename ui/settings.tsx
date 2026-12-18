@@ -1,4 +1,5 @@
 import { organizationPath } from "./route-params"
+import { AuditIntegrity } from "./audit-integrity"
 import { MCPAccess, type MCPProps } from "./mcp-access"
 import { useState, useEffect, type ReactNode } from "react"
 import {
@@ -383,6 +384,7 @@ function Roles({ role, set }: { role: Role; set: (r: Role) => void }) {
   )
 }
 function Users({ data, locked, save, error, person }: Props) {
+  const [ending, endSessions] = useState(false)
   const [target, select] = useState<User>(),
     [role, setRole] = useState<Role>("Member")
   const status = (u: User) => (u.Disabled ? "Suspended" : "Active")
@@ -430,6 +432,7 @@ function Users({ data, locked, save, error, person }: Props) {
                   variant="outline"
                   aria-label={"Manage " + u.Name}
                   onClick={() => {
+                    endSessions(false)
                     select(u)
                     setRole(u.Role)
                   }}
@@ -443,43 +446,81 @@ function Users({ data, locked, save, error, person }: Props) {
       />
       {target && (
         <Modal
-          title="Manage access"
+          title={ending ? "Revoke all access sessions?" : "Manage access"}
           desc={target.Name + " (" + target.Email + ")"}
           close={() => select(undefined)}
         >
-          <Roles role={role} set={setRole} />
-          <p className={help}>
-            {target.Disabled
-              ? "Restoring access lets this user sign in again."
-              : "Suspending this user or changing their role ends their active sessions."}
-          </p>
-          {error && <p role="alert">{error}</p>}
-          <div className="flex flex-wrap justify-between gap-2">
-            <Button
-              disabled={locked}
-              variant={target.Disabled ? "outline" : "destructive"}
-              onClick={async () => {
-                if (
-                  await save(
-                    { Op: target.Disabled ? "enable" : "disable", ID: target.ID },
-                    target.Disabled ? "Access restored." : "Access suspended.",
-                  )
-                )
-                  select(undefined)
-              }}
-            >
-              {target.Disabled ? "Restore access" : "Suspend user"}
-            </Button>
-            <Button
-              disabled={locked || target.Role === role}
-              onClick={async () => {
-                if (await save({ Op: "role", ID: target.ID, Role: role }, "Role updated."))
-                  select(undefined)
-              }}
-            >
-              Save role
-            </Button>
-          </div>
+          {ending ? (
+            <div className="grid gap-4">
+              <p className="text-sm">
+                This signs the user out of this organization on every device and revokes their MCP
+                tokens. Pending commands will be dropped. Active scheduled results will no longer be
+                accepted. The user can sign in again.
+              </p>
+              {error && <p role="alert">{error}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" disabled={locked} onClick={() => endSessions(false)}>
+                  Back
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={locked}
+                  onClick={async () => {
+                    if (
+                      await save(
+                        { Op: "signOutAll", ID: target.ID },
+                        "Sessions and MCP tokens revoked.",
+                      )
+                    )
+                      select(undefined)
+                  }}
+                >
+                  Revoke sessions and tokens
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <Roles role={role} set={setRole} />
+              <p className={help}>
+                {target.Disabled
+                  ? "Restoring access lets this user sign in again."
+                  : "Suspending this user or changing their role ends their sessions and revokes their MCP tokens."}
+              </p>
+              {error && <p role="alert">{error}</p>}
+              <div className="flex flex-wrap justify-between gap-2">
+                <Button
+                  disabled={locked}
+                  variant={target.Disabled ? "outline" : "destructive"}
+                  onClick={async () => {
+                    if (
+                      await save(
+                        { Op: target.Disabled ? "enable" : "disable", ID: target.ID },
+                        target.Disabled ? "Access restored." : "Access suspended.",
+                      )
+                    )
+                      select(undefined)
+                  }}
+                >
+                  {target.Disabled ? "Restore access" : "Suspend user"}
+                </Button>
+                <Button
+                  disabled={locked || target.Role === role}
+                  onClick={async () => {
+                    if (await save({ Op: "role", ID: target.ID, Role: role }, "Role updated."))
+                      select(undefined)
+                  }}
+                >
+                  Save role
+                </Button>
+              </div>
+              {!target.Disabled && (
+                <Button disabled={locked} variant="outline" onClick={() => endSessions(true)}>
+                  Sign out on all devices
+                </Button>
+              )}
+            </>
+          )}
         </Modal>
       )}
     </>
@@ -770,7 +811,9 @@ export function Settings({
         />
       }
     >
-      {panel === "mcp" ? (
+      {panel === "audit" && person.Role === "Admin" ? (
+        <AuditIntegrity request={request} locked={locked} />
+      ) : panel === "mcp" ? (
         <MCPAccess key={person.ID + person.Role} {...{ request, state, person, locked }} />
       ) : person.Role !== "Admin" ? (
         <div className="grid gap-2">

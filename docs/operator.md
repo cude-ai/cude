@@ -1,4 +1,4 @@
-# cude 0.25.0-preview.7 operator guide
+# cude 0.25.0-preview.8 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Follow [Organizations](organizations.md) to create independent workspaces in one Hub.
 
@@ -59,23 +59,23 @@ The private dashboard link printed by the hub works before setup and remains ava
 
 | Role | Scope |
 | --- | --- |
-| Member | All workspace projects, tasks, team, agents, workflows, integrations, machine enrollment, runner controls and activity history |
-| Admin | Member permissions plus Single Sign On, Users and Invitations |
+| Member | Workspace projects, tasks, project teams, shared resources, personal MCP clients and activity history |
+| Admin | Member permissions plus SSO, users, invitations, Runner enrollment and tools, shared agents, integrations, subscription settings, approval policies and audit verification |
 | Local administrator | Hub owner with installation-wide access via the private dashboard link, including organization creation and recovery |
 
-Invite only trusted operators. Members can change development resources across the organization. Organization membership controls access within the Hub. There are no project-specific permissions.
+Invite only trusted operators. Members can request work across the organization using configured resources. See [access and revocation](security.md). Organization membership controls access within the Hub. There are no project-specific permissions.
 
 Invitations last seven days. The sign-in link is shared and contains no invitation token. Send it through a channel you control. The address must be verified by the provider. The first matching sign-in atomically consumes a pending invitation and binds the account to a digest of issuer and subject. A new subject using the same address cannot take over an account. Changed email addresses require administrator review outside the automatic login flow. Revoke a pending invitation or renew an expired one from Invitations. Reissuing an invitation for a suspended user does not reactivate the account. Use **Users → Manage** instead. This release retains up to 5,000 invitation records per organization.
 
 MCP clients use the same Hub at `/mcp`. [Configure expiring tokens and check access](mcp.md). Route this path through the same HTTPS origin. Forward Authorization and MCP headers, disable caching and redact headers and bodies from logs. A backup may restore previously revoked token digests. Review and revoke restored grants before reconnecting clients.
 
-The hub stores encrypted access settings, user records, invitations and recent activity in `identity.bin` and uses `identity.key` in its private data directory. Back up these files together. Protect the entire directory against unauthorized reads. SSO secrets are write-only in the API. A new provider configuration terminates SSO sessions and in-flight sign-ins. Sessions expire after eight hours or on hub restart. Suspending a user or changing their role invalidates that user's existing sessions. A user cannot suspend or demote themselves. Account sign-out ends the cude session. The provider may still have its own session. Stopping running work requires a separate action.
+The hub stores encrypted access settings, user records, invitations and recent activity in `identity.bin` and uses `identity.key` in its private data directory. Back up these files together. Protect the entire directory against unauthorized reads. SSO secrets are write-only in the API. Changing the provider configuration ends SSO sessions, revokes SSO users' MCP grants and invalidates in-flight sign-ins. Sessions expire after eight hours or on hub restart. Suspending a user or changing their role invalidates that user's existing sessions. A user cannot suspend or demote themselves. Account sign-out ends the cude session. The provider may still have its own session. Stopping running work requires a separate action.
 
 ### Activity attribution
 
 The hub records who requested an operation. For OIDC sessions it captures a stable local identifier, provider method, role, name and email at the time of the request. The **Initiated by** column shows name and email. Use the actor filter or search. Machine-bound encrypted references accompany commands, so updated runners can return events without receiving the user's plaintext profile. The hub ignores identity fields supplied by a runner. Local administrator and automatic events have separate labels. Unknown older events remain unattributed.
 
-Each organization retains its latest 500 events and returns the newest 100 on the workspace feed. Each runner reports up to 60 additional events. Runner results can be temporarily unavailable after hub restart until reconnection. These are recent operational records. For long-term compliance auditing, a separate retention and integrity solution is required.
+Each organization retains its latest 500 events and returns the newest 100 on the workspace feed. Each runner reports up to 60 additional events. Runner results can be temporarily unavailable after hub restart until reconnection. Use **Settings → Audit integrity** to verify the retained Hub records and compare a checkpoint saved outside the Hub. This check excludes Runner reports. For long-term compliance auditing, a separate retention and integrity solution is required.
 
 ## Manage global agents
 
@@ -281,7 +281,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use matching 0.25.0-preview.7 components. Members of the active organization can see its conversations.
+Use matching 0.25.0-preview.8 components. Members of the active organization can see its conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent, the assigned QA Agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.

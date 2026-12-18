@@ -21,6 +21,7 @@ type MachineProps = Props & {
   notices?: ReactNode
   panel: MachinePanel
   select: (next: MachinePanel) => void
+  admin: boolean
   canRevoke: boolean
   onRevoke: () => void
 }
@@ -82,7 +83,7 @@ export function MachineDetails(props: MachineProps) {
   )
 }
 
-function Authentication({ s, send, locked, online, outdated }: MachineProps) {
+function Authentication({ s, send, locked, online, outdated, admin }: MachineProps) {
   const [notice, setNotice] = useState("")
   const engines = s.Engines || []
   const verified = engines.filter((e) => e.Installed && s.Auth?.[e.Key]?.Value === "ok").length
@@ -195,7 +196,7 @@ function Authentication({ s, send, locked, online, outdated }: MachineProps) {
                         {request}
                       </Button>
                     )}
-                    <ToolActions s={s} engine={engine} locked={locked} send={send} />
+                    <ToolActions admin={admin} s={s} engine={engine} locked={locked} send={send} />
                   </div>
                 ),
               },
@@ -265,7 +266,10 @@ function Assignments({ s, online, outdated, go }: MachineProps) {
                 outdated ? (
                   <Tag v="warning">Last known state</Tag>
                 ) : (
-                  <AgentStatus assignment={b} machine={{ State: s, Online: online, Pending: false }} />
+                  <AgentStatus
+                    assignment={b}
+                    machine={{ State: s, Online: online, Pending: false }}
+                  />
                 ),
             },
             {
@@ -300,7 +304,9 @@ function Access({ s, canRevoke, onRevoke }: MachineProps) {
       <h2 id="machine-panel-heading" className="text-xl">
         Machine access
       </h2>
-      <p className="mt-2 text-sm">This connection lets the organization send agent work to {s.Name}.</p>
+      <p className="mt-2 text-sm">
+        This connection lets the organization send agent work to {s.Name}.
+      </p>
       <div className="mt-6 grid justify-items-start gap-3 border-t pt-5">
         <h3>Revoke access</h3>
         <p className="text-sm">
