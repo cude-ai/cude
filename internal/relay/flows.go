@@ -191,6 +191,10 @@ func (c AgentCatalog) prepareFlow(s State, a *Action) error {
 		}
 		a.Workflow = w
 	}
+	if a.Op == "verify" && a.ModelID != "" {
+		_, err := s.probeProfile(*a)
+		return err
+	}
 	if a.Op == "recommend" {
 		if !s.SupportsWorkflows || s.Phase != "plan" || s.Plan == nil || a.PlanID != s.Plan.ID {
 			return versionConflict
@@ -202,7 +206,7 @@ func (c AgentCatalog) prepareFlow(s State, a *Action) error {
 		return checkProfiles(s, []Model{model})
 	}
 	if a.ModelID != "" {
-		return errors.New("Only a setup recommendation accepts a direct model selection.")
+		return errors.New("Select a model only for a setup recommendation or model check.")
 	}
 	return nil
 }

@@ -457,7 +457,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if (a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+		if (a.Op == "verify" && a.ModelID != "" || a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}

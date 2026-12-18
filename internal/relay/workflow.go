@@ -97,6 +97,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsModelChecks                                 bool              `json:",omitempty"`
 	SupportsPlanning                                    bool              `json:",omitempty"`
 	Slots                                               int               `json:",omitempty"`
 	Capabilities                                        []string          `json:",omitempty"`
@@ -244,6 +245,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsProfiles = true
 	s.SupportsChecks = true
 	s.SupportsPlanning = true
+	s.SupportsModelChecks = true
 	s.Checking = false
 	if s.PendingCheck != nil {
 		if err := r.interruptChecks(); err != nil {
@@ -286,7 +288,15 @@ func (r *runner) initialize(id string) error {
 	}
 	s.Scope = strings.Join(scope, "  ·  ")
 	s.Engines = runtimes(o.Dir)
+	previousModels := State{Models: s.Models}
 	s.Models, err = catalog(o.Dir)
+	for id := range s.Checked {
+		old, found := previousModels.model(id)
+		current, ok := s.model(id)
+		if !found || !ok || old != current {
+			delete(s.Checked, id)
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -578,6 +588,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 		if a.Op == "verify" {
 			if !knownTool(a.Choice) {
 				return invalid
+			}
+			if a.ModelID != "" {
+				return r.checkModel(ctx, a)
 			}
 			return r.probeAuth(ctx, a.Choice)
 		}

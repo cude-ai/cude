@@ -179,6 +179,7 @@ export type State = {
   Slots?: number
   Capabilities?: string[]
   SupportsProfiles?: boolean
+  SupportsModelChecks?: boolean
   SupportsPlanning?: boolean
   SupportsChecks?: boolean
   Checking?: boolean
