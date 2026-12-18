@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   publish:
-    if: github.repository == 'cude-ai/cude' && github.event.before == '0e0bab65accbe077742d05e70ecd674a406a5be5' && github.run_attempt == 1
+    if: github.repository == 'cude-ai/cude' && github.event.before == '70c85016916c7ba374e335a3d506c15fe89bd756' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
