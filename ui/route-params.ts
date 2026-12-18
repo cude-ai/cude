@@ -35,11 +35,12 @@ export function integrationHref(page: IntegrationPage) {
   if (mode) params.set("mode", mode)
   return (offlineFile ? "#" : "?") + params.toString()
 }
-export type IntegrationPage = "ai" | "development"
+export type IntegrationPage = "ai" | "subscriptions" | "models" | "development"
 export function integrationPage(params: URLSearchParams): IntegrationPage {
   // Earlier bookmarks and OAuth returns predate the section parameter.
   if (params.has("result") || params.has("provider")) return "development"
   const panel = params.get("panel")
-  if (panel === "development" || panel === "ai") return panel
+  if (panel === "development" || panel === "ai" || panel === "subscriptions" || panel === "models")
+    return panel
   return params.has("connections") || params.has("search") ? "development" : "ai"
 }

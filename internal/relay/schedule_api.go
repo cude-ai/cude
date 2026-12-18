@@ -121,7 +121,7 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 	for id, m := range h.machines {
 		rr := q.policy.Runners[id]
 		online := time.Since(m.seen) < 12*time.Second
-		v.Capacity = append(v.Capacity, runnerCapacity{id, m.State.Name, online, rr.Drain, m.State.Slots, usage.used[id], m.State.Capabilities, rr.Projects, rr.Groups, m.State.Auth, m.seen})
+		v.Capacity = append(v.Capacity, runnerCapacity{id, m.State.Name, online, rr.Drain, m.State.Slots, usage.used[id], m.State.Capabilities, rr.Projects, rr.Groups, usage.effectiveAuth(m.State), m.seen})
 		if !online {
 			notify("runner/"+id, "", "offline", m.State.Name, "Runner offline", m.seen)
 		}
@@ -130,7 +130,7 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 				continue
 			}
 			if usage.logins[id+"/"+k+"/"+auth.At] {
-				notify("login/"+id+"/"+k+"/"+auth.At, "", "blocked", m.State.Name, "Sign in to "+k+" and verify the session on this Runner", m.seen)
+				notify("login/"+id+"/"+k+"/"+auth.At, "", "blocked", m.State.Name, "Sign in to "+k+" and verify the session on this Runner", time.Time{})
 			}
 			key, limit := q.policy.group(id, k)
 			if _, exists := pool[key]; exists {
@@ -204,6 +204,10 @@ func (h *hub) jobsHTTP(w http.ResponseWriter, r *http.Request, d *json.Decoder, 
 	}
 	if e := q.sweep(ctx, time.Now().UTC()); e != nil {
 		w.WriteHeader(503)
+		return
+	}
+	if req.Op == "providers" {
+		out.Encode(h.subscriptionsView(user))
 		return
 	}
 	admin := slices.Contains([]string{"policy", "pause", "resume", "drain", "enable"}, req.Op)

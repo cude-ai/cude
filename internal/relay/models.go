@@ -212,6 +212,9 @@ func (r *runner) invoke(ctx context.Context, role string, fn func(context.Contex
 		case err == nil:
 			s.auth(model.Engine, "ok")
 			s.Checked[id] = Status{"ok", nowUTC()}
+			if r.worker != nil {
+				r.worker.verified = uniqueAppend(r.worker.verified, id)
+			}
 			r.message(role + " · " + model.Label + " completed the step")
 			return nil
 		case manual:

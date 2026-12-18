@@ -122,7 +122,7 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
       }
     if (id && group === "Connections") {
       const key = id === "new" ? connection.trim() : id
-      if (!key) return
+      if (!key || (id === "new" && Object.hasOwn(next.Connections, key))) return
       if (id !== "new" && text("remove")) delete next.Connections[key]
       else
         next.Connections[key] = {
@@ -286,7 +286,7 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
                 <>
                   {id === "new" ? (
                     <label className={field}>
-                      Capacity group name
+                      Capacity group name (organization access)
                       <Input required value={connection} onChange={(e) => name(e.target.value)} />
                     </label>
                   ) : (

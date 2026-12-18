@@ -170,6 +170,7 @@ func executeOffer(ctx context.Context, o options, offer *jobOffer, progress func
 	v.Execution = offer.execution
 	v.Provider = offer.provider
 	v.Model = offer.profile
+	v.Verified = offer.verified
 	if recoverableProvider(v.Outcome) {
 		v.Planning = offer.Planning
 	}

@@ -404,9 +404,17 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 	case "/api/workspace", "/api/list":
 		h.mu.Lock()
 		list := []machine{}
+		var usage reservations
+		if h.schedule != nil {
+			usage = h.schedule.reservations()
+		}
 		for _, m := range h.machines {
+
 			item := *m
 			item.State.Scheduled = h.schedule != nil && m.State.Slots > 0
+			if len(usage.logins) > 0 {
+				item.State.Auth = usage.effectiveAuth(m.State)
+			}
 			item.Online = time.Since(m.seen) < 12*time.Second
 			item.Pending = m.refreshing || m.next != nil || m.cancel || m.fetch != ""
 			if h.records != nil {

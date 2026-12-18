@@ -73,9 +73,10 @@ type inboxState struct {
 	Muted   []string
 }
 type dispatchAttempt struct {
-	ReportedDelay                   bool       `json:",omitempty"`
-	Provider, Fault, Profile        string     `json:",omitempty"`
-	RetryUntil                      *time.Time `json:",omitempty"`
+	Events                          []modelEvent `json:",omitempty"`
+	ReportedDelay                   bool         `json:",omitempty"`
+	Provider, Fault, Profile        string       `json:",omitempty"`
+	RetryUntil                      *time.Time   `json:",omitempty"`
 	Runner, Name, Result, Execution string
 	Models, Agents, Groups          []string
 	Start, End                      time.Time

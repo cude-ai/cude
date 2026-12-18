@@ -309,6 +309,7 @@ export function fixture(): Machine {
       SupportsProfiles: true,
       SupportsChecks: true,
       SupportsPlanning: true,
+      SupportsModelChecks: true,
       Quality: structuredClone(sampleGates),
       SupportsKnowledge: true,
       SupportsDecisions: true,

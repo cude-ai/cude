@@ -10,6 +10,7 @@ import (
 )
 
 type jobOffer struct {
+	verified                     []string
 	Planning                     *planningCheckpoint `json:",omitempty"`
 	RevisionInput                *Task               `json:",omitempty"`
 	execution, provider, profile string
@@ -21,6 +22,7 @@ type jobOffer struct {
 	Environment                  projectRule
 }
 type workReport struct {
+	Verified                                       []string            `json:",omitempty"`
 	Planning                                       *planningCheckpoint `json:",omitempty"`
 	RetrySeconds                                   int                 `json:",omitempty"`
 	Model                                          string              `json:",omitempty"`
@@ -196,6 +198,10 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 	}
 	j.Attempts = slices.Clone(j.Attempts)
 	attempt := &j.Attempts[len(j.Attempts)-1]
+	if !j.recordModels(q.policy, v, now) {
+		j.finish("failed", "Invalid model report")
+		return false, q.save(ctx, j)
+	}
 	if executionFile.MatchString(v.Execution + ".json") {
 		attempt.Execution = v.Execution
 	}

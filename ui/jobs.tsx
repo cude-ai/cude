@@ -40,6 +40,10 @@ const kinds: Record<string, string> = {
   planTasks: "Planning",
 }
 type Attempt = {
+  Fault?: string
+  Profile?: string
+  RetryUntil?: string
+  ReportedDelay?: boolean
   Name: string
   Runner: string
   Models: string[] | null
@@ -59,6 +63,7 @@ type Job = {
   ProjectName: string
   Project: string
   Version: number
+  ProviderRecoveries?: number
   Reworks?: number
   ReworkLimit?: number
   PlanVersion: number
@@ -471,6 +476,7 @@ export function Jobs({ panel, selected, admin, machines, catalog, request, navig
                   ["Priority", current.Priority],
                   ["Created", time(current.Created)],
                   ["Plan revision", current.PlanVersion || "—"],
+                  ["Provider recoveries", String(current.ProviderRecoveries || 0)],
                   ...(current.Kind === "task"
                     ? [
                         [
@@ -501,7 +507,25 @@ export function Jobs({ panel, selected, admin, machines, catalog, request, navig
                   { title: "Models", cell: (a) => a.Models?.join(", ") || "—" },
                   { title: "Started", cell: (a) => time(a.Start) },
                   { title: "Finished", cell: (a) => time(a.End) },
-                  { title: "Result", cell: (a) => <Badge status={a.Result} /> },
+                  {
+                    title: "Result",
+                    cell: (a) => (
+                      <div className="grid gap-1">
+                        <Badge status={a.Result} />
+                        {a.Fault && (
+                          <span className="text-xs">
+                            {a.Profile} · {a.Fault.replaceAll("-", " ")}{" "}
+                            {a.RetryUntil && (
+                              <span className="block">
+                                {a.ReportedDelay ? "Provider retry" : "Local retry"} ·{" "}
+                                {time(a.RetryUntil)}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    ),
+                  },
                   {
                     title: "Local execution",
                     cell: (a) => (

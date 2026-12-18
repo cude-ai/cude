@@ -61,6 +61,7 @@ func (j *dispatchJob) providerWait(v workReport, group string, now time.Time) {
 		j.Cooldown[key] = until
 		attempt.RetryUntil = &until
 	}
+	attempt.Events = append(attempt.Events, modelEvent{At: now, Runner: j.Runner, Provider: v.Provider, Model: v.Model, Group: group, Result: v.Outcome, Until: attempt.RetryUntil, Reported: attempt.ReportedDelay})
 	if j.Kind == "runChecks" || j.Hooks && j.Kind != "task" {
 		j.finish("failed", "Inspect external effects before retrying")
 	} else if j.ProviderRecoveries >= maxProviderRecoveries {
