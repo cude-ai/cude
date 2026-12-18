@@ -2,14 +2,15 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.27.0-preview.1
+version=0.27.0-preview.2
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
-origin=https://raw.githubusercontent.com/cude-ai/cude/main
+repo=cude-ai/cude
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'HELP'
 Cude · Personal, non-commercial use only. Organizations need prior written permission.
-  cude version | update
+  cude version | update [--version VERSION]
+  cude verify FILE [--commit SHA]
   cude jobs --hub URL [--op list]  (dashboard key on stdin, requires native Runner)
   cude hub install | update [--source DIR]
   cude hub start | stop | restart | status | dashboard | version
@@ -29,7 +30,7 @@ case "${1:-help}" in
   help|-h|--help) usage; exit ;;
   version|--version) echo "cude $version"; exit ;;
   jobs) shift; exec "$home/runner/cude" jobs "$@" ;;
-  hub|runner|agent|update) target=$1; shift ;;
+  hub|runner|agent|verify|update) target=$1; shift ;;
   *) usage >&2; exit 2 ;;
 esac
 mkdir -p "$home"
@@ -38,9 +39,44 @@ work=
 cleanup() { if [[ -n "$work" ]]; then rm -rf -- "$work"; fi; }
 trap cleanup EXIT
 work=$(mktemp -d "$home/.install.XXXXXXXX")
+github() {
+  command -v gh >/dev/null || fail "Install and authenticate GitHub CLI for verified releases or use a reviewed --source checkout."
+  GH_HOST=github.com GH_PROMPT_DISABLED=1 gh "$@"
+}
+verify_file() {
+  local asset=$1 tag=$2 revision=${3:-}
+  [[ -f "$asset" && ! -L "$asset" ]] || fail "Expected a regular release file."
+  if [[ -z "$revision" ]]; then revision=$(github api "repos/$repo/commits/$tag" --jq .sha); fi
+  [[ "$revision" =~ ^[a-f0-9]{40}$ ]] || fail "Expected a full source commit."
+  github attestation verify "$asset" --repo "$repo" --deny-self-hosted-runners \
+    --signer-workflow "$repo/.github/workflows/distribution.yml" \
+    --source-ref "refs/tags/$tag" --source-digest "$revision" || fail "Release provenance verification failed."
+}
+download_verified() {
+  github release download "$1" --repo "$repo" --pattern "$2" --dir "$work"
+  verify_file "$work/$2" "$1"
+}
+if [[ "$target" == verify ]]; then
+  [[ $# == 1 || ( $# == 3 && $2 == --commit && -n "$3" ) ]] || fail "Usage: cude verify FILE [--commit SHA]"
+  verify_file "$1" "v$version" "${3:-}"
+  exit
+fi
 if [[ "$target" == update ]]; then
-  [[ $# == 0 ]] || fail "Usage: cude update"
-  curl -fsS --proto '=https' --max-time 60 "$origin/install.sh" -o "$work/install.sh"
+  if [[ $# == 0 ]]; then
+    tag=$(github api "repos/$repo/releases" --jq '[.[] | select(.draft == false)][0].tag_name')
+  elif [[ $# == 2 && $1 == --version ]]; then
+    tag=v$2
+  else
+    fail "Usage: cude update [--version VERSION]"
+  fi
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]] || fail "Invalid release version."
+  awk -v old="$version" -v new="${tag#v}" 'BEGIN {
+    split(old,a,/[.-]/); split(new,b,/[.-]/)
+    for (i=1;i<=3;i++) if (a[i]+0!=b[i]+0) exit (a[i]+0>b[i]+0)
+    if (!b[4]) exit 0
+    exit (!a[4] || a[5]+0>b[5]+0)
+  }' || fail "For a downgrade, follow the coordinated rollback guide."
+  download_verified "$tag" install.sh
   bash "$work/install.sh"
   exit
 fi
@@ -98,10 +134,13 @@ if [[ "$target" == hub ]]; then
     if [[ -n "$source_dir" ]]; then
       (cd "$source_dir" && tar --exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=ui/dist --exclude=ui/preview --exclude=.git -cf - .dockerignore Dockerfile LICENSE PERMISSIONS.md compose.yaml go.mod go.sum package.json package-lock.json cmd internal legal packages ui database assets/brand) | tar -xf - -C "$work/src"
     else
-      curl -fsS --proto '=https' --max-time 180 https://codeload.github.com/cude-ai/cude/tar.gz/refs/heads/main -o "$work/source.tar.gz"
-      tar -xzf "$work/source.tar.gz" --strip-components=1 -C "$work/src"
+      download_verified "v$version" cude-bundle.tar.gz
+      tar -xzf "$work/cude-bundle.tar.gz" --strip-components=1 -C "$work/src"
+      [[ "$(cat "$work/src/distribution/VERSION")" == "$version" ]] || fail "Unexpected bundle version."
+      cp "$work/src/Dockerfile.release" "$work/src/Dockerfile"
     fi
     [[ -f "$work/src/compose.yaml" && -f "$work/src/Dockerfile" && -f "$work/src/LICENSE" ]] || fail "Incomplete hub source."
+    grep -Fxq "version=$version" "$work/src/internal/relay/manager.sh" || fail "Use the management CLI matching the requested Hub source."
     chmod 644 "$work/src/database/01-role.sql" "$work/src/database/pg_hba.conf"
     previous=
     if [[ -s "$current" ]]; then previous=$(cat "$current"); fi

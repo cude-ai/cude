@@ -261,7 +261,7 @@ func Run() error {
 	if len(args) == 3 && args[1] == "bot-control" {
 		return runBotControl(botSocket, args[2], os.Stdin, os.Stdout)
 	}
-	if len(args) > 1 && (managedStart(args) || args[1] == "update" || args[1] == "agent" || (args[1] == "hub" && len(args) > 2 && !strings.HasPrefix(args[2], "-")) || (args[1] == "runner" && len(args) > 2 && (args[2] == "install" || args[2] == "update"))) {
+	if len(args) > 1 && (managedStart(args) || args[1] == "update" || args[1] == "verify" || args[1] == "agent" || (args[1] == "hub" && len(args) > 2 && !strings.HasPrefix(args[2], "-")) || (args[1] == "runner" && len(args) > 2 && (args[2] == "install" || args[2] == "update"))) {
 		return manage(args[1:])
 	}
 	if len(args) > 1 && args[1] == "runner" {
