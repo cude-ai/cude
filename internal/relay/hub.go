@@ -356,6 +356,8 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		return true
 	}
 	switch r.URL.Path {
+	case "/api/operations":
+		h.operationsHTTP(w, r, decoder, person)
 	case "/api/jobs":
 		h.jobsHTTP(w, r, decoder, person, audit)
 	case "/api/records", "/api/metrics":

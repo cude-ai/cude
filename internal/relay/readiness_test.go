@@ -21,7 +21,11 @@ func checkProbe(t *testing.T, h *hub, method, path string, code int) {
 }
 
 func TestReadinessIsolation(t *testing.T) {
-	h := orgHub(t, directory(t))
+	dir := directory(t)
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	h := orgHub(t, dir)
 	other := createOrg(t, h, "Another")
 	for _, path := range []string{"/livez", "/healthz", "/readyz", other.prefix() + "/readyz"} {
 		checkProbe(t, h, "GET", path, 200)
@@ -49,6 +53,9 @@ func TestReadinessIsolation(t *testing.T) {
 
 func TestReadinessDatabase(t *testing.T) {
 	h := newHub(directory(t))
+	if err := os.Chmod(h.dir, 0700); err != nil {
+		t.Fatal(err)
+	}
 	if err := openRecords(t.Context(), h, isolatedRecords(t)); err != nil {
 		t.Fatal(err)
 	}
