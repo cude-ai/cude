@@ -151,7 +151,7 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 	q := h.schedule
 	p := q.policy
 	pr := p.Projects[j.Project]
-	if j.Actor.Method == "OIDC" && h.access.membership(j.Actor) == "" {
+	if j.Actor.Method == "OIDC" && !h.access.current(j.Actor) {
 		return placement{}, "The initiating user no longer has organization access"
 	}
 	_, team := h.catalog.teamFor(j.Action.Machine, j.Project)

@@ -31,3 +31,25 @@ func (a Actor) permitsAction(op string) bool {
 	}
 	return true
 }
+
+// A role change, explicit revocation or SSO reset invalidates previously
+// authorized operations even if the user later regains the same role.
+func (a *accessStore) current(person Actor) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.currentLocked(person)
+}
+func (a *accessStore) currentLocked(person Actor) bool {
+	if person == localAdmin {
+		return true
+	}
+	if person.Method != "OIDC" || !a.data.Config.Enabled {
+		return false
+	}
+	for _, u := range a.data.Users {
+		if u.ID == person.ID {
+			return !u.Disabled && u.Role == person.Role && u.AccessRevision == person.AccessRevision
+		}
+	}
+	return false
+}

@@ -27,7 +27,10 @@ const (
 var localAdmin = Actor{ID: "local", Name: "Local administrator", Method: "Local", Role: adminRole}
 var accessFailure = errors.New("Cannot open or save organization access. Check the hub data directory and identity key.")
 
-type Actor struct{ ID, Name, Email, Method, Role string }
+type Actor struct {
+	ID, Name, Email, Method, Role string
+	AccessRevision                uint64 `json:",omitempty"`
+}
 type userRecord struct {
 	Actor
 	Disabled  bool
@@ -58,6 +61,7 @@ type accessStore struct {
 	dir, origin, prefix string
 	aead                cipher.AEAD
 	data                accessFile
+	loginEpoch          uint64
 	sessions            map[string]browserSession
 	pending             map[string]loginAttempt
 	client              *http.Client
@@ -329,11 +333,14 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 				text = "Renewed invitation for " + v.Email
 			}
 		}
-	case "disable", "enable", "role":
+	case "disable", "enable", "role", "signOutAll":
 		next.Users = slices.Clone(next.Users)
 		for i, u := range next.Users {
 			if u.ID != p.ID || u.ID == actor.ID {
 				continue
+			}
+			if p.Op == "signOutAll" && !u.Disabled {
+				text = "Revoked sessions and MCP tokens for " + u.Email
 			}
 			if p.Op == "disable" && !u.Disabled {
 				next.Users[i].Disabled = true
@@ -355,6 +362,12 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 		return
 	}
 	if reset || changedID != "" {
+		next.Users = slices.Clone(next.Users)
+		for i, u := range next.Users {
+			if reset || u.ID == changedID {
+				next.Users[i].AccessRevision++
+			}
+		}
 		next.MCP = slices.DeleteFunc(slices.Clone(next.MCP), func(g mcpGrant) bool { return g.Owner == changedID || reset && g.Owner != localAdmin.ID })
 	}
 	next.Version++
@@ -362,9 +375,12 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 		accessError(w, accessFailure.Error())
 		return
 	}
+	if reset || changedID != "" {
+		a.loginEpoch++
+		clear(a.pending)
+	}
 	if reset {
 		clear(a.sessions)
-		clear(a.pending)
 	}
 	if changedID != "" {
 		a.expire(changedID)

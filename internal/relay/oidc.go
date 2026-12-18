@@ -15,6 +15,7 @@ import (
 )
 
 type loginAttempt struct {
+	Epoch                   uint64
 	Cookie, Nonce, Verifier string
 	Expires                 time.Time
 	Config                  loginConfig
@@ -81,7 +82,7 @@ func (a *accessStore) cookie(w http.ResponseWriter, name, value string, seconds 
 }
 func (a *accessStore) login(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
-	cfg := a.data.Config
+	cfg, epoch := a.data.Config, a.loginEpoch
 	a.mu.Unlock()
 	if !cfg.Enabled {
 		http.NotFound(w, r)
@@ -93,7 +94,7 @@ func (a *accessStore) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state := token(32)
-	f := loginAttempt{Cookie: token(32), Nonce: token(32), Verifier: oauth2.GenerateVerifier(), Expires: time.Now().Add(5 * time.Minute), Config: cfg, OAuth: client, Provider: provider}
+	f := loginAttempt{Epoch: epoch, Cookie: token(32), Nonce: token(32), Verifier: oauth2.GenerateVerifier(), Expires: time.Now().Add(5 * time.Minute), Config: cfg, OAuth: client, Provider: provider}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for k, flow := range a.pending {
@@ -101,7 +102,7 @@ func (a *accessStore) login(w http.ResponseWriter, r *http.Request) {
 			delete(a.pending, k)
 		}
 	}
-	if len(a.pending) >= 256 || cfg != a.data.Config {
+	if len(a.pending) >= 256 || cfg != a.data.Config || epoch != a.loginEpoch {
 		http.Redirect(w, r, a.prefix+"/?login=unavailable", 303)
 		return
 	}
@@ -114,7 +115,7 @@ func (a *accessStore) consume(r *http.Request) (loginAttempt, bool) {
 	defer a.mu.Unlock()
 	state := r.URL.Query().Get("state")
 	f, ok := a.pending[state]
-	c, e := r.Cookie(loginCookie)
+	c, e := singleCookie(r, loginCookie)
 	if !ok || e != nil || !equal(f.Cookie, c.Value) {
 		return loginAttempt{}, false
 	}
@@ -123,8 +124,11 @@ func (a *accessStore) consume(r *http.Request) (loginAttempt, bool) {
 }
 func (a *accessStore) callback(r *http.Request) string {
 	f, ok := a.consume(r)
-	q := r.URL.Query()
-	if !ok || q.Has("error") || q.Get("code") == "" || len(q["code"]) != 1 || len(q["state"]) != 1 || q.Has("iss") && q.Get("iss") != f.Config.Issuer {
+	q, parseErr := url.ParseQuery(r.URL.RawQuery)
+	var metadata struct {
+		IssuerRequired bool `json:"authorization_response_iss_parameter_supported"`
+	}
+	if !ok || parseErr != nil || f.Provider == nil || f.Provider.Claims(&metadata) != nil || metadata.IssuerRequired && !q.Has("iss") || len(q["iss"]) > 1 || len(q.Get("code")) > 8192 || q.Has("error") || q.Get("code") == "" || len(q["code"]) != 1 || len(q["state"]) != 1 || q.Has("iss") && q.Get("iss") != f.Config.Issuer {
 		return ""
 	}
 	ctx, cancel := context.WithTimeout(oidc.ClientContext(r.Context(), a.client), 9*time.Second)
@@ -138,13 +142,17 @@ func (a *accessStore) callback(r *http.Request) string {
 	if err != nil || id.Issuer != f.Config.Issuer || id.Subject == "" || len(id.Subject) > 255 || !equal(id.Nonce, f.Nonce) || id.IssuedAt.IsZero() || id.IssuedAt.After(time.Now().Add(time.Minute)) {
 		return ""
 	}
+	if id.AccessTokenHash != "" && id.VerifyAccessToken(tok.AccessToken) != nil {
+		return ""
+	}
 	var claims profileClaims
 	if id.Claims(&claims) != nil || (claims.Party != "" || len(id.Audience) > 1) && claims.Party != f.Config.ClientID {
 		return ""
 	}
 	if (!claims.Verified || claims.Email == "") && secureEndpoint(f.Provider.UserInfoEndpoint()) {
 		info, e := f.Provider.UserInfo(ctx, oauth2.StaticTokenSource(tok))
-		if e != nil || info.Subject != id.Subject || !info.EmailVerified || claims.Email != "" && normalizeEmail(claims.Email) != normalizeEmail(info.Email) {
+		var profile profileClaims
+		if e != nil || info.Subject != id.Subject || info.Claims(&profile) != nil || !profile.Verified || !info.EmailVerified || claims.Email != "" && normalizeEmail(claims.Email) != normalizeEmail(info.Email) {
 			return ""
 		}
 		claims.Email, claims.Verified = info.Email, true
@@ -154,14 +162,15 @@ func (a *accessStore) callback(r *http.Request) string {
 		return ""
 	}
 	subject := digest(encoded([]string{id.Issuer, id.Subject}))
-	return a.admit(f.Config, subject, email, personName(claims.Name, email))
+	return a.admitLogin(f, subject, email, personName(claims.Name, email))
 }
 
 // Bind the invitation exactly once. Future logins require the same issuer and subject.
-func (a *accessStore) admit(cfg loginConfig, id, email, name string) string {
+func (a *accessStore) admitLogin(flow loginAttempt, id, email, name string) string {
+	cfg := flow.Config
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !cfg.Enabled || cfg != a.data.Config {
+	if flow.Epoch != a.loginEpoch || !time.Now().Before(flow.Expires) || !cfg.Enabled || cfg != a.data.Config {
 		return ""
 	}
 	next := a.data

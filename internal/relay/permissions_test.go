@@ -55,3 +55,34 @@ func securityRequest(t *testing.T, h *hub, path string, payload any, headers htt
 	h.handler().ServeHTTP(w, r)
 	return w
 }
+
+func TestSecuritySessionRevocation(t *testing.T) {
+	h := newHub(directory(t))
+	user, raw := securityUser(t, h, adminRole)
+	a := h.access
+	attempt := loginAttempt{Config: a.data.Config, Epoch: a.loginEpoch, Expires: time.Now().Add(time.Minute)}
+	a.pending["prior"] = attempt
+	other := a.admit(a.data.Config, user.ID, user.Email, user.Name)
+	if !a.current(user) || other == "" {
+		t.Fatal("admission")
+	}
+	if sessionCall(h, "mcp-access", raw, user.ID, a.origin, fields{"Op": "create", "Name": "test", "Scope": "work", "Days": 1}).Code != 200 {
+		t.Fatal("grant")
+	}
+	apiCheck(t, h, "settings", h.admin, accessRequest{Op: "signOutAll", Panel: "users", ID: user.ID, Version: a.data.Version}, 200)
+	if a.current(user) || len(a.pending) != 0 || len(a.data.MCP) != 0 || a.admitLogin(attempt, user.ID, user.Email, user.Name) != "" {
+		t.Fatal("stale authorization")
+	}
+	for _, key := range []string{raw, other} {
+		if sessionCall(h, "workspace", key, user.ID, a.origin, nil).Code != 401 {
+			t.Fatal("residual session")
+		}
+	}
+	if a.admit(a.data.Config, user.ID, user.Email, user.Name) == "" || !a.current(a.data.Users[0].Actor) {
+		t.Fatal("new login denied")
+	}
+	next, err := openAccess(h.dir)
+	if err != nil || next.current(user) {
+		t.Fatal("lost access revision on restart")
+	}
+}
