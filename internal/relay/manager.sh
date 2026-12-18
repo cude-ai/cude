@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.27.0-preview.2
+version=0.27.0-preview.3
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 repo=cude-ai/cude
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -13,6 +13,7 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude verify FILE [--commit SHA]
   cude jobs --hub URL [--op list]  (dashboard key on stdin, requires native Runner)
   cude hub install | update [--source DIR]
+  cude hub rollback
   cude hub start | stop | restart | status | dashboard | version
   cude hub diagnostics [--organization ID]
   cude hub bot [--organization ID] list | set | remove | check | status  (JSON on stdin except list)
@@ -36,8 +37,21 @@ esac
 mkdir -p "$home"
 [[ ! -L "$home" && -O "$home" && "$home" != / && "$home" != "$HOME" ]] || fail "Choose a dedicated private CUDE_HOME."
 work=
-cleanup() { if [[ -n "$work" ]]; then rm -rf -- "$work"; fi; }
+lock=
+cleanup() {
+  if [[ -n "$lock" ]]; then rmdir "$lock" || true; fi
+  if [[ -n "$work" ]]; then rm -rf -- "$work"; fi
+}
+exclusive() {
+  mkdir "$1/.changing" 2>/dev/null || fail "Installation busy. Check for an interrupted operation at $1/.changing."
+  lock=$1/.changing
+}
+save() {
+  printf '%s\n' "$2" > "$work/value" || return 1
+  mv -f "$work/value" "$1"
+}
 trap cleanup EXIT
+trap 'exit 143' TERM
 work=$(mktemp -d "$home/.install.XXXXXXXX")
 github() {
   command -v gh >/dev/null || fail "Install and authenticate GitHub CLI for verified releases or use a reviewed --source checkout."
@@ -86,6 +100,7 @@ case "$op" in help|--help|-h) usage; exit ;; esac
 if [[ "$target" == hub ]]; then
   hub="$home/hub"
   mkdir -p "$hub"
+  [[ ! -L "$hub" && -O "$hub" ]] || fail "Expected an owned Hub directory."
   envfile="$hub/hub.env"
   if [[ ! -f "$envfile" ]]; then
     : > "$envfile"
@@ -111,13 +126,20 @@ if [[ "$target" == hub ]]; then
       case "$1" in list|set|remove|check|status) bot_op=$1 ;; *) fail "Unknown bot command." ;; esac
       [[ "$bot_op" == list || ! -t 0 ]] || fail "Pass a private JSON document through standard input."
       shift ;;
-    start|stop|restart|status|dashboard|version) ;;
+    rollback|start|stop|restart|status|dashboard|version) ;;
     *) fail "Unknown hub command. See cude help." ;;
   esac
   [[ $# == 0 ]] || fail "Unexpected arguments. See cude help."
   docker info >/dev/null 2>&1 || fail "Start Docker and check access to the engine."
   docker compose version >/dev/null || fail "Docker Compose v2 is required."
   current="$hub/current"
+  pending="$hub/pending"
+  case "$op" in
+    install|update|rollback|start|stop|restart) exclusive "$hub" ;;
+  esac
+  case "$op" in
+    install|update|start|restart) [[ ! -e "$pending" ]] || fail "Unfinished upgrade. Check status and run cude hub rollback." ;;
+  esac
   # A stable project name preserves the existing Compose volume across source upgrades.
   project=${COMPOSE_PROJECT_NAME:-cude}
   if [[ -s "$hub/project" ]]; then
@@ -126,10 +148,62 @@ if [[ "$target" == hub ]]; then
     project=$saved
   fi
   compose() {
+    local override="${src%/app}/image.yaml"
+    if [[ -f "$override" ]]; then set -- -f "$override" "$@"; fi
     docker compose --project-name "$project" --project-directory "$src" --env-file "$envfile" -f "$src/compose.yaml" "$@"
   }
+  load_source() {
+    local relative
+    src=$(cat "$1") || return 1
+    relative=${src#"$hub"/}
+    [[ "$src" == "$hub/$relative" && "$relative" =~ ^source\.[a-zA-Z0-9]{8}/app$ &&
+       ! -L "${src%/app}" && ! -L "$src" && -f "$src/compose.yaml" ]] || fail "Invalid managed Hub directory."
+  }
+  compatible() {
+    local installed
+    installed=$(sed -n 's/^version=//p' "$src/internal/relay/manager.sh")
+    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.3 ]] ||
+      fail "Unsupported transition. See the coordinated upgrade and restore guide."
+  }
+  ready() {
+    local expected running
+    expected=$(sed -n 's/^version=//p' "$src/internal/relay/manager.sh") || return 1
+    running=$(compose exec -T hub /cude version) || return 1
+    [[ "$running" == "cude $expected" ]] || return 1
+    compose exec -T hub /cude hub-diagnostics default | grep -Fq '"Ready":true'
+  }
+  recover() {
+    local from=$1
+    load_source "$from" || return 1
+    compatible
+    # Leave newer images and data volumes intact. Never rebuild a rollback target.
+    compose config --quiet && compose up --no-build --detach --wait && ready || return 1
+    save "$current" "$src" || return 1
+    rm -f -- "$from" || return 1
+    echo "Restored $(compose exec -T hub /cude version). Verify all organizations and Runners before resuming work."
+  }
+  if [[ "$op" == rollback ]]; then
+    from="$hub/previous"
+    if [[ -f "$pending" ]]; then from=$pending; fi
+    [[ -s "$from" ]] || fail "No saved Hub version to restore."
+    if [[ "$from" != "$pending" ]]; then
+      load_source "$from"
+      compatible
+      mv "$from" "$pending"
+    fi
+    recover "$pending" || fail "Could not verify the saved Hub. Keep work paused and check the coordinated backup."
+    compose exec -T hub /cude dashboard
+    exit
+  fi
   if [[ $op == install || $op == update ]]; then
     [[ $op != update || -s "$current" ]] || fail "Run cude hub install first."
+    [[ $op != install || ! -e "$current" ]] || fail "Hub already installed. Use cude hub update."
+    previous=
+    if [[ -s "$current" ]]; then
+      load_source "$current"
+      compatible
+      previous=$src
+    fi
     mkdir "$work/src"
     if [[ -n "$source_dir" ]]; then
       (cd "$source_dir" && tar --exclude=.env --exclude='.env.*' --exclude=node_modules --exclude=ui/dist --exclude=ui/preview --exclude=.git -cf - .dockerignore Dockerfile LICENSE PERMISSIONS.md compose.yaml go.mod go.sum package.json package-lock.json cmd internal legal packages ui database assets/brand) | tar -xf - -C "$work/src"
@@ -142,27 +216,29 @@ if [[ "$target" == hub ]]; then
     [[ -f "$work/src/compose.yaml" && -f "$work/src/Dockerfile" && -f "$work/src/LICENSE" ]] || fail "Incomplete hub source."
     grep -Fxq "version=$version" "$work/src/internal/relay/manager.sh" || fail "Use the management CLI matching the requested Hub source."
     chmod 644 "$work/src/database/01-role.sql" "$work/src/database/pg_hba.conf"
-    previous=
-    if [[ -s "$current" ]]; then previous=$(cat "$current"); fi
     src=$(mktemp -d "$hub/source.XXXXXXXX")
     mv "$work/src" "$src/app"
+    # Give each build its own tag so Compose cannot replace the last known good image.
+    printf 'services:\n  hub:\n    image: cude-managed:%s\n    pull_policy: never\n' "${src##*.}" > "$src/image.yaml"
     src="$src/app"
-    if ! compose config --quiet || ! compose up --build --detach --wait; then
-      echo "Hub setup failed. The source pointer has not advanced. Check cude hub status and verify data compatibility before retrying." >&2
-      exit 1
+    compose config --quiet
+    save "$hub/project" "$project"
+    if [[ -n "$previous" ]]; then save "$pending" "$previous"; fi
+    if ! compose up --build --detach --wait || ! ready; then
+      if [[ -n "$previous" ]]; then
+        recover "$pending" || fail "Upgrade and recovery failed. Keep work paused and run cude hub rollback after checking status."
+        fail "Upgrade failed. The previous Hub passed recovery checks."
+      fi
+      fail "Hub setup failed. Check the Compose project before retrying."
     fi
-    printf '%s\n' "$project" > "$work/project"
-    mv "$work/project" "$hub/project"
-    printf '%s\n' "$src" > "$work/current"
-    mv "$work/current" "$current"
-    if [[ -n "$previous" ]]; then printf '%s\n' "$previous" > "$hub/previous"; fi
+    save "$current" "$src"
+    if [[ -n "$previous" ]]; then mv -f "$pending" "$hub/previous"; fi
     echo "Hub ready. Private settings: $envfile"
     compose exec -T hub /cude dashboard
     exit
   fi
   [[ -s "$current" ]] || fail "Run cude hub install first."
-  src=$(cat "$current")
-  [[ "$src" == "$hub"/source.*/app && -f "$src/compose.yaml" ]] || fail "Invalid managed hub directory."
+  load_source "$current"
   case "$op" in
     start) compose up --detach --wait; compose exec -T hub /cude dashboard ;;
     restart) compose up --force-recreate --detach --wait; compose exec -T hub /cude dashboard ;;

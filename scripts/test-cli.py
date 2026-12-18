@@ -66,7 +66,15 @@ with tempfile.TemporaryDirectory() as work:
     docker = bindir / "docker"
     docker.write_text("""#!/bin/sh
 echo "$*" >> "$CUDE_HOME/calls"
-case "$*" in *"up --build"*)
+for arg in "$@"; do
+    if test "$prev" = "--project-directory"; then dir=$arg; fi
+    prev=$arg
+done
+case "$*" in
+  *"exec -T hub /cude version") sed -n 's/^version=/cude /p' "$dir/internal/relay/manager.sh" ;;
+  *"exec -T hub /cude hub-diagnostics default")
+    if test "$TEST_FAIL" = readiness; then echo '{"Ready":false}'; else echo '{"Ready":true}'; fi ;;
+  *"up --build"*)
     if test "$TEST_FAIL" = interrupt; then kill -TERM "$PPID"; exit 143; fi
     test -z "$TEST_FAIL" || exit 1 ;;
 esac
@@ -83,10 +91,28 @@ exit 0
     assert pointer.read_text() == old
     run("hub", "update", "--source", str(root), extra={"TEST_FAIL": "interrupt"}, fail=True)
     assert pointer.read_text() == old and settings.read_text() == "CUDE_PORT=7432\n"
+    pending = home / "hub/pending"
+    assert pending.read_text() == old
+    run("hub", "start", fail=True)
+    run("hub", "rollback")
+    assert not pending.exists() and pointer.read_text() == old
+    run("hub", "update", "--source", str(root), extra={"TEST_FAIL": "readiness"}, fail=True)
+    assert pending.read_text() == old
+    run("hub", "rollback")
     run("hub", "start")
     run("hub", "update", "--source", str(root))
     assert (home / "hub/previous").read_text() == old
     assert old != pointer.read_text() and settings.read_text() == "CUDE_PORT=7432\n"
+    run("hub", "rollback")
+    assert pointer.read_text() == old and not pending.exists()
+    run("hub", "rollback", fail=True)
+    run("hub", "install", "--source", str(root), fail=True)
+    (home / "hub/previous").write_text(str(home / "hub/source.12345678/../../app"))
+    run("hub", "rollback", fail=True)
+    (home / "hub/previous").unlink()
+    (home / "hub/.changing").mkdir()
+    run("hub", "update", "--source", str(root), fail=True)
+    (home / "hub/.changing").rmdir()
     for action in ("start", "status", "restart", "dashboard", "stop"):
         run("hub", action)
     run("hub", "bot", "list")
@@ -107,7 +133,7 @@ exit 0
     assert "exec -T hub /cude bot-control o/" + "1"*24 + "/list" in calls
     assert "exec -T hub /cude bot-control status" in calls
     assert "up --build --detach --wait" in calls and "--project-name cudeclitest" in calls
-    assert "--volumes" not in calls
+    assert "up --no-build --detach --wait" in calls and "--volumes" not in calls
     print("PASS Installer and simulated Compose lifecycle including a failed update")
     subprocess.run(["go", "build", "-trimpath", "-o", str(base/"native"), "./cmd/cude"], cwd=root, check=True)
     binary = (base/"native").read_bytes()
