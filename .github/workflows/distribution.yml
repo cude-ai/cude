@@ -1,0 +1,150 @@
+name: Cude distribution
+on:
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'pull_request' || (github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.27.0-preview.8' && github.event.release.prerelease)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Bind all assets to the selected source
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            test "$GITHUB_REF" = "refs/tags/$tag"
+            git merge-base --is-ancestor HEAD origin/main
+          fi
+          python3 scripts/package-release.py "$tag" "$RUNNER_TEMP/assets"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets/
+          retention-days: 7
+          if-no-files-found: error
+
+  native:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: ubuntu-24.04
+            target: linux-amd64
+          - host: ubuntu-24.04-arm
+            target: linux-arm64
+          - host: macos-15-intel
+            target: darwin-amd64
+          - host: macos-15
+            target: darwin-arm64
+    runs-on: ${{ matrix.host }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - name: Run the packaged CLI and native enrollment
+        env:
+          CUDE_TEST_RELEASE: ${{ runner.temp }}/assets
+          TARGET: ${{ matrix.target }}
+        run: |
+          python3 scripts/test-release.py "$CUDE_TEST_RELEASE" "$GITHUB_SHA" "$TARGET"
+          python3 scripts/test-cli.py
+
+  upgrade:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - name: Exercise the previous release, packaged upgrade and rollback
+        env:
+          CUDE_TEST_RELEASE: ${{ runner.temp }}/assets
+        run: python3 scripts/test-docker.py
+
+  attest:
+    if: github.event_name == 'release' && github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.27.0-preview.8'
+    needs: [native, upgrade]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-assets
+          path: assets
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: assets/*
+          create-storage-record: false
+
+  attach:
+    if: github.event_name == 'release' && github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.27.0-preview.8'
+    needs: attest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-assets
+          path: assets
+      - name: Verify the signer before attaching assets to the published preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=cude-ai/cude
+          test "$(gh api "repos/$repo/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          for file in assets/*; do
+            for attempt in 1 2 3 4; do
+              if gh attestation verify "$file" --repo "$repo" --deny-self-hosted-runners \
+                --signer-workflow "$repo/.github/workflows/distribution.yml" \
+                --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"; then break; fi
+              test "$attempt" -lt 4 || exit 1
+              sleep 10
+            done
+          done
+          gh release upload "$GITHUB_REF_NAME" assets/* --repo "$repo"
+          gh release download "$GITHUB_REF_NAME" --repo "$repo" --dir published
+          diff -qr assets published
+          echo "Verified all published release files against the signed build."
