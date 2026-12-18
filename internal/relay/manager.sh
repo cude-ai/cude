@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 version=0.27.0-preview.8
+upgrade_from=0.26.0-preview.8
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 repo=cude-ai/cude
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -167,7 +168,7 @@ if [[ "$target" == hub ]]; then
   compatible() {
     local installed
     installed=$(sed -n 's/^version=//p' "$src/internal/relay/manager.sh")
-    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.8 ]] ||
+    [[ "$installed" == "$version" || "$installed" == "$upgrade_from" ]] ||
       fail "Unsupported transition. See the coordinated upgrade and restore guide."
   }
   ready() {

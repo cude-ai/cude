@@ -133,6 +133,13 @@ exit 0
     run("hub", "install", "--source", str(root))
     pointer = home / "hub/current"
     old = pointer.read_text()
+    old_manager = Path(old.strip()) / "internal/relay/manager.sh"
+    old_manager.write_text("version=0.25.0-preview.8\n")
+    run("hub", "update", "--source", str(root), fail=True)
+    assert pointer.read_text() == old
+    # Exercise the legacy path without the per-build image override.
+    (old_manager.parents[3] / "image.yaml").unlink()
+    old_manager.write_text("version=0.26.0-preview.8\n")
     settings = home / "hub/hub.env"
     settings.write_text("CUDE_PORT=7432\n")
     run("hub", "update", "--source", str(root), extra={"TEST_FAIL": "yes"}, fail=True)

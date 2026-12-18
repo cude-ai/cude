@@ -35,7 +35,9 @@ def metadata(tag):
     versions = [lock["version"], lock["packages"][""]["version"], lock["packages"]["ui"]["version"],
                 json.loads((ROOT / "ui/package.json").read_text())["version"]]
     manager = ROOT / "internal/relay/manager.sh"
-    if (any(v != version for v in versions) or
+    baseline = "0.26.0-preview.8"
+    if (f'upgrade_from={baseline}' not in manager.read_text().splitlines() or baseline == version or
+            any(v != version for v in versions) or
             f'version={version}' not in manager.read_text().splitlines() or
             f'const version = "{version}"' not in (ROOT / "internal/relay/container.go").read_text().splitlines() or
             f"/cude-ai/cude/{tag}/internal/relay/manager.sh" not in (ROOT / "install.sh").read_text() or
@@ -44,7 +46,7 @@ def metadata(tag):
     if git("status", "--porcelain"):
         raise SystemExit("Use a clean checkout and keep output outside the source tree")
     return {"schema": 1, "version": version, "commit": git("rev-parse", "HEAD"),
-            "storageFormat": 2, "upgradeFrom": ["0.26.0-preview.8"], "targets": list(TARGETS)}
+            "storageFormat": 2, "upgradeFrom": [baseline], "targets": list(TARGETS)}
 
 
 def normalize(entry):
