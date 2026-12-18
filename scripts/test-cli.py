@@ -14,6 +14,9 @@ arch = {"x86_64": "amd64", "arm64": "arm64", "aarch64": "arm64"}[platform.machin
 asset = "cude-" + platform.system().lower() + "-" + arch
 received = threading.Event()
 damage = False
+version = json.loads((root / "package.json").read_text())["version"]
+advertised = version
+duplicate = False
 
 
 class Hub(BaseHTTPRequestHandler):
@@ -27,8 +30,11 @@ class Hub(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == "/downloads/SHA256SUMS":
-            self.send((hashlib.sha256(binary).hexdigest()+"  "+asset+"\n").encode())
+        if self.path == "/downloads/VERSION":
+            self.send((advertised + "\n").encode())
+        elif self.path == "/downloads/SHA256SUMS":
+            line = (hashlib.sha256(binary).hexdigest()+"  "+asset+"\n").encode()
+            self.send(line * (2 if duplicate else 1))
         elif self.path == "/downloads/"+asset:
             self.send(b"bad" if damage else binary)
         else:
@@ -155,11 +161,38 @@ exit 0
     )
     assert invalid_plan.returncode and "Usage: cude runner bundle" in invalid_plan.stderr
     assert not (base / "draft.bundle").exists()
+    run("runner", "rollback", fail=True)
+    advertised = "0.26.0-preview.8"
+    run("runner", "update", fail=True)
+    advertised = version
+    duplicate = True
+    run("runner", "update", fail=True)
+    duplicate = False
     damage = True
     run("runner", "update", fail=True)
     assert (home/"runner/cude").read_bytes() == binary
     damage = False
+    original = binary
+    binary = b"#!/bin/sh\necho cude 0.1.0\n"
+    run("runner", "update", fail=True)
+    assert (home/"runner/cude").read_bytes() == original
+    binary = original
+    runner = home / "runner"
+    flags = (runner / "args").read_bytes()
+    legacy = b"#!/bin/sh\necho cude 0.26.0-preview.8\n"
+    (runner / "cude").write_bytes(legacy)
     run("runner", "update")
+    saved = runner / ("cude." + (runner / "previous").read_text().strip())
+    assert saved.read_bytes() == legacy
+    saved.write_bytes(b"damaged")
+    run("runner", "rollback", fail=True)
+    assert (runner / "cude").read_bytes() == original
+    saved.write_bytes(legacy)
+    run("runner", "rollback")
+    assert run("runner", "version").strip() == "cude 0.26.0-preview.8"
+    assert (runner / "args").read_bytes() == flags and not saved.exists()
+    run("runner", "update")
+    print("PASS Runner compatibility, duplicate checksums, rollback integrity and enrollment settings")
     proc = subprocess.Popen([str(cli), "runner", "start"], cwd=work, env=env, stdin=subprocess.PIPE,
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     try:

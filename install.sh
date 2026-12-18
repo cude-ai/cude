@@ -17,12 +17,12 @@ install_cude_cli() {
   if [[ $# == 2 && $1 == --source ]]; then
     cp "$2/internal/relay/manager.sh" "$stage"
   elif [[ $# == 0 ]]; then
-    curl -fsS --proto '=https' --max-time 60 https://raw.githubusercontent.com/cude-ai/cude/v0.27.0-preview.3/internal/relay/manager.sh -o "$stage"
+    curl -fsS --proto '=https' --max-time 60 https://raw.githubusercontent.com/cude-ai/cude/v0.27.0-preview.4/internal/relay/manager.sh -o "$stage"
   else
     echo "Usage: bash install.sh [--source DIR]" >&2
     return 1
   fi
-  expected=9ed5c4fa00bd55b708f53c968550b7a4e9bd404556631f1971752588f456df30
+  expected=4487c4ddfab27e1499b0f8fdeb5549de465b023a9ff794ef7eb005ec16233614
   if command -v sha256sum >/dev/null; then actual=$(sha256sum "$stage"); else actual=$(shasum -a 256 "$stage"); fi
   if [[ "${actual%% *}" != "$expected" ]]; then
     echo "CLI checksum mismatch. No changes were made to the installed CLI." >&2

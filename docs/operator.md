@@ -1,4 +1,4 @@
-# cude 0.27.0-preview.3 operator guide
+# cude 0.27.0-preview.4 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Follow [Organizations](organizations.md) to create independent workspaces in one Hub.
 
@@ -285,7 +285,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use matching 0.27.0-preview.3 components. Members of the active organization can see its conversations.
+Use matching 0.27.0-preview.4 components. Members of the active organization can see its conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent, the assigned QA Agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.

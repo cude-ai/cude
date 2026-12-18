@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.27.0-preview.3
+version=0.27.0-preview.4
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 repo=cude-ai/cude
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -17,8 +17,8 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude hub start | stop | restart | status | dashboard | version
   cude hub diagnostics [--organization ID]
   cude hub bot [--organization ID] list | set | remove | check | status  (JSON on stdin except list)
-  cude runner install --hub URL [--concurrency N] [--capabilities LIST] [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
-  cude runner update | start [--pair] [--share-executions] | version
+  cude runner install --hub URL [--official] [--concurrency N] [--capabilities LIST] [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
+  cude runner update [--official] | rollback | start [--pair] [--share-executions] | version
   cude runner auth [--data DIR] TOOL
   cude runner diagnostics [--data DIR]
   cude runner executions [--data DIR] [--runner ID] [--project ID] [--task ID] [--limit N]
@@ -162,7 +162,7 @@ if [[ "$target" == hub ]]; then
   compatible() {
     local installed
     installed=$(sed -n 's/^version=//p' "$src/internal/relay/manager.sh")
-    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.3 ]] ||
+    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.4 ]] ||
       fail "Unsupported transition. See the coordinated upgrade and restore guide."
   }
   ready() {
@@ -253,8 +253,36 @@ fi
 
 runner="$home/runner"
 mkdir -p "$runner"
+[[ -O "$runner" && ! -L "$runner" ]] || fail "Expected an owned Runner directory."
 binary="$runner/cude"
+digest() {
+  local sum
+  if command -v sha256sum >/dev/null; then sum=$(sha256sum < "$1"); else sum=$(shasum -a 256 < "$1"); fi
+  printf '%s\n' "${sum%% *}"
+}
+case "$op" in
+  install|update|rollback)
+    exclusive "$runner"
+    [[ ! -L "$binary" && ( ! -e "$binary" || -f "$binary" ) ]] || fail "Invalid managed Runner executable." ;;
+esac
+if [[ $op == rollback ]]; then
+  [[ $# == 0 && -f "$runner/previous" && -x "$binary" && -f "$runner/args" && -s "$runner/hub" ]] || fail "No saved Runner to restore."
+  previous=$(cat "$runner/previous")
+  [[ "$previous" =~ ^[0-9a-f]{64}$ ]] || fail "Invalid saved Runner checksum."
+  backup="$runner/cude.$previous"
+  [[ -f "$backup" && ! -L "$backup" ]] || fail "Missing saved Runner."
+  cp "$backup" "$work/cude"
+  [[ "$(digest "$work/cude")" == "$previous" ]] || fail "Saved Runner checksum mismatch."
+  chmod 700 "$work/cude"
+  "$work/cude" runner version
+  mv -f "$work/cude" "$binary"
+  rm -f -- "$runner/previous" "$backup"
+  echo "Saved Runner restored. Verify the Hub version before restarting."
+  exit
+fi
 if [[ $op == install || $op == update ]]; then
+  official=false
+  if [[ -e "$runner/official" ]]; then official=true; fi
   if [[ $op == install ]]; then
     [[ $# -ge 2 && $1 == --hub ]] || fail "Usage: cude runner install --hub URL [flags]"
     url=${2%/}
@@ -275,26 +303,39 @@ if [[ $op == install || $op == update ]]; then
           if grep -Fqx -- "${2%%=*}" "$work/repositories"; then fail "Specify each repository only once."; fi
           printf '%s\n' "${2%%=*}" >> "$work/repositories"
           printf '%s\0%s\0' "$1" "$2" >> "$work/args"; shift 2 ;;
+        --official) official=true; shift ;;
         --interactive-login|--share-executions) printf '%s\0' "$1" >> "$work/args"; shift ;;
         *) fail "Unexpected runner option. See cude help." ;;
       esac
     done
   else
+    if [[ $# == 1 && $1 == --official ]]; then official=true; shift; fi
     [[ $# == 0 && -s "$runner/hub" && -f "$runner/args" ]] || fail "Run cude runner install --hub URL first."
     url=$(cat "$runner/hub")
   fi
   case "$(uname -s)" in Darwin) os=darwin ;; Linux) os=linux ;; *) fail "Supported platforms are macOS and Linux." ;; esac
   case "$(uname -m)" in arm64|aarch64) arch=arm64 ;; x86_64|amd64) arch=amd64 ;; *) fail "Unsupported machine architecture." ;; esac
   file=cude-$os-$arch
-  curl -fsS --max-time 60 "$url/downloads/SHA256SUMS" -o "$work/sums"
+  curl -fsS --max-time 30 --max-filesize 128 "$url/downloads/VERSION" -o "$work/version"
+  [[ "$(cat "$work/version")" == "$version" ]] || fail "Hub and management CLI versions must match."
+  curl -fsS --max-time 60 --max-filesize 4096 "$url/downloads/SHA256SUMS" -o "$work/sums"
   expected=$(awk -v file="$file" '$2==file {print $1}' "$work/sums")
   [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || fail "A unique runner checksum is required."
-  curl -fsS --max-time 240 "$url/downloads/$file" -o "$work/cude"
-  if command -v sha256sum >/dev/null; then actual=$(sha256sum "$work/cude"); else actual=$(shasum -a 256 "$work/cude"); fi
-  [[ "${actual%% *}" == "$expected" ]] || fail "Runner checksum mismatch. The current runner was preserved."
-  chmod 700 "$work/cude"
-  "$work/cude" runner version
-  mv -f "$work/cude" "$binary"
+  curl -fsS --max-time 240 --max-filesize 134217728 "$url/downloads/$file" -o "$work/$file"
+  [[ "$(digest "$work/$file")" == "$expected" ]] || fail "Runner checksum mismatch. The current runner was preserved."
+  if [[ $official == true ]]; then verify_file "$work/$file" "v$version"; fi
+  chmod 700 "$work/$file"
+  [[ "$("$work/$file" runner version)" == "cude $version" ]] || fail "Unexpected Runner version."
+  if [[ -x "$binary" ]]; then
+    previous=$(digest "$binary")
+    if [[ "$previous" != "$expected" ]]; then
+      cp "$binary" "$work/backup"
+      mv -f "$work/backup" "$runner/cude.$previous"
+      save "$runner/previous" "$previous"
+    fi
+  fi
+  if [[ $official == true ]]; then save "$runner/official" required; fi
+  mv -f "$work/$file" "$binary"
   if [[ $op == install ]]; then
     mv "$work/hub" "$runner/hub"
     mv "$work/args" "$runner/args"

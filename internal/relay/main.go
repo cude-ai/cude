@@ -261,12 +261,12 @@ func Run() error {
 	if len(args) == 3 && args[1] == "bot-control" {
 		return runBotControl(botSocket, args[2], os.Stdin, os.Stdout)
 	}
-	if len(args) > 1 && (managedStart(args) || args[1] == "update" || args[1] == "verify" || args[1] == "agent" || (args[1] == "hub" && len(args) > 2 && !strings.HasPrefix(args[2], "-")) || (args[1] == "runner" && len(args) > 2 && (args[2] == "install" || args[2] == "update"))) {
+	if len(args) > 1 && (managedStart(args) || args[1] == "update" || args[1] == "verify" || args[1] == "agent" || (args[1] == "hub" && len(args) > 2 && !strings.HasPrefix(args[2], "-")) || (args[1] == "runner" && len(args) > 2 && (args[2] == "install" || args[2] == "update" || args[2] == "rollback"))) {
 		return manage(args[1:])
 	}
 	if len(args) > 1 && args[1] == "runner" {
 		if len(args) == 2 || args[2] == "-h" || args[2] == "--help" {
-			fmt.Println("Cude Runner · cude runner install | update | join | start | auth | bundle | executions | diagnostics | version [flags]")
+			fmt.Println("Cude Runner · cude runner install | update | rollback | join | start | auth | bundle | executions | diagnostics | version [flags]")
 			return nil
 		}
 		switch args[2] {
