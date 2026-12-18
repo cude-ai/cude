@@ -20,6 +20,7 @@ import (
 //go:embed records.sql
 var recordDDL string
 
+var incompatibleRecords = errors.New("This preview requires a fresh format 2 database and matching Hub data. Preserve existing volumes and use a separate installation.")
 var recordConflict = errors.New("The runner board does not match the Hub record. Review project history before restoring a backup.")
 var recordUnavailable = errors.New("Project storage unavailable. Check PostgreSQL and the matching Hub backup.")
 var recordInvalid = errors.New("Project import paused. Check for missing boards, duplicate IDs and invalid feature links.")
@@ -36,6 +37,7 @@ type recordHead struct {
 	Project  Project
 }
 type recordChange struct {
+	Job, Worker       string        `json:",omitempty"`
 	CheckKey          string        `json:",omitempty"`
 	Profile           *profileGrant `json:",omitempty"`
 	GitSetting        string        `json:",omitempty"`
@@ -104,12 +106,16 @@ func openRecords(ctx context.Context, h *hub, dsn string) error {
 		return recordUnavailable
 	}
 	if _, err = os.Stat(filepath.Join(h.dir, "records.bound")); os.IsNotExist(err) {
-		if _, err = tx.ExecContext(ctx, "INSERT INTO cude_installation(organization,format) VALUES ($1,1) ON CONFLICT DO NOTHING", s.org); err != nil {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO cude_installation(organization,format) VALUES ($1,2) ON CONFLICT DO NOTHING", s.org); err != nil {
 			return recordUnavailable
 		}
 	}
+	var format int
+	if err := tx.QueryRowContext(ctx, "SELECT format FROM cude_installation").Scan(&format); err == nil && format != 2 {
+		return incompatibleRecords
+	}
 	var org string
-	if tx.QueryRowContext(ctx, "SELECT organization FROM cude_installation WHERE format=1").Scan(&org) != nil || org != s.org || tx.Commit() != nil {
+	if tx.QueryRowContext(ctx, "SELECT organization FROM cude_installation WHERE format=2").Scan(&org) != nil || org != s.org || tx.Commit() != nil {
 		return recordUnavailable
 	}
 	if writePrivate(filepath.Join(h.dir, "records.bound"), data) != nil {
@@ -118,10 +124,16 @@ func openRecords(ctx context.Context, h *hub, dsn string) error {
 	if err = s.restore(ctx, h); err != nil {
 		return err
 	}
+	if err = h.loadSchedule(ctx, s); err != nil {
+		return err
+	}
 	h.records = s
 	return nil
 }
 
+func (s *recordStore) centralID(local string) string { return digest(encoded([]string{s.org, local})) }
+
+// Command permits are machine-scoped even though the project identity is global.
 func (s *recordStore) projectID(machine, local string) string {
 	return digest(encoded([]string{s.org, machine, local}))
 }
@@ -151,7 +163,7 @@ func (s *recordStore) restore(ctx context.Context, h *hub) error {
 		var head recordHead
 		var raw []byte
 		var summary recordSummary
-		if rows.Scan(&machine, &local, &head.ID, &head.Revision, &head.Checksum, &raw) != nil || head.ID != s.projectID(machine, local) || s.read(head, "summary", raw, &summary) != nil || summary.Project.ID != local {
+		if rows.Scan(&machine, &local, &head.ID, &head.Revision, &head.Checksum, &raw) != nil || head.ID != s.centralID(local) || s.read(head, "summary", raw, &summary) != nil || summary.Project.ID != local {
 			return recordUnavailable
 		}
 		m := h.machines[machine]
@@ -177,17 +189,27 @@ func (m *machine) remember(head recordHead) {
 // Store one immutable revision and advance its pointer under the same row lock.
 // An already committed snapshot can be retried after a lost response.
 func (s *recordStore) append(ctx context.Context, machine string, b board, base int64, change recordChange) (recordHead, error) {
-	head := recordHead{ID: s.projectID(machine, b.Project.ID), Project: b.Project, Checksum: digest(encoded(b))}
+	var head recordHead
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return head, recordUnavailable
 	}
 	defer tx.Rollback()
+	head, err = s.appendRevision(ctx, tx, machine, b, base, change, false)
+	if err == nil && tx.Commit() != nil {
+		err = recordUnavailable
+	}
+	return head, err
+}
+
+func (s *recordStore) appendRevision(ctx context.Context, tx *sql.Tx, machine string, b board, base int64, change recordChange, scheduled bool) (recordHead, error) {
+	head := recordHead{ID: s.centralID(b.Project.ID), Project: b.Project, Checksum: digest(encoded(b))}
+	var err error
 	if _, err = tx.ExecContext(ctx, `INSERT INTO cude_projects (organization,project,machine,local_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, s.org, head.ID, machine, b.Project.ID); err != nil {
 		return head, recordUnavailable
 	}
 	var current int64
-	if tx.QueryRowContext(ctx, "SELECT revision FROM cude_projects WHERE organization=$1 AND project=$2 FOR UPDATE", s.org, head.ID).Scan(&current) != nil {
+	if tx.QueryRowContext(ctx, "SELECT revision FROM cude_projects WHERE organization=$1 AND project=$2 AND machine=$3 FOR UPDATE", s.org, head.ID, machine).Scan(&current) != nil {
 		return head, recordUnavailable
 	}
 	if current > 0 {
@@ -215,7 +237,11 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 		if err != nil {
 			return head, err
 		}
-		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) || !old.Board.permitsProfiles(b, change) || !old.Board.permitsChecks(b, change, machine) {
+		checkMachine := machine
+		if scheduled {
+			checkMachine = change.Worker
+		}
+		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) || !old.Board.permitsProfiles(b, change) || !old.Board.permitsChecks(b, change, checkMachine) {
 			return head, recordConflict
 		}
 	}
@@ -225,7 +251,7 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 	if current == 0 && (b.Plan.Branching != "" || b.Plan.MergeAuthority != "") {
 		return head, recordConflict
 	}
-	if change.Operation == "runChecks" || change.Operation == "task" || change.Operation == "scanProfile" {
+	if !scheduled && (change.Operation == "runChecks" || change.Operation == "task" || change.Operation == "scanProfile") {
 		if err := s.finishSlot(ctx, tx, machine, head.ID, &change); err != nil {
 			return head, err
 		}
@@ -235,10 +261,10 @@ func (s *recordStore) append(ctx context.Context, machine string, b board, base 
 	head.Project.Stats = summarizeProject(b.Plan, b.Tasks, time.Now().UTC().Format(time.RFC3339Nano))
 	summary := recordSummary{head.Project, change, eval.Verified, eval.ReadyScopes}
 	raw := s.seal(head, "snapshot", savedRecord{b, eval})
-	if _, err = tx.ExecContext(ctx, `INSERT INTO cude_revisions(organization,project,revision,checksum,summary,snapshot) VALUES($1,$2,$3,$4,$5,$6)`, s.org, head.ID, head.Revision, head.Checksum, s.seal(head, "summary", summary), raw); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO cude_revisions(organization,project,revision,checksum,summary,snapshot,scheduled) VALUES($1,$2,$3,$4,$5,$6,$7)`, s.org, head.ID, head.Revision, head.Checksum, s.seal(head, "summary", summary), raw, scheduled); err != nil {
 		return head, recordUnavailable
 	}
-	if _, err = tx.ExecContext(ctx, "UPDATE cude_projects SET revision=$3 WHERE organization=$1 AND project=$2", s.org, head.ID, head.Revision); err != nil || tx.Commit() != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE cude_projects SET revision=$3 WHERE organization=$1 AND project=$2", s.org, head.ID, head.Revision); err != nil {
 		return head, recordUnavailable
 	}
 	return head, nil
@@ -310,7 +336,7 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 			return versionConflict
 		}
 		p.Change.CheckKey = a.checkoutFingerprint
-		if err := s.reserveSlot(ctx, m.State.ID, id, &p.Change); err != nil {
+		if err := s.reserveSlot(ctx, m.State.ID, s.centralID(a.PlanID), &p.Change); err != nil {
 			return err
 		}
 	}
@@ -330,7 +356,7 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 				return versionConflict
 			}
 			grant.Commit = a.Snapshot.Commit
-			if err := s.reserveSlot(ctx, m.State.ID, id, &p.Change); err != nil {
+			if err := s.reserveSlot(ctx, m.State.ID, s.centralID(a.PlanID), &p.Change); err != nil {
 				return err
 			}
 		}
@@ -340,7 +366,7 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 		if p.Base == 0 || m.State.Current.ID != a.PlanID || a.TaskID == "" {
 			return versionConflict
 		}
-		if err := s.reserveSlot(ctx, m.State.ID, id, &p.Change); err != nil {
+		if err := s.reserveSlot(ctx, m.State.ID, s.centralID(a.PlanID), &p.Change); err != nil {
 			return err
 		}
 	}

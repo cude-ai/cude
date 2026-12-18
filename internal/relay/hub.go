@@ -16,6 +16,7 @@ import (
 )
 
 type machine struct {
+	refreshing      bool
 	readers         map[string]*executionReader
 	heads           map[string]recordHead
 	fetch           string
@@ -31,6 +32,7 @@ type machine struct {
 	stopRef         string
 }
 type hub struct {
+	schedule         *scheduler
 	bots             botStore
 	records          *recordStore
 	access           *accessStore
@@ -77,6 +79,8 @@ func (h *hub) known(hash string) bool {
 }
 
 type response struct {
+	Scheduled      bool            `json:",omitempty"`
+	Refresh        *board          `json:",omitempty"`
 	ReadExecutions []executionRead `json:",omitempty"`
 	Fetch          string          `json:",omitempty"`
 	Jump           string
@@ -147,6 +151,10 @@ func (h *hub) handler() http.Handler {
 			out.Encode(h.tools)
 			return
 		}
+		if r.URL.Path == "/api/work" {
+			h.workHTTP(w, r, decoder, key)
+			return
+		}
 		if r.URL.Path == "/api/execution-report" {
 			if key == "" {
 				w.WriteHeader(401)
@@ -190,9 +198,19 @@ func (h *hub) handler() http.Handler {
 				m = &machine{hash: hash}
 				h.machines[s.ID] = m
 			}
+			var refresh *board
 			if h.records != nil {
 				ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-				fetch, err := h.records.reconcile(ctx, m, s)
+				var err error
+				refresh, err = h.records.catchUp(ctx, m, s)
+				var fetch string
+				if refresh == nil && err == nil {
+					fetch, err = h.records.reconcile(ctx, m, s)
+				}
+				if refresh != nil {
+					m.next = nil
+					m.fetch = ""
+				}
 				cancel()
 				if errors.Is(err, recordUnavailable) {
 					h.mu.Unlock()
@@ -206,6 +224,7 @@ func (h *hub) handler() http.Handler {
 					m.next = nil
 				}
 			}
+			m.refreshing = refresh != nil
 			s.PendingCheck = nil
 			s.RecordPermit = ""
 			s.Transfer = nil
@@ -222,7 +241,7 @@ func (h *hub) handler() http.Handler {
 			if s.Attempt != m.jump {
 				m.jump = ""
 			}
-			reply := response{ReadExecutions: m.executionReads(), Jump: m.jump, Command: m.next, Cancel: m.cancel, StopRef: m.stopRef, Fetch: m.fetch}
+			reply := response{Scheduled: h.schedule != nil, Refresh: refresh, ReadExecutions: m.executionReads(), Jump: m.jump, Command: m.next, Cancel: m.cancel, StopRef: m.stopRef, Fetch: m.fetch}
 			h.mu.Unlock()
 			out.Encode(reply)
 			return
@@ -299,6 +318,8 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		return true
 	}
 	switch r.URL.Path {
+	case "/api/jobs":
+		h.jobsHTTP(w, r, decoder, person, audit)
 	case "/api/records", "/api/metrics":
 		h.history(w, r, decoder)
 	case "/api/settings":
@@ -369,8 +390,9 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		list := []machine{}
 		for _, m := range h.machines {
 			item := *m
+			item.State.Scheduled = h.schedule != nil && m.State.Slots > 0
 			item.Online = time.Since(m.seen) < 12*time.Second
-			item.Pending = m.next != nil || m.cancel || m.fetch != ""
+			item.Pending = m.refreshing || m.next != nil || m.cancel || m.fetch != ""
 			if h.records != nil {
 				item.projectIndex()
 				if m.RecordProblem != "" {
@@ -419,7 +441,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if (a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+		if (a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -427,6 +449,17 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": "Use the PostgreSQL-backed Hub to record approval decisions."})
 			return
+		}
+		if a.Op != "approvePlan" && (a.PlanFiles != nil || a.PlanRevision != 0) {
+			w.WriteHeader(400)
+			return
+		}
+		if a.Op == "approvePlan" {
+			if err := h.preparePlanFiles(r.Context(), &a); err != nil {
+				w.WriteHeader(409)
+				out.Encode(fields{"Error": err.Error()})
+				return
+			}
 		}
 		if !validCLIAction(a) || len(a.Recipient) > 180 || len(a.MessageID) > 64 || (a.Op != "askTask" && (a.Recipient != "" || a.MessageID != "")) {
 			w.WriteHeader(400)
@@ -456,7 +489,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 				out.Encode(map[string]string{"Error": err.Error()})
 				return
 			}
-		} else if a.Op == "saveFeature" || a.Op == "connected" || a.Op == "planTasks" || a.Op == "task" || a.Op == "install" {
+		} else if a.Op == "approvePlan" || a.Op == "saveFeature" || a.Op == "connected" || a.Op == "planTasks" || a.Op == "task" || a.Op == "install" {
 			h.integrations.mu.Lock()
 			defer h.integrations.mu.Unlock()
 			a.Sources = h.integrations.sources()
@@ -465,11 +498,16 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		m := h.machines[a.Machine]
+		if m != nil && h.schedule != nil && h.schedule.gatePending(a, m.State) {
+			w.WriteHeader(409)
+			out.Encode(fields{"Error": "Resolve the latest quality job in Jobs before approving this change."})
+			return
+		}
 		if m == nil || m.State.Version != a.Version || time.Since(m.seen) >= 12*time.Second || m.next != nil || !h.grantCurrent(m.State, &a) {
 			w.WriteHeader(409)
 			return
 		}
-		if m.fetch != "" || m.RecordProblem != "" {
+		if m.refreshing || m.fetch != "" || m.RecordProblem != "" {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": "Wait for project import or resolve the storage warning on this machine."})
 			return
@@ -556,6 +594,18 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			}
 			if h.records != nil && a.Op == "saveFeature" && m.State.SupportsDecisions {
 				a.Choice = "managed"
+			}
+			if h.schedule != nil && m.State.Slots > 0 && queueOperation(a.Op) {
+				if !audit("Scheduling - " + a.Op + " - " + m.State.Name) {
+					return
+				}
+				if err := h.enqueue(r.Context(), m, a, person); err != nil {
+					w.WriteHeader(409)
+					out.Encode(map[string]string{"Error": err.Error()})
+					return
+				}
+				out.Encode(true)
+				return
 			}
 			if err := h.catalog.prepare(m.State, &a); err != nil {
 				w.WriteHeader(409)

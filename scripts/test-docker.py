@@ -254,14 +254,16 @@ def check_parallel(first_id, second_id):
                          PlanID=state["Current"]["ID"], CatalogVersion=catalog["Version"]))
     for job in jobs:
         assert api("action", **job)
-    wait_for(lambda ms: all(m["State"]["Busy"] for m in ms))
+    wait_for(lambda ms: sum(job["Status"] == "running" and job["Kind"] == "task"
+                            for job in api("jobs")["Jobs"]) == 2)
     try:
         api("action", **jobs[0])
     except urllib.error.HTTPError as err:
         assert err.code == 409
     else:
-        raise AssertionError("A busy slot accepted a second task")
-    machines = wait_for(lambda ms: all(not m["Pending"] and not m["State"]["Busy"] for m in ms))
+        raise AssertionError("Duplicate job admitted while the same task was running")
+    machines = wait_for(lambda ms: all(not m["Pending"] and not m["State"]["Busy"]
+                                      and m["State"]["Tasks"][-1]["Status"] == "review" for m in ms))
     for job in jobs:
         m = next(m for m in machines if m["State"]["ID"] == job["Machine"])
         assert not m.get("RecordProblem") and not m["State"]["Error"]
@@ -280,7 +282,7 @@ def check_parallel(first_id, second_id):
         else:
             assert not refs
     print("PASS project reference pinned only on the selected task")
-    print("PASS simultaneous isolated tasks, one slot per Runner and durable completion times")
+    print("PASS Hub dispatch, duplicate rejection, simultaneous isolated tasks and durable completion times")
     return catalog
 
 

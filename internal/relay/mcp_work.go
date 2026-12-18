@@ -90,6 +90,9 @@ func (t mcpTools) submit(ctx context.Context, a Action) (any, error) {
 	if _, err := t.dispatch(ctx, "action", a); err != nil {
 		return nil, err
 	}
+	if t.h.schedule != nil && s.Slots > 0 && queueOperation(a.Op) {
+		return fields{"queued": true, "project": a.PlanID, "next": "Read cude_jobs for scheduling, attempts and completion."}, nil
+	}
 	return fields{"accepted": true, "machine": a.Machine, "project": a.PlanID, "submittedVersion": a.Version, "next": "Poll cude_machines for a newer version and check failed, then read the result. Acceptance does not mean completion."}, nil
 }
 

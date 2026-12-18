@@ -71,12 +71,18 @@ export function attach(s: State, c: AgentCatalog): State {
     const id = Team?.Members[key] || defaultAgent({ ...s, Assigned }, key)
     const b = Assigned.find((b) => b.AgentID === id)
     if (b) Bindings[key] = b
+    else if (s.Scheduled) {
+      const Spec = c.Agents.find((a) => a.ID === id)
+      if (Spec)
+        Bindings[key] = { Spec, AgentID: id, Machine: "", MachineName: "Automatic", Profiles: [] }
+    }
   }
   return { ...s, Assigned, Bindings, Team }
 }
 export const needsChoice = (s: State, key: string) => !s.Bindings?.[key] && !!s.Assigned?.length
 export const ready = (s: State, role: string) => {
   const b = s.Bindings?.[role]
+  if (s.Scheduled && b) return true
   return !!(s.SupportsAgents && b?.Profiles.length && b.Profiles.every((m) => eligible(s, m)))
 }
 export function pendingSteps(

@@ -51,11 +51,11 @@ func TestPostgresIndependentSlots(t *testing.T) {
 	ctx := t.Context()
 	lease := func(m *machine) recordPermit {
 		t.Helper()
-		a := Action{Op: "task", PlanID: "first", TaskID: "two"}
+		a := Action{Op: "task", PlanID: m.State.Current.ID, TaskID: "two"}
 		if err := s.authorize(ctx, m, &a, localAdmin); err != nil {
 			t.Fatal(err)
 		}
-		p, ok := s.permission(m.heads["first"].ID, a.RecordPermit)
+		p, ok := s.permission(s.projectID(m.State.ID, m.State.Current.ID), a.RecordPermit)
 		if !ok || p.Change.Generation < 1 || p.Change.StartedAt == nil {
 			t.Fatal("lease")
 		}
@@ -63,6 +63,9 @@ func TestPostgresIndependentSlots(t *testing.T) {
 	}
 	create := func(name string) (*machine, board) {
 		st := historyFixture(name)
+		st.Current.ID = name
+		st.Projects[0].ID = name
+		st.Plan.ID = name
 		st.Tasks = append(st.Tasks, Task{ID: "two", Status: "backlog", Title: "Check"})
 		b := canonicalBoard(board{Tasks: st.Tasks, Plan: st.Plan}, st.Current)
 		m := &machine{State: st}
@@ -101,7 +104,7 @@ func TestPostgresIndependentSlots(t *testing.T) {
 		t.Fatal("late overwrite")
 	}
 	for _, m := range []*machine{a, b} {
-		head := m.heads["first"]
+		head := m.heads[m.State.Current.ID]
 		head.Revision = 2
 		snap, err := s.snapshotFrom(ctx, s.db, head)
 		if err != nil || snap.Board.Tasks[1].Code != m.State.ID {
@@ -112,7 +115,7 @@ func TestPostgresIndependentSlots(t *testing.T) {
 			t.Fatal("missing durable interval", err)
 		}
 	}
-	a.heads["first"] = recordHead{ID: a.heads["first"].ID, Revision: 2}
+	a.heads[a.State.Current.ID] = recordHead{ID: a.heads[a.State.Current.ID].ID, Revision: 2}
 	expired := lease(a)
 	if _, err := s.db.ExecContext(ctx, "UPDATE cude_slots SET expires_at=clock_timestamp() WHERE machine=$1", a.State.ID); err != nil {
 		t.Fatal(err)

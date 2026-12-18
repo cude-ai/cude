@@ -16,6 +16,8 @@ import (
 
 // All provider targets come from the local operator. Panel actions never carry paths, hosts or arguments.
 type options struct {
+	Concurrency                                         int
+	Capabilities                                        string
 	ShareExecutions                                     bool
 	WorktreeRepos                                       map[string]string
 	Interactive                                         bool

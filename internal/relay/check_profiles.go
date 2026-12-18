@@ -160,7 +160,10 @@ func (h *hub) prepareProfile(parent context.Context, a *Action) error {
 	}
 	s := m.State
 	probe := *a
-	err := h.catalog.prepare(s, &probe)
+	err := s.validateProfile(*a)
+	if h.schedule == nil || s.Slots == 0 || a.Op == "saveProfile" {
+		err = h.catalog.prepare(s, &probe)
+	}
 	h.mu.Unlock()
 	if err != nil {
 		return err

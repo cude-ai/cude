@@ -2,6 +2,10 @@
 
 The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
 
+## 0.22.0-preview.8 breaks storage compatibility
+
+Use a separate fresh installation, including new Hub, PostgreSQL and Runner data directories. There is no automatic conversion from format 1. An existing database is refused. Preserve previous volumes, keys and binaries together for rollback. The historical upgrade instructions below only apply to their named versions. See [Hub scheduling](scheduling.md).
+
 ## Fresh installation
 
 Install the [management CLI](../README.md#install-the-cude-cli) and run `cude hub install`. Compose uses project `cude` and a separate `hub-data` volume by default. Docker publishes the hub on loopback port 7411. Set `CUDE_PORT` if that port is in use. The management CLI stores settings in `~/.local/share/cude`. The native runner uses `~/.cude` for its private data by default. A fresh installation does not import other installations.

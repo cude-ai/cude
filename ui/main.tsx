@@ -9,6 +9,7 @@ import {
   type Entry,
   type UpdateAccess,
 } from "./access-data"
+import { Jobs, jobPage, type JobPage } from "./jobs"
 import { Workflows } from "./workflows"
 import { defaultAgent } from "./agent-data"
 import type { WorkflowChange, WorkflowPage } from "./types"
@@ -128,6 +129,7 @@ type ProjectSection =
   | "resources"
   | "team"
 type Route = {
+  jobs?: JobPage
   flows?: WorkflowPage
   repository?: string
   detail?: string
@@ -156,6 +158,7 @@ function readRoute(): Route {
       "agents",
       "machines",
       "activities",
+      "jobs",
       "integrations",
       "settings",
       "setup",
@@ -165,6 +168,8 @@ function readRoute(): Route {
     ].includes(page)
   )
     page = "projects"
+  if (page === "jobs")
+    return { page, id: "", jobs: jobPage(q.get("panel")), detail: q.get("detail") || undefined }
   if (page === "settings") {
     const panel = q.get("panel")
     return {
@@ -287,6 +292,7 @@ function remember(route: Route, replace = false) {
   if (route.feature) query.set("feature", route.feature)
   if (route.task) query.set("task", route.task)
   query.set("page", route.page)
+  if (route.page === "jobs") query.set("panel", route.jobs || "overview")
   if (route.page === "settings") query.set("panel", route.settings || "sso")
   if (route.page === "projects" && route.archived) query.set("panel", "archived")
   if (route.page === "workflows") query.set("panel", route.flows || "library")
@@ -956,6 +962,7 @@ function App() {
     (page === "projects" ||
       page === "settings" ||
       page === "agents" ||
+      page === "jobs" ||
       page === "workflows" ||
       page === "integrations" ||
       (!unavailable &&
@@ -976,6 +983,7 @@ function App() {
     route.archived,
     route.section,
     route.flows,
+    route.jobs,
     integration,
     chosen,
   ])
@@ -1108,6 +1116,20 @@ function App() {
             </FeatureLayout>
           ) : page === "machines" ? (
             <MachineDirectory {...rootProps} catalog={catalog} pair={() => pair(true)} />
+          ) : page === "jobs" ? (
+            <Jobs
+              panel={route.jobs || "overview"}
+              selected={route.detail}
+              admin={viewer?.Role === "Admin"}
+              request={request}
+              machines={list}
+              catalog={catalog}
+              navigate={(jobs, detail) => {
+                const target: Route = { page: "jobs", id: "", jobs, detail }
+                setRoute(target)
+                remember(target)
+              }}
+            />
           ) : page === "activities" ? (
             <Activities {...rootProps} />
           ) : page === "integrations" ? (
