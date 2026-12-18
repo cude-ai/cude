@@ -1,4 +1,5 @@
 import { organizationPath } from "./route-params"
+import { Operations } from "./operations"
 import { AuditIntegrity } from "./audit-integrity"
 import { MCPAccess, type MCPProps } from "./mcp-access"
 import { useState, useEffect, type ReactNode } from "react"
@@ -811,7 +812,9 @@ export function Settings({
         />
       }
     >
-      {panel === "audit" && person.Role === "Admin" ? (
+      {panel === "operations" && person.Role === "Admin" ? (
+        <Operations request={request} locked={locked} />
+      ) : panel === "audit" && person.Role === "Admin" ? (
         <AuditIntegrity request={request} locked={locked} />
       ) : panel === "mcp" ? (
         <MCPAccess key={person.ID + person.Role} {...{ request, state, person, locked }} />
