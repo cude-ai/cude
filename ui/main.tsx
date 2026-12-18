@@ -99,6 +99,7 @@ async function request<T>(path: string, data: unknown = {}, signal?: AbortSignal
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      "X-Cude-Organization": organizationPath.slice(3) || "default",
       ...(key
         ? { Authorization: "Bearer " + key }
         : { "X-Cude-Request": "workspace", "X-Cude-User": viewerID }),

@@ -89,7 +89,7 @@ func (b *integrationStore) aead(create bool) (cipher.AEAD, error) {
 	return privateCipher(filepath.Join(b.dir, "integrations.key"), create)
 }
 func privateCipher(path string, create bool) (cipher.AEAD, error) {
-	raw, e := os.ReadFile(path)
+	raw, e := readProtected(path)
 	if create && os.IsNotExist(e) {
 		raw = make([]byte, 32)
 		rand.Read(raw)
@@ -107,7 +107,7 @@ func privateCipher(path string, create bool) (cipher.AEAD, error) {
 func loadIntegrations(dir string) (*integrationStore, error) {
 	b := &integrationStore{dir: dir, settings: map[string]providerConfig{}, client: &http.Client{Timeout: 7 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, pending: map[string]oauthRequest{}, data: book{Version: 1, Connections: map[string]connection{}}}
 	b.configure("http://127.0.0.1:7341")
-	raw, e := os.ReadFile(filepath.Join(dir, "integrations.bin"))
+	raw, e := readProtected(filepath.Join(dir, "integrations.bin"))
 	if os.IsNotExist(e) {
 		return b, nil
 	}

@@ -65,7 +65,7 @@ type accessStore struct {
 
 func openAccess(dir string) (*accessStore, error) {
 	a := &accessStore{dir: dir, origin: "http://127.0.0.1:7341", sessions: make(map[string]browserSession), pending: make(map[string]loginAttempt), data: accessFile{Version: 1}, client: &http.Client{Timeout: 7 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	raw, err := os.ReadFile(filepath.Join(dir, "identity.bin"))
+	raw, err := readProtected(filepath.Join(dir, "identity.bin"))
 	aead, e := privateCipher(filepath.Join(dir, "identity.key"), os.IsNotExist(err))
 	if e != nil {
 		return nil, accessFailure
@@ -149,7 +149,7 @@ func (a *accessStore) recent() []Event {
 	return a.data.Events[:min(100, len(a.data.Events))]
 }
 func (a *accessStore) actor(r *http.Request) (Actor, bool) {
-	cookie, err := r.Cookie(a.sessionName())
+	cookie, err := singleCookie(r, a.sessionName())
 	if err != nil || r.Header.Get("X-Cude-Request") != "workspace" || r.Header.Get("Origin") != a.origin {
 		return Actor{}, false
 	}

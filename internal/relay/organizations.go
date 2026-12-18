@@ -85,7 +85,7 @@ func (d *organizationDirectory) read(ctx context.Context) ([]organization, error
 	var items []organization
 	file := filepath.Join(h.dir, "organizations.bin")
 	if h.records == nil {
-		b, err := os.ReadFile(file)
+		b, err := readProtected(file)
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
@@ -185,7 +185,7 @@ func (d *organizationDirectory) open(ctx context.Context, o organization, create
 			return nil, err
 		}
 	} else {
-		b, err := os.ReadFile(marker)
+		b, err := readProtected(marker)
 		if err != nil {
 			return nil, err
 		}

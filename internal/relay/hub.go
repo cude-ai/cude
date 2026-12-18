@@ -135,6 +135,10 @@ func (h *hub) organizationHandler() http.Handler {
 			static.ServeHTTP(w, r)
 			return
 		}
+		if !h.requestScope(r) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		auth := r.Header.Get("Authorization")
 		if r.Method != "POST" || (auth != "" && !strings.HasPrefix(auth, "Bearer ")) {
 			w.WriteHeader(401)
