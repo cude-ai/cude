@@ -108,6 +108,7 @@ export function TeamEditor({ s, locked, go, version, save }: TeamProps) {
                       (r) =>
                         r.usable ||
                         r.role === "Product Owner" ||
+                        r.role === "Feature Architect" ||
                         r.role === "QA Agent" ||
                         r.role === "Independent Reviewer",
                     )
@@ -171,6 +172,7 @@ export function TeamEditor({ s, locked, go, version, save }: TeamProps) {
                       <h3 className="text-sm">{stepName(s, role)}</h3>
                       <p className="mt-0.5 text-xs">
                         {role === "Product Owner" ||
+                        role === "Feature Architect" ||
                         role === "QA Agent" ||
                         role === "Independent Reviewer"
                           ? "Optional"

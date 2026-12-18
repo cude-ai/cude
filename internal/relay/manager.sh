@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.22.0-preview.9
+version=0.23.0-preview.1
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }

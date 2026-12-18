@@ -19,6 +19,7 @@ type jobOffer struct {
 	Environment         projectRule
 }
 type workReport struct {
+	Proposal                                       *Proposal `json:",omitempty"`
 	ID, Lease, Stage, Outcome, Execution, Provider string
 	Task                                           *Task
 	Turn                                           *TaskTurn
@@ -262,8 +263,17 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 		v.Task.Conversation = t.Conversation
 		v.Task.EarlierTurns = t.EarlierTurns
 		*t = *v.Task
+		if t.Status == "review" && t.Brief != nil && t.Check != nil && t.Check.Status == "fail" {
+			t.Status = "blocked"
+			t.Decision = "Local verification failed: " + t.Check.Label
+		}
 		if t.Status == "blocked" {
-			status, msg = "failed", "Review requires changes"
+			var retry bool
+			retry, msg = j.revise(t, q.policy.Projects[j.Project])
+			if retry {
+				return false, q.save(ctx, j)
+			}
+			status = "failed"
 		} else {
 			msg = "Draft ready for human review"
 		}
@@ -278,6 +288,19 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 			t.Conversation = t.Conversation[1:]
 		}
 	case "planTasks":
+		if j.Feature != "" {
+			f := next.Plan.feature(j.Feature)
+			p := v.Proposal
+			if p == nil || p.ID != p.fingerprint() || !p.valid(next.Plan, next.Tasks, f) || len(attempt.Agents) != 2 || p.Owner != j.Roles["Product Owner"] || p.Architect != j.Roles[designRole] {
+				return invalid()
+			}
+			f.Proposal = p
+			msg = "Plan ready for administrator review"
+			if p.Question != "" {
+				msg = "Planning needs a human decision"
+			}
+			break
+		}
 		if len(v.Ideas) == 0 || len(v.Ideas) > 4 {
 			return invalid()
 		}
@@ -351,11 +374,41 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 func validPriority(p string) bool { return p == "P1" || p == "P2" || p == "P3" }
 func validateDraft(s State, j dispatchJob, t *Task, checkpoint bool) error {
 	orig := jobTask(s.Tasks, j.Task)
-	if orig == nil || t == nil || t.ID != orig.ID || t.Title != orig.Title || t.Criteria != orig.Criteria || t.Priority != orig.Priority || t.Output != orig.Output || t.File != orig.File || t.Order != orig.Order || t.ApprovedRevision != "" || !slices.Equal(t.DependsOn, orig.DependsOn) || len(t.Code) > 128<<10 {
+	if orig == nil || t == nil || encoded(orig.Brief) != encoded(t.Brief) || t.ID != orig.ID || t.Title != orig.Title || t.Criteria != orig.Criteria || t.Priority != orig.Priority || t.Output != orig.Output || t.File != orig.File || t.Order != orig.Order || t.ApprovedRevision != "" || !slices.Equal(t.DependsOn, orig.DependsOn) || len(t.Code) > 128<<10 {
 		return invalidDraft
 	}
 	_, pins := s.Plan.contextFor(t.ID)
 	steps := s.Plan.taskSteps(*t)
+	if t.Escalated && (t.Brief == nil || t.Status != "blocked") {
+		return invalidDraft
+	}
+	if t.Brief != nil {
+		if t.Status == "blocked" && (len(t.Results) == 0 || t.Decision != t.Results[len(t.Results)-1].Text) {
+			return invalidDraft
+		}
+		if orig.Status == "waiting" && len(t.Results) < len(orig.Results) || len(t.Decision) > 3200 || len(t.Results) > len(steps) || len(t.Results) == 0 && !checkpoint {
+			return invalidDraft
+		}
+		for i, r := range t.Results {
+			if r.Role != s.Plan.step(steps[i]).Name || !flowKey.MatchString(r.AgentID) || !planText(r.Text, 3200) {
+				return invalidDraft
+			}
+			if orig.Status == "waiting" && i < len(orig.Results) {
+				if r != orig.Results[i] {
+					return invalidDraft
+				}
+			} else if j.Roles[steps[i]] != r.AgentID {
+				return invalidDraft
+			}
+		}
+		if t.Status == "review" {
+			completed := *t
+			completed.Status = "waiting"
+			if !reviewersSeparate(s.Plan, completed, nil) {
+				return invalidDraft
+			}
+		}
+	}
 	if !sameInputs(pins, t.Inputs) || len(t.Results) > len(steps) || len(steps) == 0 {
 		return invalidDraft
 	}

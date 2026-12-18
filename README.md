@@ -4,9 +4,13 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.22.0-preview.9 • Developer preview**
+**Self-hosted agent workspace • 0.23.0-preview.1 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
+
+## Feature planning
+
+Open **Features → Draft plan** to ask the Product Owner and Architect for a proposal. An administrator reviews the scope before development starts. Planned tasks get technical review and a Product Owner recommendation. Autonomous projects can opt into up to three additional revisions per job. Each planned code task must be linked to a verified final request in its own repository. See [Feature planning and review](docs/feature-planning.md).
 
 ## Organizations
 
@@ -14,7 +18,7 @@ The CLI setup owner can create organizations from the Hub header. Configure Runn
 
 ## Hub scheduling
 
-**Upgrading from 0.22.0-preview.8** keeps the existing organization and its data. Back up the Hub and database volumes together before updating. Earlier storage formats require a fresh installation. See [upgrade notes](docs/upgrade.md). Start a matching Runner with `cude runner start --concurrency 4`. Configure models and shared capacity under **Jobs → Scheduling settings**. Approve a feature development plan to enqueue independent work. See the [scheduling guide](docs/scheduling.md) for automatic checkout, setup commands, recovery and human approval boundaries.
+**Upgrading from 0.22.0-preview.8 or preview.9** keeps the existing organization and its data. Back up the Hub and database volumes together before updating. Earlier storage formats require a fresh installation. See [upgrade notes](docs/upgrade.md). Start a matching Runner with `cude runner start --concurrency 4`. Configure models and shared capacity under **Jobs → Scheduling settings**. Approve a feature development plan to enqueue independent work. See the [scheduling guide](docs/scheduling.md) for automatic checkout, setup commands, recovery and human approval boundaries.
 
 ## Repository check profiles
 
@@ -181,7 +185,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.22.0-preview.9 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.23.0-preview.1 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 

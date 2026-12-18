@@ -308,6 +308,7 @@ export function fixture(): Machine {
       SupportsWorkspaces: true,
       SupportsProfiles: true,
       SupportsChecks: true,
+      SupportsPlanning: true,
       Quality: structuredClone(sampleGates),
       SupportsKnowledge: true,
       SupportsDecisions: true,
@@ -515,6 +516,79 @@ export function simulate(
   }
   if (s.Plan && a.Op === "verification") {
     s.Plan.Verification = a.Choice as import("./types").VerificationMode
+    s.Version++
+    return m
+  }
+  if (s.Plan && a.FeatureID && ["planTasks", "decidePlan"].includes(a.Op)) {
+    const f = s.Plan.Features?.find((x) => x.ID === a.FeatureID)
+    if (!f) return machine
+    if (a.Op === "planTasks") {
+      f.Proposal = {
+        ID: "demo-proposal-" + s.Version,
+        Owner: "product-owner",
+        Architect: "architect",
+        Rounds: 1,
+        Outcome:
+          "Readers can identify each validation error and use a working request to resolve it.",
+        Design:
+          "Keep examples next to the API contract. Verify the published samples against the validation rules.",
+        Question: "",
+        Items: [
+          {
+            Title: "Describe validation errors",
+            Criteria: "Each error has a cause and a fix.",
+            Priority: "P1",
+            Approach: "Map each error code to the field that triggered it.",
+            Output: "document",
+            Repository: "",
+            After: [],
+          },
+          {
+            Title: "Check request examples",
+            Criteria: "Every example produces its documented result.",
+            Priority: "P2",
+            Approach: "Record results for valid and invalid requests.",
+            Output: "report",
+            Repository: "",
+            After: [1],
+          },
+        ],
+      }
+    } else if (f.Proposal && f.Proposal.ID === a.Manifest) {
+      if (a.Choice === "adopt") {
+        const ids: string[] = []
+        const p = f.Proposal
+        for (const item of p.Items || []) {
+          const id = "planned-" + (s.Tasks.length + 1)
+          s.Tasks.push({
+            ID: id,
+            Brief: {
+              Plan: p.ID,
+              Feature: f.ID,
+              Outcome: p.Outcome,
+              Design: p.Design,
+              Approach: item.Approach,
+              Repository: item.Repository,
+            },
+            Title: item.Title,
+            Priority: item.Priority,
+            Criteria: item.Criteria,
+            Output: item.Output,
+            DependsOn: item.After?.map((n) => ids[n - 1]),
+            Status: "backlog",
+            Results: [],
+            Decision: "",
+            Code: "",
+            File: "",
+            Engine: "",
+          })
+          ids.push(id)
+        }
+        f.TaskIDs = [...(f.TaskIDs || []), ...ids]
+        f.Revision++
+      }
+      delete f.Proposal
+    }
     s.Version++
     return m
   }

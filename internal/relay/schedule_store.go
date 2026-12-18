@@ -29,6 +29,7 @@ type runnerRule struct {
 	Drain            bool
 }
 type projectRule struct {
+	ReworkLimit             int `json:",omitempty"`
 	Mode, Selection, Target string
 	Requires                []string
 	Setup, Cleanup          string
@@ -73,6 +74,7 @@ type dispatchAttempt struct {
 	Start, End                      time.Time
 }
 type jobSummary struct {
+	Reworks, ReworkLimit                                                                   int `json:",omitempty"`
 	ID, Project, ProjectName, Feature, Title, Task, Kind, Priority, Status, Reason, Runner string
 	Version                                                                                int64
 	PlanVersion                                                                            uint64
@@ -82,6 +84,7 @@ type jobSummary struct {
 }
 type dispatchJob struct {
 	jobSummary
+	Roles                        map[string]string `json:",omitempty"`
 	Action                       Action
 	Actor                        Actor
 	Scope, Binding, Lease, Stage string
@@ -299,6 +302,14 @@ func jobScope(b board, a Action) string {
 		}
 		parts = append(parts, q.key)
 	case "planTasks":
+		if a.FeatureID != "" {
+			f := p.feature(a.FeatureID)
+			if f == nil || f.Confirmed || f.Review != nil || f.Decision != nil {
+				return ""
+			}
+			parts = append(parts, planBasis(p, b.Tasks, f), f.Proposal, a.Text)
+			break
+		}
 		parts = append(parts, b.Ideas)
 		for _, t := range b.Tasks {
 			parts = append(parts, t.Title)
@@ -311,6 +322,9 @@ func jobScope(b board, a Action) string {
 		if a.Op == "askTask" {
 			parts = append(parts, t)
 			break
+		}
+		if t.Brief != nil {
+			parts = append(parts, t.Brief, t.Priority, t.Escalated)
 		}
 		_, refs := p.contextFor(t.ID)
 		parts = append(parts, t.ID, t.Title, t.Criteria, t.Output, t.Status, t.Decision, t.DependsOn, t.Code, refs)
@@ -356,7 +370,15 @@ func (h *hub) enqueue(ctx context.Context, m *machine, a Action, actor Actor) er
 			return e
 		}
 	}
-	if a.Op == "planTasks" && (len(s.Ideas) > 0 || len(strings.TrimSpace(a.Text)) < 3 || len(a.Text) > 1500) {
+	if a.Op == "planTasks" && a.FeatureID != "" {
+		f := b.Plan.feature(a.FeatureID)
+		if f == nil || f.Proposal != nil && (actor.Role != adminRole || !planText(a.Text, 1200)) || f.Confirmed || f.Review != nil || f.Decision != nil || len(b.Tasks) >= 30 || a.TaskID != "" || len(a.Text) > 1200 || !s.SupportsPlanning {
+			return invalidProposal
+		}
+		a.Sources = slices.DeleteFunc(slices.Clone(a.Sources), func(src Source) bool {
+			return !repositoryID.MatchString(src.Key) || !slices.Contains(b.Plan.ResourceKeys, src.Key)
+		})
+	} else if a.Op == "planTasks" && (len(s.Ideas) > 0 || len(strings.TrimSpace(a.Text)) < 3 || len(a.Text) > 1500) {
 		return versionConflict
 	}
 	if a.Op != "approvePlan" {
@@ -367,7 +389,7 @@ func (h *hub) enqueue(ctx context.Context, m *machine, a Action, actor Actor) er
 	actions := []Action{a}
 	if a.Op == "approvePlan" {
 		f := s.Plan.feature(a.FeatureID)
-		if f == nil || f.Confirmed || f.Revision != a.PlanRevision || actor.Role != adminRole || len(f.TaskIDs) == 0 {
+		if f == nil || f.Confirmed || f.Revision != a.PlanRevision || f.Proposal != nil || actor.Role != adminRole || len(f.TaskIDs) == 0 {
 			return versionConflict
 		}
 		actions = nil
@@ -396,11 +418,29 @@ func (h *hub) enqueue(ctx context.Context, m *machine, a Action, actor Actor) er
 			return versionConflict
 		}
 		j.set("queued", "Ready for assignment")
+		if act.Op == "planTasks" && act.FeatureID != "" {
+			f := b.Plan.feature(act.FeatureID)
+			j.Title = "Plan · " + f.Title
+			j.PlanVersion = f.Revision
+			j.Priority = f.Priority
+		}
 		if t := jobTask(b.Tasks, j.Task); t != nil {
 			j.Title = t.Title
 			j.Priority = t.Priority
 			j.Dependencies = t.DependsOn
 			if j.Kind == "task" {
+				if t.Brief != nil {
+					if t.Escalated {
+						return needsAnswer
+					}
+					rule := q.policy.Projects[a.PlanID]
+					if rule.Mode == "autonomous" {
+						j.ReworkLimit = rule.ReworkLimit
+					}
+					if act.Checkout != nil && t.Brief.Repository != "" && act.Checkout.Repository != t.Brief.Repository {
+						return invalidCheckout
+					}
+				}
 				if t.Output == "" && act.Checkout == nil {
 					j.Binding = "module"
 				}
@@ -434,7 +474,7 @@ func (h *hub) enqueue(ctx context.Context, m *machine, a Action, actor Actor) er
 			if old.Project != j.Project || old.Kind != j.Kind || old.Task != j.Task || old.terminal() {
 				continue
 			}
-			if old.Kind == "runChecks" && old.Feature != j.Feature {
+			if (old.Kind == "runChecks" || old.Kind == "planTasks") && old.Feature != j.Feature {
 				continue
 			}
 			if old.Kind == "scanProfile" && old.Action.Profile.Repository != act.Profile.Repository {

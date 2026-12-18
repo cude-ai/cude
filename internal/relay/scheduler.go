@@ -153,6 +153,10 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 	for id, m := range h.machines {
 		rr := p.Runners[id]
 		w := m.State
+		if (j.Kind == "planTasks" && j.Feature != "" || j.Kind == "task" && jobTask(s.Tasks, j.Task) != nil && jobTask(s.Tasks, j.Task).Brief != nil) && !w.SupportsPlanning {
+			reason = "Waiting for a 0.23 Runner"
+			continue
+		}
 		if j.Avoid[id].After(now) || rr.Drain || w.Slots < 1 || w.Slots > 64 || now.Sub(m.seen) > 12*time.Second || m.RecordProblem != "" || m.fetch != "" || len(rr.Projects) > 0 && !slices.Contains(rr.Projects, j.Project) || !runnerMatches(id, rr, pr.Selection, pr.Target) || !enough(w.Capabilities, pr.Requires) {
 			continue
 		}
@@ -180,8 +184,20 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 		good := true
 		for _, role := range roles {
 			agent := team.Members[role]
+			if role == outcomeRole {
+				agent = team.Members["Product Owner"]
+			}
+			if role == technicalRole {
+				agent = team.Members[reviewRole]
+			}
 			if agent == "" {
 				switch role {
+				case designRole:
+					agent = "architect"
+				case outcomeRole:
+					agent = "product-owner"
+				case technicalRole:
+					agent = "reviewer"
 				case qaRole:
 					agent = "qa-agent"
 				case reviewRole:
@@ -260,6 +276,16 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 		if !good {
 			continue
 		}
+		if j.Kind == "planTasks" && j.Feature != "" && len(candidate.agents) != 2 {
+			reason = "Choose distinct Product Owner and Architect agents"
+			continue
+		}
+		if j.Kind == "task" {
+			if t := jobTask(s.Tasks, j.Task); t != nil && t.Brief != nil && !reviewersSeparate(s.Plan, *t, candidate.runs) {
+				reason = "Choose separate authors, reviewers and Product Owner in Team"
+				continue
+			}
+		}
 		if j.Kind == "runChecks" {
 			a := j.Action
 			a.Runs = candidate.runs
@@ -278,6 +304,9 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 func (h *hub) ready(ctx context.Context, j dispatchJob, sources []Source) (State, string, error) {
 	m := h.machines[j.Action.Machine]
 	q := h.schedule
+	if rule := q.policy.Projects[j.Project]; !j.active() && j.Reworks > 0 && (rule.Mode != "autonomous" || rule.ReworkLimit < j.Reworks) {
+		return State{}, "Automatic rework is no longer authorized by project settings", nil
+	}
 	if m == nil {
 		return State{}, "Project registration revoked", nil
 	}
@@ -339,6 +368,10 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 				a.Machine = id
 				a.Version = worker.Version
 				a.Runs = target.runs
+				j.Roles = make(map[string]string, len(target.runs))
+				for key, run := range target.runs {
+					j.Roles[key] = run.Spec.ID
+				}
 				env := q.policy.Projects[j.Project]
 				j.Hooks = j.Kind == "task" && (j.Action.Checkout != nil || env.Setup != "" || env.Cleanup != "")
 				j.Runner = id

@@ -37,16 +37,17 @@ type recordHead struct {
 	Project  Project
 }
 type recordChange struct {
-	Job, Worker       string        `json:",omitempty"`
-	CheckKey          string        `json:",omitempty"`
-	Profile           *profileGrant `json:",omitempty"`
-	GitSetting        string        `json:",omitempty"`
-	Generation        int64
-	StartedAt         *time.Time
-	FinishedAt        *time.Time
-	Operation         string
-	Actor             Actor
-	TaskID, FeatureID string
+	ProposalID, PlanDecision, ResponseHash string        `json:",omitempty"`
+	Job, Worker                            string        `json:",omitempty"`
+	CheckKey                               string        `json:",omitempty"`
+	Profile                                *profileGrant `json:",omitempty"`
+	GitSetting                             string        `json:",omitempty"`
+	Generation                             int64
+	StartedAt                              *time.Time
+	FinishedAt                             *time.Time
+	Operation                              string
+	Actor                                  Actor
+	TaskID, FeatureID                      string
 }
 type recordSummary struct {
 	Project             Project
@@ -244,7 +245,7 @@ func (s *recordStore) appendRevision(ctx context.Context, tx *sql.Tx, machine st
 		if scheduled {
 			checkMachine = change.Worker
 		}
-		if !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) || !old.Board.permitsProfiles(b, change) || !old.Board.permitsChecks(b, change, checkMachine) {
+		if !old.Board.permitsDelivery(b, change, scheduled) || !old.Board.permitsKnowledge(b, change.Operation) || !old.Board.permitsGitSettings(b, change) || !old.Board.permitsProfiles(b, change) || !old.Board.permitsChecks(b, change, checkMachine) {
 			return head, recordConflict
 		}
 	}
@@ -328,6 +329,18 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 	}
 	id := s.projectID(m.State.ID, a.PlanID)
 	p := recordPermit{id, m.heads[a.PlanID].Revision, recordChange{Operation: a.Op, Actor: actor, TaskID: a.TaskID, FeatureID: a.FeatureID}}
+	if a.Op == "resolveBlock" {
+		if actor.Role != adminRole || p.Base == 0 || m.State.resolveBlock(*a) != nil {
+			return versionConflict
+		}
+		p.Change.ResponseHash = digest(responseText(a.Text))
+	}
+	if a.Op == "decidePlan" {
+		if actor.Role != adminRole || p.Base == 0 || m.State.validateFeature(*a) != nil {
+			return versionConflict
+		}
+		p.Change.ProposalID, p.Change.PlanDecision = a.Manifest, a.Choice
+	}
 	if gitSetting(a.Op) {
 		if actor.Role != adminRole || p.Base == 0 || !validGitSetting(a.Op, a.Choice) {
 			return versionConflict

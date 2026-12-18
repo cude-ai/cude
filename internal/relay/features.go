@@ -28,6 +28,7 @@ type FeatureDraft struct {
 }
 
 type Feature struct {
+	Proposal     *Proposal                        `json:",omitempty"`
 	Acceptance   string                           `json:",omitempty"`
 	Review       *ReviewSet                       `json:",omitempty"`
 	Decision     *FeatureDecision                 `json:",omitempty"`
@@ -75,7 +76,7 @@ func (e *MergeEvidence) valid() bool {
 	return err == nil
 }
 func (f Feature) ready(tasks []Task) bool {
-	if len(f.TaskIDs) == 0 || len(f.Changes) == 0 || len(f.Changes) != len(f.Evidence) || strings.TrimSpace(f.Criteria) == "" {
+	if f.Proposal != nil || len(f.missingFinals(tasks)) > 0 || len(f.TaskIDs) == 0 || len(f.Changes) == 0 || len(f.Changes) != len(f.Evidence) || strings.TrimSpace(f.Criteria) == "" {
 		return false
 	}
 	for _, id := range f.TaskIDs {
@@ -101,7 +102,7 @@ func (p *Plan) feature(id string) *Feature {
 	return nil
 }
 func featureAction(op string) bool {
-	return op == "reviewHeads" || op == "authorizeMerge" || op == "saveFeature" || op == "checkMerge" || op == "confirmFeature"
+	return op == "decidePlan" || op == "reviewHeads" || op == "authorizeMerge" || op == "saveFeature" || op == "checkMerge" || op == "confirmFeature"
 }
 
 func (s State) validateFeature(a Action) error {
@@ -115,10 +116,22 @@ func (s State) validateFeature(a Action) error {
 	if (a.Op == "authorizeMerge" || a.Op == "confirmFeature") && f != nil && !s.featureQuality(*f) {
 		return errQuality
 	}
+	if f != nil && f.Proposal != nil && a.Op != "decidePlan" {
+		return errors.New("Resolve the pending plan in Features first.")
+	}
 	switch a.Op {
+	case "decidePlan":
+		if !s.SupportsPlanning || !s.SupportsDecisions {
+			return versionConflict
+		}
+		s.Plan = copyJSON(s.Plan)
+		return decidePlan(&s, a)
 	case "reviewHeads", "authorizeMerge":
 		if !s.SupportsDecisions || f == nil || !f.canReview(s.Tasks) {
 			return errors.New("Approve the checked task outputs and specify the required changes before review.")
+		}
+		if len(f.missingFinals(s.Tasks)) > 0 {
+			return errors.New("Link each planned code task to a final target in its repository.")
 		}
 		if a.Op == "authorizeMerge" && (f.Review == nil || a.Manifest == "" || f.Review.Manifest != a.Manifest || !f.reviewMatches(s.Tasks) || f.Decision != nil) {
 			return versionConflict
@@ -165,7 +178,17 @@ func (s State) validateFeature(a Action) error {
 		if used[id] || !slices.ContainsFunc(s.Tasks, func(t Task) bool { return t.ID == id }) {
 			return errors.New("A required task is unavailable or already belongs to another feature.")
 		}
+		if t := jobTask(s.Tasks, id); t != nil && t.Brief != nil && t.Brief.Feature != a.FeatureID {
+			return invalidFeature
+		}
 		used[id] = true
+	}
+	if f != nil {
+		for _, id := range f.TaskIDs {
+			if t := jobTask(s.Tasks, id); t != nil && t.Brief != nil && !slices.Contains(d.TaskIDs, id) {
+				return errors.New("Keep tasks from adopted plans in their original feature.")
+			}
+		}
 	}
 	for _, ch := range d.Changes {
 		key := ch.key()
@@ -209,6 +232,11 @@ func (r *runner) applyFeature(a Action) error {
 	}
 	f := s.Plan.feature(a.FeatureID)
 	switch a.Op {
+	case "decidePlan":
+		if err := decidePlan(s, a); err != nil {
+			return err
+		}
+		r.message("Plan decision · " + a.Choice + " · " + f.Title)
 	case "saveFeature":
 		if f == nil {
 			s.Plan.Features = append(s.Plan.Features, Feature{ID: token(8)})

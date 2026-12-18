@@ -36,6 +36,22 @@ func (s State) readOnlyProject() bool {
 
 // Apply the same restrictions to a submitted command and to its execution.
 func (s State) validateProjectAction(a Action) error {
+	if a.Op == "resolveBlock" {
+		return s.resolveBlock(a)
+	}
+	if a.Op == "task" || a.Op == "edit" {
+		if t := jobTask(s.Tasks, a.TaskID); t != nil && t.Brief != nil {
+			if t.Escalated {
+				return needsAnswer
+			}
+			if a.Op == "edit" && a.Output != t.Output {
+				return invalidProposal
+			}
+			if a.Op == "task" && t.Brief.Repository != "" && a.Checkout != nil && a.Checkout.Repository != t.Brief.Repository {
+				return invalidCheckout
+			}
+		}
+	}
 	if a.Op == "runChecks" {
 		if !s.SupportsChecks || !s.SupportsIntegrations || s.Phase != "active" || s.Plan == nil || s.Plan.ID != a.PlanID || s.Current.ID != a.PlanID || s.readOnlyProject() || a.Profile != nil || a.Checkout != nil || a.Note != nil || a.DependsOn != nil || a.Output != "" {
 			return versionConflict

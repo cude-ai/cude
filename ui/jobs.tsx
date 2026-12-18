@@ -59,6 +59,8 @@ type Job = {
   ProjectName: string
   Project: string
   Version: number
+  Reworks?: number
+  ReworkLimit?: number
   PlanVersion: number
   Created: string
   Updated: string
@@ -469,6 +471,14 @@ export function Jobs({ panel, selected, admin, machines, catalog, request, navig
                   ["Priority", current.Priority],
                   ["Created", time(current.Created)],
                   ["Plan revision", current.PlanVersion || "—"],
+                  ...(current.Kind === "task"
+                    ? [
+                        [
+                          "Automatic revisions",
+                          (current.Reworks || 0) + " of " + (current.ReworkLimit || 0),
+                        ],
+                      ]
+                    : []),
                   ["Job ID", current.ID],
                   ["Prerequisites", current.Dependencies?.join(", ") || "None"],
                 ].map(([key, v]) => (

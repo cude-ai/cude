@@ -450,14 +450,14 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			return
 		}
 		var a Action
-		if decoder.Decode(&a) != nil || a.Heads != nil || (a.Manifest != "" && (a.Op != "authorizeMerge" || !hashPattern.MatchString(a.Manifest))) || a.RecordPermit != "" || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
+		if decoder.Decode(&a) != nil || a.Heads != nil || (a.Manifest != "" && ((a.Op != "authorizeMerge" && a.Op != "decidePlan") || !hashPattern.MatchString(a.Manifest))) || a.RecordPermit != "" || a.AuditRef != "" || a.Comparison != nil || a.Merge != nil || a.Snapshot != nil ||
 			(a.Checkout != nil && a.Op != "task") ||
 			(a.DraftRevision != "" && ((a.Op != "accept" && a.Op != "reject") || !revisionID.MatchString(a.DraftRevision))) ||
 			len(a.FeatureID) > 24 || (a.Draft != nil && a.Op != "saveFeature") || a.Op == "pipeline" || a.Sources != nil || len(a.ResourceKeys) > 500 || a.ResourceKeys != nil && a.Op != "connected" || a.Steps != nil || a.Workflow != nil || len(a.WorkflowID) > 48 || len(a.ModelID) > 128 || len(a.Text) > 2000 || len(a.Choice) > 20 || len(a.Criteria) > 1800 || len(a.Priority) > 5 || len(a.TaskID) > 24 || len(a.PlanID) > 24 || len(a.Op) > 16 {
 			w.WriteHeader(400)
 			return
 		}
-		if (a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+		if (a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -526,6 +526,11 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		if m.refreshing || m.fetch != "" || m.RecordProblem != "" {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": "Wait for project import or resolve the storage warning on this machine."})
+			return
+		}
+		if (a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "planTasks" && a.FeatureID != "") && (h.schedule == nil || m.State.Slots < 1 || !m.State.SupportsPlanning) {
+			w.WriteHeader(409)
+			out.Encode(fields{"Error": "Use the scheduled Hub and matching 0.23 Runners for feature planning."})
 			return
 		}
 		if h.records != nil && !m.State.SupportsDecisions && (featureAction(a.Op) || a.Op == "acceptance" || a.Op == "accept" || a.Op == "reject") {

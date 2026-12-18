@@ -1,3 +1,4 @@
+import { Planning } from "./feature-planning"
 import { useCheckout } from "./repository-draft"
 import type { Checkout, Task } from "./types"
 import { useState, type FormEvent } from "react"
@@ -92,7 +93,7 @@ export function Features({
     })
   }
   const submit = async (a: Action) => {
-    if (readonly) return
+    if (readonly) return false
     send(true)
     report("")
     try {
@@ -104,9 +105,15 @@ export function Features({
             ? "Updated in this offline preview only."
             : a.Op === "approvePlan"
               ? "Plan approved. Track eligible work and prerequisites in Jobs."
-              : "Request sent to the runner.",
+              : a.Op === "planTasks"
+                ? "Planning requested. Track the job in Jobs and return here for the proposal."
+                : a.Op === "decidePlan"
+                  ? "Plan decision sent. Check the updated scope before starting work."
+                  : "Request sent to the runner.",
         )
+        return true
       } else report("Could not save this action. Check the latest project status.")
+      return false
     } finally {
       send(false)
     }
@@ -157,6 +164,7 @@ export function Features({
             {s.Scheduled &&
               admin &&
               !current.Confirmed &&
+              !current.Proposal &&
               needed?.some((t) => t.Status === "backlog") && (
                 <Button
                   disabled={readonly}
@@ -177,7 +185,11 @@ export function Features({
                 </Button>
               )}
             {!current.Confirmed && (
-              <Button variant="outline" disabled={readonly} onClick={() => begin(current)}>
+              <Button
+                variant="outline"
+                disabled={readonly || !!current.Proposal}
+                onClick={() => begin(current)}
+              >
                 <Pencil />
                 Edit scope
               </Button>
@@ -188,7 +200,11 @@ export function Features({
               key={scopeTask.ID}
               s={s}
               task={scopeTask}
-              resources={resources}
+              resources={
+                scopeTask.Brief?.Repository
+                  ? resources?.filter((x) => x.key === scopeTask.Brief?.Repository)
+                  : resources
+              }
               close={() => setScopeTask(undefined)}
               choose={(c) => {
                 const next = { ...files }
@@ -224,6 +240,16 @@ export function Features({
               </p>
             )}
           </section>
+          {(s.Scheduled || __PREVIEW__) && s.SupportsPlanning && !current.Confirmed && (
+            <Planning
+              key={current.ID + (current.Proposal?.ID || "")}
+              tasks={tasks}
+              admin={admin}
+              feature={current}
+              locked={readonly}
+              submit={submit}
+            />
+          )}
           <section className="grid min-w-0 gap-3">
             <div className={between}>
               <h2>Required tasks</h2>
@@ -248,6 +274,11 @@ export function Features({
                       onClick={() => open(undefined, t.ID)}
                     >
                       {t.Title}
+                      {t.Brief?.Repository && (
+                        <span className="block text-xs text-muted-foreground">
+                          {t.Brief.Repository}
+                        </span>
+                      )}
                     </button>
                   ),
                 },
@@ -742,8 +773,8 @@ function FeatureForm({
         {state.SupportsEvaluation && draft.Changes.length > 0 && (
           <p className="text-xs text-muted-foreground">
             Saving pins the {state.Plan?.Verification || "hybrid"} policy. Mark requests into the
-            final target. Link a task only where its own work is merged. When you verify a merge,
-            Cude compares the approved files at the merge commit.
+            final target. Link each planned code task to a final request containing its work. When
+            you verify a merge, Cude compares the approved files at the merge commit.
           </p>
         )}
         {draft.Changes.map((ch, i) => (
