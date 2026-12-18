@@ -71,7 +71,7 @@ func (h *hub) revoked(hash string) bool {
 }
 
 func (h *hub) pendingAllowed(m *machine, s State) bool {
-	if !h.access.current(m.nextActor) {
+	if !h.access.current(m.nextActor) || !h.access.workGrant(m.nextActor, m.nextClient) {
 		return false
 	}
 	if h.schedule != nil && !h.schedule.policy.permitsDirect(m.nextActor.ID, s, *m.next) {

@@ -92,6 +92,7 @@ type jobSummary struct {
 	Created, Updated, Progress                                                             time.Time
 }
 type dispatchJob struct {
+	ClientID      string              `json:",omitempty"`
 	Planning      *planningCheckpoint `json:",omitempty"`
 	RevisionInput *Task               `json:",omitempty"`
 	jobSummary
@@ -425,7 +426,7 @@ func (h *hub) enqueue(ctx context.Context, m *machine, a Action, actor Actor) er
 	var jobs []dispatchJob
 	for _, act := range actions {
 		now := time.Now().UTC()
-		j := dispatchJob{jobSummary: jobSummary{ID: token(12), Project: a.PlanID, ProjectName: b.Project.Name, Title: b.Project.Name, Task: act.TaskID, Feature: act.FeatureID, Kind: act.Op, Priority: "P2", Created: now}, Action: act, Actor: actor}
+		j := dispatchJob{ClientID: requestClient(ctx), jobSummary: jobSummary{ID: token(12), Project: a.PlanID, ProjectName: b.Project.Name, Title: b.Project.Name, Task: act.TaskID, Feature: act.FeatureID, Kind: act.Op, Priority: "P2", Created: now}, Action: act, Actor: actor}
 
 		j.Scope = jobScope(b, act)
 		if j.Scope == "" {

@@ -303,6 +303,7 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 			return versionConflict
 		}
 		j.Actor = user
+		j.ClientID = requestClient(ctx)
 		j.set("queued", "Ready for assignment")
 	case "cancel":
 		if j.terminal() || j.Status == "stopping" {
@@ -332,6 +333,7 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 			}
 		}
 		j.Actor = user
+		j.ClientID = requestClient(ctx)
 		j.Failures = 0
 		j.ProviderRecoveries = 0
 		j.RetryAt = time.Time{}

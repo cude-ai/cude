@@ -366,6 +366,13 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 	}
 	orderJobs(rows, r, now)
 	for _, j := range rows {
+		if !h.access.workGrant(j.Actor, j.ClientID) {
+			j.finish("failed", "MCP token expired or revoked before assignment. Review and retry.")
+			if err := q.save(ctx, j); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		s, reason, e := h.ready(ctx, j, sources)
 		if e != nil {
 			return nil, e
@@ -403,6 +410,8 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 				}
 				env := q.policy.Projects[j.Project]
 				j.Hooks = j.Kind == "task" && (j.Action.Checkout != nil || env.Setup != "" || env.Cleanup != "")
+				// The first lease transfers responsibility to the accepted Hub job.
+				j.ClientID = ""
 				j.Runner = id
 				j.Lease = token(24)
 				j.Until = now.Add(90 * time.Second)

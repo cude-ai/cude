@@ -347,6 +347,10 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 	out := json.NewEncoder(w)
 	audit := func(text string) bool {
 		if clientID != "" {
+			if !h.access.workGrant(person, clientID) {
+				w.WriteHeader(http.StatusForbidden)
+				return false
+			}
 			text = "MCP · " + clientID + " · " + text
 		}
 		if h.access.record(person, text) != nil {
