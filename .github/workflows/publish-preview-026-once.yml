@@ -1,0 +1,26 @@
+name: Publish Cude v0.26.0-preview.8
+on:
+  push:
+    branches:
+      - release/v0.26.0-preview.8
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'cude-ai/cude' && github.event.before == '0e0bab65accbe077742d05e70ecd674a406a5be5' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Publish only v0.26.0-preview.8 from the verified merge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/cude-ai/cude/commits/main --jq .sha)" = "0e0bab65accbe077742d05e70ecd674a406a5be5"
+          gh api --method POST repos/cude-ai/cude/releases --input - --jq .html_url <<'CUDE_RELEASE'
+          {"tag_name":"v0.26.0-preview.8","target_commitish":"0e0bab65accbe077742d05e70ecd674a406a5be5","name":"Cude v0.26.0-preview.8 — Operations and recovery","prerelease":true,"make_latest":"false","draft":false,"body":"Cude v0.26.0-preview.8 brings organization health and recovery diagnostics to the Hub and local CLI. See #32.\n\n## What changed\n\n- Check service health separately with `/livez` and `/readyz`. The existing Compose check remains on `/healthz`.\n- Open **Settings → Operations** as an administrator to inspect available slots, queue delays, retry and dependency waits, lease problems and recent outcomes. Save an aggregate JSON snapshot for incident review.\n- Use `cude hub diagnostics` for the default organization or specify `--organization ID`. Use `cude runner diagnostics` to check local state and up to 100 execution records even while the Hub is offline.\n- Exercise HTTP load, failed lease writes, PostgreSQL interruption, checkpoint continuity and cold restores on disposable test resources. The scheduler and VM policy remain unchanged.\n\n## Before updating\n\nSave an audit checkpoint outside the Hub for each organization, drain work and back up matching data and binaries. Update the CLI, Hub and Runners together. Storage stays at format 2.\n\n[Operations guide](https://github.com/cude-ai/cude/blob/v0.26.0-preview.8/docs/operations.md) · [Upgrade instructions](https://github.com/cude-ai/cude/blob/v0.26.0-preview.8/docs/upgrade.md) · [Verification](https://github.com/cude-ai/cude/actions/runs/50319877252)\n\nThis developer preview was verified with synthetic workloads and isolated services. Measure recovery on representative data and host sizes before setting service commitments."}
+          CUDE_RELEASE
+          test "$(gh api repos/cude-ai/cude/releases/tags/v0.26.0-preview.8 --jq '.prerelease and (.draft | not)')" = "true"
+          test "$(gh api repos/cude-ai/cude/commits/v0.26.0-preview.8 --jq .sha)" = "0e0bab65accbe077742d05e70ecd674a406a5be5"
