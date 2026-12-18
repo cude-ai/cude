@@ -69,6 +69,36 @@ with tempfile.TemporaryDirectory() as work:
         return proc.stdout
 
     assert run("version").strip() == "cude " + json.loads((root / "package.json").read_text())["version"]
+    # A local verifier double only tests argument binding and failure ordering.
+    # The release workflow checks GitHub's actual attestation before publication.
+    gh = bindir / "gh"
+    gh.write_text("""#!/bin/sh
+set -eu
+echo "$*" >> "$CUDE_HOME/verification"
+test "$GH_HOST" = github.com
+case "$1" in
+  api) echo 1234567890123456789012345678901234567890 ;;
+  attestation) test "$2" = verify && test "$3" != "" && test -f "$3" && test "$ACCEPT" = yes ;;
+  release) test "$2" = download && test "$6" = --pattern && test "$8" = --dir
+           cp "$ASSETS/$7" "$9/$7" ;;
+  *) exit 2 ;;
+esac
+""")
+    gh.chmod(0o700)
+    env.update(ACCEPT="no", ASSETS=str(root))
+    sha = "a" * 40
+    run("verify", str(cli), "--commit", sha, fail=True)
+    run("verify", str(cli), "--commit", sha, extra={"ACCEPT": "yes"})
+    verification = (home / "verification").read_text()
+    assert "--source-digest " + sha in verification and "--source-ref refs/tags/v" + version in verification
+    assert "--signer-workflow cude-ai/cude/.github/workflows/distribution.yml" in verification
+    assert "--repo cude-ai/cude --deny-self-hosted-runners" in verification
+    run("verify", str(cli), "--commit", "main", fail=True)
+    run("update", "--version", "0.26.0-preview.8", fail=True)
+    run("update", "--version", "../invalid", fail=True)
+    run("update", "--version", version, fail=True)
+    assert cli.read_bytes() == (root / "internal/relay/manager.sh").read_bytes()
+    print("PASS provenance binding, failed installer verification and downgrade refusal")
     docker = bindir / "docker"
     docker.write_text("""#!/bin/sh
 echo "$*" >> "$CUDE_HOME/calls"
@@ -88,6 +118,16 @@ exit 0
 """)
     docker.chmod(0o700)
     run("hub", "update", "--source", str(root), fail=True)
+    if os.environ.get("CUDE_TEST_RELEASE"):
+        env["ASSETS"] = os.environ["CUDE_TEST_RELEASE"]
+        run("hub", "install", fail=True)
+        assert not (home / "hub/current").exists() and "up --build" not in (home / "calls").read_text()
+        other = base / "official"
+        run("hub", "install", extra={"CUDE_HOME": str(other), "ACCEPT": "yes"})
+        stage = Path((other / "hub/current").read_text().strip())
+        assert (stage / "Dockerfile").read_bytes() == (root / "Dockerfile.release").read_bytes()
+        assert (stage / "distribution/VERSION").read_text().strip() == version
+        print("PASS signed bundle path and refusal before extraction or Compose startup")
     run("hub", "install", "--source", str(root))
     pointer = home / "hub/current"
     old = pointer.read_text()
@@ -192,6 +232,11 @@ exit 0
     assert run("runner", "version").strip() == "cude 0.26.0-preview.8"
     assert (runner / "args").read_bytes() == flags and not saved.exists()
     run("runner", "update")
+    run("runner", "update", "--official", fail=True)
+    assert not (runner / "official").exists()
+    run("runner", "update", "--official", extra={"ACCEPT": "yes"})
+    assert (runner / "official").is_file()
+    run("runner", "update", fail=True)
     print("PASS Runner compatibility, duplicate checksums, rollback integrity and enrollment settings")
     proc = subprocess.Popen([str(cli), "runner", "start"], cwd=work, env=env, stdin=subprocess.PIPE,
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
