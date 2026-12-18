@@ -2,6 +2,12 @@
 
 The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
 
+## From 0.25.0-preview.8 to 0.26.0-preview.8
+
+Drain work and take a coordinated backup of Hub, database and Runner state. Save each organization's audit checkpoint outside the Hub. Update the management CLI, Hub and Runners together. Storage stays at format 2. Existing schedules, CLI sessions and machine limits require no migration. Compare the checkpoint, verify the intended pause state and check `/readyz` in each organization before resuming work.
+
+See [operations and recovery](operations.md) for the read-only diagnostics commands. Review local Runner health separately. For rollback, restore the matching binaries and coordinated backup.
+
 ## From 0.24.0-preview.8 to 0.25.0-preview.8
 
 Drain work. Back up the Hub, database, private keys, Runner state and matching binaries together. Check that private key and identity files are regular files accessible only to their owner (mode `0600`). Replace symlinks with the correct private files before restarting. Upgrade the CLI, Hub and Runners together. Storage stays at format 2.

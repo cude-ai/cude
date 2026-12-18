@@ -24,7 +24,7 @@ Project owners run all downstream pipelines and deployments manually outside Cud
 | 0.23 | [Feature planning and review](feature-planning.md). Preview 1 connects Product Owner and Architect proposals to scheduled development, technical review, product recommendations and bounded rework. Require human decisions and verified final changes for planned code across repositories. |
 | 0.24 | [Subscription management and recovery](provider-reliability.md). Previews 1–8 add classified CLI failures, login isolation, model probes, subscription ownership and shared capacity, bounded fallback, resumable steps, Hub monitoring and a dedicated-account test harness. Live account verification remains an environment-specific release check. |
 | 0.25 | [Organization access and audit integrity](security.md). Previews 1–8 tighten roles and workspace scope, invalidate stale sign-ins and Runner identities, limit shared provider data, rotate MCP tokens and verify retained Hub history against saved checkpoints. |
-| 0.26 | Verify diagnostics, service health, capacity, recovery targets and incident procedures against realistic load and failures. |
+| 0.26 | [Operations and recovery](operations.md). Previews 1–8 add liveness and readiness probes, scoped Hub and local Runner reports, an administrator dashboard, concurrent load tests and timed database interruption and recovery drills. |
 | 0.27 | Validate distribution, artifact provenance, upgrades, rollback and compatibility on the supported host matrix. |
 | 1.0 RC | Run the complete acceptance matrix on a clean installation and an upgraded one. Document evidence, remaining risks and owner decisions. |
 | 1.0 | Release only after production readiness review and acceptance of all required evidence. |

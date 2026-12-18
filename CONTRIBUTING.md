@@ -24,6 +24,8 @@ Exercise direct links, back and forward, refresh, keyboard focus and the mobile 
 
 ## Access tests
 
+Run `node scripts/test-operations-ui.cjs` with Puppeteer Core and Chromium after both builds. Set `CAPTURE_DIR` to an existing directory for synthetic 1440 × 940 and 390 × 844 captures. See [the operating guide](docs/operations.md) for the fault and load fixtures.
+
 Run `node scripts/test-security-ui.cjs` after building both dashboards. It checks access revocation, MCP rotation, audit comparisons and responsive navigation with synthetic records. Set `CAPTURE_DIR` to an existing directory to save review images.
 
 Run `node scripts/test-settings-ui.cjs` using the same browser environment as the project tests. Set `CUDE_TEST_SSO_BROWSER=1` for `go test -race -count=1 ./...` to run the hosted SSO browser test in addition to the protocol tests. It uses disposable loopback servers, a synthetic provider, short-lived test material and Chromium. Do not pass real credentials. Do not print authentication fragments, callback parameters, cookies or client secrets.

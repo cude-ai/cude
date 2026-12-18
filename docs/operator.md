@@ -1,4 +1,4 @@
-# cude 0.26.0-preview.7 operator guide
+# cude 0.26.0-preview.8 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Follow [Organizations](organizations.md) to create independent workspaces in one Hub.
 
@@ -254,6 +254,10 @@ The race detector requires a supported platform and C toolchain. Use the checksu
 
 Use **Features → Draft plan** on the active project. Configure the Product Owner and Feature Architect in Team. Review the proposal before adding tasks and approving development. See [Feature planning and review](feature-planning.md) for reviewer separation, revision limits, human questions and final targets.
 
+## Service health
+
+Use **Settings → Operations** to review this organization's capacity and save an aggregate report. Check `/livez` and `/readyz` separately. Use the local Hub and Runner diagnostics commands in the [incident guide](operations.md). The existing Compose check remains on `/healthz`.
+
 ## Hub scheduling
 
 Use a fresh installation with matching Runners. Configure slots, labels, shared model limits and development setup in the [scheduling guide](scheduling.md). Review access before automatic checkout.
@@ -281,7 +285,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use matching 0.26.0-preview.7 components. Members of the active organization can see its conversations.
+Use matching 0.26.0-preview.8 components. Members of the active organization can see its conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent, the assigned QA Agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.
