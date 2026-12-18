@@ -320,6 +320,9 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 }
 
 func (h *hub) ready(ctx context.Context, j dispatchJob, sources []Source) (State, string, error) {
+	if j.active() && j.Actor.Method == "OIDC" && !h.access.current(j.Actor) {
+		return State{}, "Initiating access was revoked during execution", nil
+	}
 	m := h.machines[j.Action.Machine]
 	q := h.schedule
 	if rule := q.policy.Projects[j.Project]; !j.active() && j.Reworks > 0 && (rule.Mode != "autonomous" || rule.ReworkLimit < j.Reworks) {

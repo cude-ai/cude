@@ -245,12 +245,12 @@ func (d *organizationDirectory) entriesHandler(id string, w http.ResponseWriter,
 func (h *hub) registeredAnywhere(hash string) bool {
 	d := h.organizations
 	if d == nil {
-		return h.known(hash)
+		return h.known(hash) || h.revoked(hash)
 	}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	for _, e := range d.entries {
-		if e.hub.known(hash) {
+		if e.hub.known(hash) || e.hub.revoked(hash) {
 			return true
 		}
 	}

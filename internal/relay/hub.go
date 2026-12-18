@@ -28,6 +28,8 @@ type machine struct {
 	Online, Pending bool
 	seen            time.Time
 	next            *Action
+	nextActor       Actor
+	nextClient      string
 	cancel          bool
 	stopRef         string
 }
@@ -73,11 +75,20 @@ func equal(a, b string) bool {
 	return len(b) > 0 && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 func (h *hub) register(hash string) error {
+	if !hashPattern.MatchString(hash) || h.revoked(hash) {
+		return errors.New("Runner credential revoked. Pair again with a fresh key.")
+	}
+	if h.known(hash) {
+		return nil
+	}
 	return writePrivate(filepath.Join(h.dir, "registry", hash), []byte("registered\n"))
 }
 func (h *hub) known(hash string) bool {
-	_, err := os.Stat(filepath.Join(h.dir, "registry", hash))
-	return err == nil
+	if !hashPattern.MatchString(hash) {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(h.dir, "registry", hash))
+	return err == nil && info.Mode().IsRegular() && !h.revoked(hash)
 }
 
 type response struct {
@@ -243,7 +254,7 @@ func (h *hub) organizationHandler() http.Handler {
 			s.Evaluation = nil
 			m.State = s
 			m.seen = time.Now()
-			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || !h.grantCurrent(s, m.next))) {
+			if s.Busy != "" || (m.next != nil && (m.next.Version != s.Version || !h.pendingAllowed(m, s) || !h.grantCurrent(s, m.next))) {
 				m.next = nil
 			}
 			if s.Busy == "" {
@@ -260,13 +271,13 @@ func (h *hub) organizationHandler() http.Handler {
 		}
 		if r.URL.Path == "/api/pair" {
 			var payload struct{ Key string }
-			if decoder.Decode(&payload) != nil || len(payload.Key) != 64 {
+			if decoder.Decode(&payload) != nil || !hashPattern.MatchString(payload.Key) {
 				w.WriteHeader(400)
 				return
 			}
 			h.mu.Lock()
 			defer h.mu.Unlock()
-			if !equal(key, h.code) || time.Now().After(h.expires) {
+			if !equal(key, h.code) || !time.Now().Before(h.expires) || !h.pairActor.mayConfigure() || !h.access.current(h.pairActor) {
 				w.WriteHeader(403)
 				return
 			}
@@ -278,13 +289,13 @@ func (h *hub) organizationHandler() http.Handler {
 				w.WriteHeader(409)
 				return
 			}
-			if h.register(digest(payload.Key)) != nil {
-				w.WriteHeader(500)
+			if h.access.record(h.pairActor, "Authorized machine pairing · "+digest(payload.Key)[:16]) != nil {
+				accessError(w, accessFailure.Error())
 				return
 			}
 			h.code = ""
-			if h.access.record(h.pairActor, "Paired machine · "+digest(payload.Key)[:16]) != nil {
-				accessError(w, accessFailure.Error())
+			if h.register(digest(payload.Key)) != nil {
+				w.WriteHeader(500)
 				return
 			}
 			out.Encode(true)
@@ -454,15 +465,14 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		}
 	case "/api/code":
 		h.mu.Lock()
-		h.pairActor = person
-		h.code = token(16)
-		h.expires = time.Now().Add(5 * time.Minute)
-		code := h.code
-		h.mu.Unlock()
+		defer h.mu.Unlock()
 		if !audit("Created a machine pairing code") {
 			return
 		}
-		out.Encode(code)
+		h.pairActor = person
+		h.code = token(16)
+		h.expires = time.Now().Add(5 * time.Minute)
+		out.Encode(h.code)
 	case "/api/action":
 		if !h.storageHealthy(r.Context()) {
 			w.WriteHeader(503)
@@ -683,6 +693,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 					return
 				}
 			}
+			m.nextActor, m.nextClient = person, clientID
 			m.next = &a
 		} else {
 			w.WriteHeader(409)

@@ -116,6 +116,9 @@ func (a *accessStore) commit(next accessFile, actor Actor, text string) error {
 func (a *accessStore) record(actor Actor, text string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if !a.currentLocked(actor) {
+		return accessFailure
+	}
 	return a.commit(a.data, actor, text)
 }
 
