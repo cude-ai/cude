@@ -22,21 +22,23 @@ env = dict(os.environ, COMPOSE_PROJECT_NAME="cudetest" + secrets.token_hex(6),
            CUDE_PORT=str(port))
 base = "http://127.0.0.1:" + str(port)
 runners = []
+release = os.getenv("CUDE_TEST_RELEASE")
+baseline = "0e0bab65accbe077742d05e70ecd674a406a5be5"
+version = json.loads((ROOT / "package.json").read_text())["version"]
 
 
 def compose(*args):
     return subprocess.check_output(["docker", "compose", *args], cwd=ROOT, env=env, text=True)
 
 
-def verify_distribution():
-    target = path / "licenses"
+def verify_distribution(expected):
+    target = path / ("licenses-" + expected)
     compose("cp", "hub:/licenses", str(target))
     for name in ("LICENSE", "PERMISSIONS.md"):
         assert (target / "cude" / name).read_bytes() == (ROOT / name).read_bytes()
     for notice in (ROOT / "legal").iterdir():
         if notice.is_file() and not notice.name.startswith("."):
             assert (target / "third-party" / notice.name).read_bytes() == notice.read_bytes()
-    expected = json.loads((ROOT / "package.json").read_text())["version"]
     assert compose("exec", "-T", "hub", "/cude", "version").strip() == "cude " + expected
     print("PASS version, personal-use license, permissions and third-party notices in the Hub image")
 
@@ -95,10 +97,77 @@ def rehearse_restore(image, previous, catalog, query, records, metrics, checkpoi
 
 
 def start(operation="install"):
-    output = subprocess.check_output([str(path / "bin" / "cude"), "hub", operation, "--source", str(ROOT)], env=env, cwd=ROOT, text=True)
+    flags = []
+    if operation == "install":
+        flags = ["--source", str(initial)]
+    elif operation == "update" and not release:
+        flags = ["--source", str(ROOT)]
+    output = subprocess.check_output([str(path / "bin" / "cude"), "hub", operation, *flags], env=env, cwd=ROOT, text=True)
     key = output.split(base + "/#")[-1].strip()
     assert len(key) == 64 and key not in compose("logs", "hub")
     return key
+
+
+def prepare_baseline():
+    if not release:
+        return ROOT
+    old = path / "baseline"
+    old.mkdir()
+    snapshot = path / "baseline.tar"
+    subprocess.run(["git", "archive", "--output=" + str(snapshot), baseline], cwd=ROOT, check=True)
+    subprocess.run(["tar", "-xf", str(snapshot), "-C", str(old)], check=True)
+    assert json.loads((old / "package.json").read_text())["version"] == "0.26.0-preview.8"
+    return old
+
+
+def exercise_upgrade():
+    # Keep the older service fully offline while switching the CLI. This test
+    # supplies local workflow artifacts. Only the release job uses real attestations.
+    cli = path / "bin" / "cude"
+    subprocess.run(["bash", "install.sh", "--source", str(ROOT)], cwd=ROOT, env=env, check=True)
+    gh = cli.with_name("gh")
+    gh.write_text("""#!/bin/sh
+set -eu
+case "$1" in
+  api) echo 1234567890123456789012345678901234567890 ;;
+  release) test "$7" = cude-bundle.tar.gz && cp "$CUDE_TEST_RELEASE/$7" "$9/$7" ;;
+  attestation) test "$2" = verify && cmp "$3" "$CUDE_TEST_RELEASE/cude-bundle.tar.gz" ;;
+  *) exit 2 ;;
+esac
+""")
+    gh.chmod(0o700)
+    env["PATH"] = str(cli.parent) + os.pathsep + env["PATH"]
+    local = dict(env, HOME=str(path), CUDE_HOME=str(path / "second-installation"))
+
+    def runner(*args):
+        return subprocess.check_output([cli, "runner", *args], env=local, cwd=ROOT, text=True).strip()
+
+    assert runner("version") == "cude 0.26.0-preview.8"
+    original = (path / "second-installation/runner/args").read_bytes()
+    prior = old_admin
+    for op, expected in (("update", version), ("rollback", "0.26.0-preview.8"), ("update", version)):
+        started = time.monotonic()
+        current = start(op)
+        assert current != prior
+        reject("workspace", prior)
+        prior = current
+        assert get("/readyz") == b"ok\n"
+        assert api("workspace", current)["Catalog"] == catalog
+        assert api("jobs", current, org_base=other_base)["Paused"] and not api("jobs", current)["Paused"]
+        assert api("audit", current, Checkpoint=checkpoint)["Comparison"] == "current"
+        assert api("records", current, **query) == records and api("metrics", current, **query) == metrics
+        runner(op)
+        assert runner("version") == "cude " + expected
+        assert (path / "second-installation/runner/args").read_bytes() == original
+        assert json.loads(runner("diagnostics"))["Bound"]
+        assert compose("exec", "-T", "hub", "/cude", "version").strip() == "cude " + expected
+        if expected == version:
+            assert get("/downloads/VERSION").decode().strip() == expected
+            assert get("/downloads/" + exe.name) == (Path(release) / exe.name).read_bytes()
+        print(f"PASS Hub and Runner {op} to {expected} in {time.monotonic() - started:.2f}s with unchanged history and audit head")
+    verify_distribution(version)
+    exe.write_bytes(get("/downloads/" + exe.name))
+    return current
 
 
 def api(op, key=None, *, org_base=None, **data):
@@ -414,7 +483,8 @@ try:
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
         env.update(CUDE_HOME=str(path / "state"), CUDE_BIN_DIR=str(path / "bin"))
-        subprocess.check_call(["bash","install.sh","--source",str(ROOT)],env=env,cwd=ROOT)
+        initial = prepare_baseline()
+        subprocess.check_call(["bash", "install.sh", "--source", str(initial)], env=env, cwd=initial)
         admin = start()
         bot = [str(path / "bin" / "cude"), "hub", "bot"]
         assert json.loads(subprocess.check_output([*bot, "list"], env=env, cwd=ROOT, text=True)) == []
@@ -432,13 +502,14 @@ try:
                                                     cwd=ROOT, env=env, text=True))
         assert report["Ready"] and report["Database"] == "ready" and report["Registered"] == 0
         assert admin not in json.dumps(report)
-        check_sql_recovery()
+        if not release:
+            check_sql_recovery()
         assert api("workspace")["Downloads"]
         assert b'name="application-name" content="cude"' in get("/")
         for name in ("cude-ai.svg", "cude-ai-dark.svg", "cude-icon.svg", "cude-icon.png"):
             assert get("/brands/" + name) == (ROOT / "assets" / "brand" / name).read_bytes()
         assert b"https://cude.ai" in get("/app.js")
-        verify_distribution()
+        verify_distribution("0.26.0-preview.8" if release else version)
         settings = api("integrations", Op="list")
         assert len(settings["Providers"]) == 6 and all(not x["Connected"] for x in settings["Providers"])
         gitlab = next(item for item in settings["Providers"] if item["Provider"] == "gitlab")
@@ -537,7 +608,11 @@ esac
         compose("down")
         if node:
             rehearse_restore(hub_image, old_admin, catalog, query, records, metrics, checkpoint)
-        admin = start("update")
+        if release:
+            assert node, "The upgrade drill requires project history fixtures"
+            admin = exercise_upgrade()
+        else:
+            admin = start("update")
         reject("workspace", old_admin)
         restored = api("workspace")
         assert restored["Catalog"] == catalog

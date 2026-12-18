@@ -181,8 +181,11 @@ exit 0
     assert "up --build --detach --wait" in calls and "--project-name cudeclitest" in calls
     assert "up --no-build --detach --wait" in calls and "--volumes" not in calls
     print("PASS Installer and simulated Compose lifecycle including a failed update")
-    subprocess.run(["go", "build", "-trimpath", "-o", str(base/"native"), "./cmd/cude"], cwd=root, check=True)
-    binary = (base/"native").read_bytes()
+    if os.environ.get("CUDE_TEST_RELEASE"):
+        binary = (Path(os.environ["CUDE_TEST_RELEASE"]) / asset).read_bytes()
+    else:
+        subprocess.run(["go", "build", "-trimpath", "-o", str(base/"native"), "./cmd/cude"], cwd=root, check=True)
+        binary = (base/"native").read_bytes()
     server = ThreadingHTTPServer(("127.0.0.1", 0), Hub)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = "http://127.0.0.1:"+str(server.server_port)

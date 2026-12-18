@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.27.0-preview.5
+version=0.27.0-preview.6
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 repo=cude-ai/cude
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -162,7 +162,7 @@ if [[ "$target" == hub ]]; then
   compatible() {
     local installed
     installed=$(sed -n 's/^version=//p' "$src/internal/relay/manager.sh")
-    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.5 ]] ||
+    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.6 ]] ||
       fail "Unsupported transition. See the coordinated upgrade and restore guide."
   }
   ready() {
