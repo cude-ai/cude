@@ -12,7 +12,7 @@ import (
 )
 
 const containerKey = "/run/cude/admin"
-const version = "0.26.0-preview.5"
+const version = "0.26.0-preview.6"
 
 func dashboardLink() error {
 	data, err := os.ReadFile(containerKey)
