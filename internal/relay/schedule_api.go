@@ -119,6 +119,9 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 			if auth.Value == "" {
 				continue
 			}
+			if usage.logins[id+"/"+k+"/"+auth.At] {
+				notify("login/"+id+"/"+k+"/"+auth.At, "", "blocked", m.State.Name, "Sign in to "+k+" and verify the session on this Runner", m.seen)
+			}
 			key, limit := q.policy.group(id, k)
 			pool[key] = poolStatus{ID: key, Provider: k, Limit: limit, Active: usage.groups[key], Cooldown: usage.cooled[key]}
 		}

@@ -74,3 +74,20 @@ func providerFailureKind(err error) string {
 	}
 	return ""
 }
+
+// An old worker may omit the profile. Accept that only for an unambiguous engine.
+func (j dispatchJob) assignedProvider(v workReport) bool {
+	if !knownTool(v.Provider) {
+		return false
+	}
+	if v.Model != "" {
+		return j.Assigned[v.Model].Engine == v.Provider
+	}
+	count := 0
+	for _, profile := range j.Assigned {
+		if profile.Engine == v.Provider {
+			count++
+		}
+	}
+	return count == 1
+}

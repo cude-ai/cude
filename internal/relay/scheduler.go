@@ -13,11 +13,15 @@ type reservations struct {
 	cooled               map[string]time.Time
 	last                 map[string]time.Time
 	running              []dispatchJob
+	logins               map[string]bool
 }
 
 func (q *scheduler) reservations() reservations {
-	r := reservations{map[string]int{}, map[string]int{}, map[string]int{}, map[string]time.Time{}, map[string]time.Time{}, nil}
+	r := reservations{map[string]int{}, map[string]int{}, map[string]int{}, map[string]time.Time{}, map[string]time.Time{}, nil, map[string]bool{}}
 	for _, j := range q.jobs {
+		for key, at := range j.LoginBlocks {
+			r.logins[key+"/"+at] = true
+		}
 		for key, until := range j.Cooldown {
 			if until.After(r.cooled[key]) {
 				r.cooled[key] = until
@@ -245,7 +249,7 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 				if index > 0 && ar.Strategy == "fixed" {
 					break
 				}
-				if checkProfiles(w, []Model{model}) != nil {
+				if r.logins[id+"/"+model.Engine+"/"+w.Auth[model.Engine].At] || checkProfiles(w, []Model{model}) != nil {
 					continue
 				}
 				g, limit := p.group(id, model.Engine)
@@ -369,8 +373,13 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 				a.Version = worker.Version
 				a.Runs = target.runs
 				j.Roles = make(map[string]string, len(target.runs))
+				j.Assigned = map[string]Model{}
+				j.AuthAt = map[string]string{}
 				for key, run := range target.runs {
 					j.Roles[key] = run.Spec.ID
+					profile := run.Profiles[0]
+					j.Assigned[profile.ID] = profile
+					j.AuthAt[profile.Engine] = worker.Auth[profile.Engine].At
 				}
 				env := q.policy.Projects[j.Project]
 				j.Hooks = j.Kind == "task" && (j.Action.Checkout != nil || env.Setup != "" || env.Cleanup != "")

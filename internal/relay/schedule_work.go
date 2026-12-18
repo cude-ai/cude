@@ -10,15 +10,16 @@ import (
 )
 
 type jobOffer struct {
-	execution, provider string
-	ID, Lease           string
-	State               State
-	Action              Action
-	Minutes             int
-	Days                map[string]int
-	Environment         projectRule
+	execution, provider, profile string
+	ID, Lease                    string
+	State                        State
+	Action                       Action
+	Minutes                      int
+	Days                         map[string]int
+	Environment                  projectRule
 }
 type workReport struct {
+	Model                                          string    `json:",omitempty"`
 	Proposal                                       *Proposal `json:",omitempty"`
 	ID, Lease, Stage, Outcome, Execution, Provider string
 	Task                                           *Task
@@ -196,15 +197,11 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 	}
 	if v.Outcome == "quota" || v.Outcome == "login-required" {
 		group, _ := q.policy.group(j.Runner, v.Provider)
-		if !slices.Contains(attempt.Groups, group) {
+		if !slices.Contains(attempt.Groups, group) || !j.assignedProvider(v) {
 			j.finish("failed", "Invalid model report")
 			return false, q.save(ctx, j)
 		}
-		j.Cooldown = maps.Clone(j.Cooldown)
-		if j.Cooldown == nil {
-			j.Cooldown = map[string]time.Time{}
-		}
-		j.Cooldown[group] = now.Add(5 * time.Minute)
+
 		if j.Kind == "task" && v.Task != nil && v.Task.Status == "waiting" {
 			if err := validateDraft(s, j, v.Task, true); err != nil {
 				j.finish("failed", "Invalid checkpoint")
@@ -212,7 +209,25 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 			}
 			j.Checkpoint = v.Task
 		}
-		j.finish("waiting", "Waiting for a configured model or subscription")
+		attempt.Provider, attempt.Profile, attempt.Fault = v.Provider, v.Model, v.Outcome
+		reason := "Waiting for a configured model or subscription"
+		if v.Outcome == "login-required" {
+			j.LoginBlocks = maps.Clone(j.LoginBlocks)
+			if j.LoginBlocks == nil {
+				j.LoginBlocks = map[string]string{}
+			}
+			j.LoginBlocks[j.Runner+"/"+v.Provider] = j.AuthAt[v.Provider]
+			reason = "Sign in and verify the affected Runner session"
+		} else {
+			j.Cooldown = maps.Clone(j.Cooldown)
+			if j.Cooldown == nil {
+				j.Cooldown = map[string]time.Time{}
+			}
+			until := now.Add(5 * time.Minute)
+			j.Cooldown[group] = until
+			attempt.RetryUntil = &until
+		}
+		j.finish("waiting", reason)
 		return false, q.save(ctx, j)
 	}
 	if v.Outcome == "checkout" && v.Execution == "" {

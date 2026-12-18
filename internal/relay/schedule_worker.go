@@ -169,6 +169,7 @@ func executeOffer(ctx context.Context, o options, offer *jobOffer, progress func
 	v.Outcome = executionOutcome(ctx, err)
 	v.Execution = offer.execution
 	v.Provider = offer.provider
+	v.Model = offer.profile
 	if errors.Is(err, errWorktree) {
 		v.Outcome = "checkout"
 	}

@@ -69,6 +69,8 @@ type inboxState struct {
 	Muted   []string
 }
 type dispatchAttempt struct {
+	Provider, Fault, Profile        string     `json:",omitempty"`
+	RetryUntil                      *time.Time `json:",omitempty"`
 	Runner, Name, Result, Execution string
 	Models, Agents, Groups          []string
 	Start, End                      time.Time
@@ -84,6 +86,9 @@ type jobSummary struct {
 }
 type dispatchJob struct {
 	jobSummary
+	LoginBlocks                  map[string]string `json:",omitempty"`
+	Assigned                     map[string]Model  `json:",omitempty"`
+	AuthAt                       map[string]string `json:",omitempty"`
 	Roles                        map[string]string `json:",omitempty"`
 	Action                       Action
 	Actor                        Actor

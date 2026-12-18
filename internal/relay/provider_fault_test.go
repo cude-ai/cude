@@ -32,3 +32,43 @@ func TestProviderClassification(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestProviderLoginIsolation(t *testing.T) {
+	h, s, key, dsn := scheduleFixture(t)
+	alt := copyJSON(s)
+	other := token(32)
+	if e := h.register(digest(other)); e != nil {
+		t.Fatal(e)
+	}
+	alt.ID = digest(other)[:16]
+	alt.Current, alt.Plan, alt.Projects, alt.Tasks, alt.Phase = Project{}, nil, nil, nil, "choose"
+	apiCheck(t, h, "poll", other, alt, 200)
+	p := copyJSON(h.schedule.policy)
+	p.Connections["shared"] = connectionRule{Provider: "codex", Runners: []string{s.ID, alt.ID}, Limit: 1}
+	apiCheck(t, h, "jobs", h.admin, scheduleRequest{Op: "policy", Version: p.Version, Policy: &p}, 200)
+	approveFixture(t, h, s)
+	first := pullFixture(t, h, key, workPoll{Free: true}).Offer
+	if first == nil {
+		t.Fatal("no initial offer")
+	}
+	pullFixture(t, h, key, workPoll{Active: []workReport{{ID: first.ID, Lease: first.Lease, Outcome: "login-required", Provider: "codex", Model: "codex"}}})
+	if pullFixture(t, h, key, workPoll{Free: true}).Offer != nil {
+		t.Fatal("retried stale credentials")
+	}
+	restored := newHub(h.dir)
+	if err := openRecords(t.Context(), restored, dsn); err != nil {
+		t.Fatal(err)
+	}
+	defer restored.records.db.Close()
+	usage := restored.schedule.reservations()
+	if !usage.logins[s.ID+"/codex/"] || len(usage.cooled) != 0 {
+		t.Fatal("login isolation lost after restart")
+	}
+	if next := pullFixture(t, h, other, workPoll{Free: true}).Offer; next == nil {
+		t.Fatal("another Runner must remain eligible")
+	}
+	s.auth("codex", "ok")
+	if usage.logins[s.ID+"/codex/"+s.Auth["codex"].At] {
+		t.Fatal("fresh verification blocked")
+	}
+}
