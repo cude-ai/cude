@@ -13,6 +13,8 @@ jobs:
     if: github.event_name == 'pull_request' || (github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.27.0-preview.8' && github.event.release.prerelease)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      apple_host: ${{ steps.apple.outputs.host }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -35,6 +37,14 @@ jobs:
             git merge-base --is-ancestor HEAD origin/main
           fi
           python3 scripts/package-release.py "$tag" "$RUNNER_TEMP/assets"
+      - name: Select a fresh Apple Silicon test for any untested bytes
+        id: apple
+        run: |
+          if python3 scripts/check-apple-silicon.py "$RUNNER_TEMP/assets"; then
+            echo "host=ubuntu-24.04" >> "$GITHUB_OUTPUT"
+          else
+            echo "host=macos-26" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-assets
@@ -43,6 +53,7 @@ jobs:
           if-no-files-found: error
 
   native:
+    name: ${{ matrix.target == 'darwin-arm64' && matrix.host == 'ubuntu-24.04' && 'Verify recorded macOS ARM64 test digests' || format('Native {0} on {1}', matrix.target, matrix.host) }}
     needs: package
     strategy:
       fail-fast: false
@@ -54,7 +65,7 @@ jobs:
             target: linux-arm64
           - host: macos-15-intel
             target: darwin-amd64
-          - host: macos-26
+          - host: ${{ needs.package.outputs.apple_host }}
             target: darwin-arm64
     runs-on: ${{ matrix.host }}
     timeout-minutes: 10
@@ -66,7 +77,11 @@ jobs:
         with:
           name: release-assets
           path: ${{ runner.temp }}/assets
+      - name: Check the recorded macOS 15.7.7 Apple Silicon evidence
+        if: matrix.target == 'darwin-arm64' && runner.os == 'Linux'
+        run: python3 scripts/check-apple-silicon.py "$RUNNER_TEMP/assets"
       - name: Run the packaged CLI and native enrollment
+        if: matrix.target != 'darwin-arm64' || runner.os == 'macOS'
         env:
           CUDE_TEST_RELEASE: ${{ runner.temp }}/assets
           TARGET: ${{ matrix.target }}
