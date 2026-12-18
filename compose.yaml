@@ -34,6 +34,7 @@ services:
       CUDE_DATABASE_URL: "host=/var/run/postgresql user=cude dbname=cude sslmode=disable connect_timeout=3"
       CUDE_PORT: "${CUDE_PORT:-7411}"
       CUDE_PUBLIC_URL: "${CUDE_PUBLIC_URL:-}"
+      CUDE_ORGANIZATION_PROVIDERS: "${CUDE_ORGANIZATION_PROVIDERS:-}"
       CUDE_GITHUB_CLIENT_ID: "${CUDE_GITHUB_CLIENT_ID:-}"
       CUDE_GITHUB_CLIENT_SECRET: "${CUDE_GITHUB_CLIENT_SECRET:-}"
       CUDE_FIGMA_CLIENT_ID: "${CUDE_FIGMA_CLIENT_ID:-}"

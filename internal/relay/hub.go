@@ -32,6 +32,8 @@ type machine struct {
 	stopRef         string
 }
 type hub struct {
+	organizations    *organizationDirectory
+	orgID            string
 	schedule         *scheduler
 	bots             botStore
 	records          *recordStore
@@ -90,6 +92,12 @@ type response struct {
 }
 
 func (h *hub) handler() http.Handler {
+	if h.organizations != nil && h.orgID == defaultOrganization {
+		return h.organizations
+	}
+	return h.organizationHandler()
+}
+func (h *hub) organizationHandler() http.Handler {
 	web, _ := fs.Sub(ui.Assets, "dist")
 	static := http.FileServer(http.FS(web))
 	remote := sync.OnceValue(h.mcpHandler)
@@ -258,7 +266,11 @@ func (h *hub) handler() http.Handler {
 				w.WriteHeader(403)
 				return
 			}
-			if h.known(digest(payload.Key)) {
+			if h.organizations != nil {
+				h.organizations.pair.Lock()
+				defer h.organizations.pair.Unlock()
+			}
+			if h.registeredAnywhere(digest(payload.Key)) {
 				w.WriteHeader(409)
 				return
 			}
@@ -290,6 +302,10 @@ func (h *hub) handler() http.Handler {
 				w.WriteHeader(401)
 				return
 			}
+		}
+		if r.URL.Path == "/api/organizations" {
+			h.organizationsHTTP(w, r, decoder, person, equal(key, h.admin))
+			return
 		}
 		if r.URL.Path == "/api/mcp-access" {
 			h.access.mcpAccess(w, person, decoder)
@@ -412,7 +428,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			for i := range list {
 				prepareEvaluation(&list[i])
 			}
-			out.Encode(map[string]any{"Viewer": person, "Activity": h.access.recent(), "ToolDefaults": tools, "Catalog": catalog, "Machines": list, "Downloads": h.downloads != ""})
+			out.Encode(map[string]any{"Organizations": h.organizationMenu(person), "Viewer": person, "Activity": h.access.recent(), "ToolDefaults": tools, "Catalog": catalog, "Machines": list, "Downloads": h.downloads != ""})
 		} else {
 			out.Encode(list)
 		}

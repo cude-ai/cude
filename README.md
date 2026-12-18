@@ -4,13 +4,17 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.22.0-preview.8 • Developer preview**
+**Self-hosted agent workspace • 0.22.0-preview.9 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
+## Organizations
+
+The CLI setup owner can create organizations from the Hub header. Configure Runners, agents, integrations and invitations separately for each organization. Members with several active memberships can switch from the same menu. See [Organizations](docs/organizations.md) for identity matching, access and storage.
+
 ## Hub scheduling
 
-**Fresh installation required for 0.22.** The PostgreSQL format changed. Preserve existing volumes separately. Start a matching Runner with `cude runner start --concurrency 4`. Configure models and shared capacity under **Jobs → Scheduling settings**. Approve a feature development plan to enqueue independent work. See the [scheduling guide](docs/scheduling.md) for automatic checkout, setup commands, recovery and human approval boundaries.
+**Upgrading from 0.22.0-preview.8** keeps the existing organization and its data. Back up the Hub and database volumes together before updating. Earlier storage formats require a fresh installation. See [upgrade notes](docs/upgrade.md). Start a matching Runner with `cude runner start --concurrency 4`. Configure models and shared capacity under **Jobs → Scheduling settings**. Approve a feature development plan to enqueue independent work. See the [scheduling guide](docs/scheduling.md) for automatic checkout, setup commands, recovery and human approval boundaries.
 
 ## Repository check profiles
 
@@ -48,11 +52,11 @@ The hub host needs a running Docker engine, Compose v2 with `--wait` support and
 cude hub install
 ```
 
-Open the private dashboard link shown in your terminal. Keep it secret. The default binding is `127.0.0.1:7411`. Use `cude hub install --source .` to build from a trusted checkout. One hub represents one organization. To preserve settings across updates, put integration settings in `~/.local/share/cude/hub/hub.env` and run `cude hub restart`. Keep this file private. The old Compose project name `cude` and its data volume are reused by default. See [upgrade notes](docs/upgrade.md) before moving existing installations.
+Open the private dashboard link shown in your terminal. Keep it secret. The default binding is `127.0.0.1:7411`. Use `cude hub install --source .` to build from a trusted checkout. The CLI setup identity owns this installation and can create [additional organizations](docs/organizations.md). To preserve settings across updates, put integration settings in `~/.local/share/cude/hub/hub.env` and run `cude hub restart`. Keep this file private. The old Compose project name `cude` and its data volume are reused by default. See [upgrade notes](docs/upgrade.md) before moving existing installations.
 
 ### Install a runner
 
-From **Machines → Connect machine**, use the URL for the runner's network. For a runner on the same host as the hub, use the commands below.
+From **Machines → Connect machine**, use the generated command for the active organization and the URL for the Runner network. The example below connects a Runner on the Hub host to the initial organization. For any additional organization, use the generated URL, `CUDE_HOME` and data directory even on the same host. Keep that `CUDE_HOME` for updates and restarts.
 
 ```bash
 cude runner install --hub http://127.0.0.1:7411
@@ -95,7 +99,7 @@ Open **Projects → Metrics** for review wait, time to verified merge, unique ve
 Open **Projects → History** to inspect [saved revisions](docs/project-history.md), reviewers and verification results even when a Runner is offline. The bundled Hub uses PostgreSQL 17 through a private socket. It exposes no database port.
 
 
-Each hub represents one organization. The sidebar opens **Projects**, **Agents**, **Workflows**, **Machines**, **Activities**, **Integrations** and administrator **Settings** across that organization. Projects opens first. A machine selection is local to the operation that needs it. Open a project to see its development pipeline, tasks and **Manage team**.
+Select the organization name in the header to switch between your active memberships. Only the CLI setup owner can create and rename organizations. Each starts with its own built-in templates, empty Runner registry and separate integrations. See [Organizations](docs/organizations.md) for membership, provider and Runner setup. The sidebar opens **Projects**, **Agents**, **Workflows**, **Machines**, **Activities**, **Integrations** and administrator **Settings** across that organization. Projects opens first. A machine selection is local to the operation that needs it. Open a project to see its development pipeline, tasks and **Manage team**.
 
 This preview uses the Compose project `cude` and host port `7411` by default and reuses the data volume of the same Compose project. Back up the hub volume and runner directories before upgrading. Choose a separate Compose project and port for an isolated test. Use a separate runner directory, for example `--data "$HOME/.cude-test"`, when testing a second installation. Check existing shell overrides before starting. Avoid reusing a registry or joining an existing runner directory to a second hub.
 
@@ -177,7 +181,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use a fresh 0.22.0-preview.8 installation and matching Runners. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.22.0-preview.9 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
@@ -195,7 +199,7 @@ Hub data lives on the Compose volume `hub-data` under `/var/lib/cude/data`. The 
 
 ## Scope of this release
 
-Use one trusted team and trusted machines per hub. Keep unrelated organizations on separate installations. A registered runner reports task data, conversation history, generated drafts and status to the hub. CLI accounts and discovery tokens remain on the runner. Every member can initiate work on any registered machine and manage shared development resources. Admins also control organization access. There is no tenant isolation within a hub, concurrent execution on one machine, automated Git merge or production deployment. Any workspace member can send selected source files from a shared repository to the assigned models. Only share repositories that all members and these providers may access. Review generated code before use.
+Use trusted machines for each organization. The Hub owner administers the whole installation. A registered runner reports task data, conversation history, generated drafts and status to the hub. CLI accounts and discovery tokens remain on the runner. Every member can initiate work on machines registered to their organization and manage its development resources. Admins also control organization access. The Hub separates organization data. Machine owners manage OS permissions, credentials and network access. Deployment stays outside Cude. Any workspace member can send selected source files from a shared repository to the assigned models. Only share repositories that all members and these providers may access. Review generated code before use.
 
 ## Local previews
 

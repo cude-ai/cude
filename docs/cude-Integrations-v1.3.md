@@ -2,7 +2,7 @@
 
 **Operator guide · v1.3 · 17 December 2026**
 
-cude connects one trusted organization per self-hosted hub. The owner chooses which provider resources to share. A project can use several of those resources together. Machines run development agents using their assigned model profiles.
+Each organization configures and connects its own integrations. Follow the [per-organization setup](organizations.md#provider-configuration) for additional workspaces. The owner chooses which provider resources to share. A project can use several of those resources together. Machines run development agents using their assigned model profiles.
 
 **Development ends at verified merge and acceptance.** cude has no control or resource API operation for launching external builds, changing infrastructure, merging code or releasing software. Existing provider automation is outside this application.
 
@@ -82,7 +82,7 @@ Projects retain a workflow revision until an operator selects **Apply workflow**
 - The inventory is a snapshot. Refresh it in **Manage**. The hub excludes stale connections after 24 hours or a failed refresh. It renews expiring credentials on refresh when supported. Renamed or missing resources lose selection. A fresh sign-in resets the selection. Disconnect removes credentials from cude. Revoke independent provider-side grants in the provider console. To retire an Infisical identity, also remove its configuration from the hub.
 - Previously delivered names and source excerpts may remain in project evidence, prompts or past drafts. Disconnecting cannot recall information already delivered. An access change invalidates pending metadata-bearing commands before the next runner poll. Submit the task again if the machine has not received it yet.
 - Figma accepts ten files. Each other provider supports up to 100 selected resources. Paginated listings have a ten-page cap and a request-time budget. A partial response is labeled. Refresh does not preserve missing items. The CLI's optional **Explore locally** path still supports its own read-only local probes. **Ready to Use** provisions a local starter.
-- This is a developer preview for a single trusted owner and trusted machines. Separate unrelated organizations into different hubs and volumes. No live provider account, customer data or production credentials are included.
+- This is a developer preview for a single trusted owner and trusted machines. Use separate installations if different teams require independent host administration. No live provider account, customer data or production credentials are included.
 
 ## Verification
 

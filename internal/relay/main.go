@@ -398,11 +398,6 @@ func Run() error {
 				return err
 			}
 			defer os.Remove(containerKey)
-			control, err := h.startBotControl(botSocket)
-			if err != nil {
-				return err
-			}
-			defer control.Close()
 		}
 		l, err := net.Listen("tcp", fmt.Sprintf("%s:%d", bind, o.Port))
 		if err != nil {
@@ -415,6 +410,18 @@ func Run() error {
 		}
 		h.integrations.configure(origin)
 		h.access.configure(origin)
+		if err := h.openOrganizations(ctx); err != nil {
+			l.Close()
+			return err
+		}
+		if *container {
+			control, err := h.startBotControl(botSocket)
+			if err != nil {
+				l.Close()
+				return err
+			}
+			defer control.Close()
+		}
 		server := &http.Server{Handler: h.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 12 * time.Second}
 		defer server.Close()
 		go func() {
@@ -433,7 +440,7 @@ func Run() error {
 		}
 	}
 	o.Hub = strings.TrimSuffix(o.Hub, "/")
-	if !validURL(o.Hub) {
+	if !validHubURL(o.Hub) {
 		return errors.New("hub must be an HTTPS origin or an HTTP loopback origin")
 	}
 	lock, err := acquire(o.Dir)
@@ -441,6 +448,9 @@ func Run() error {
 		return err
 	}
 	defer lock.Close()
+	if err := bindRunnerOrganization(o.Dir, o.Hub); err != nil {
+		return err
+	}
 	keyPath := filepath.Join(o.Dir, "machine-"+digest(o.Hub)[:16])
 	data, err := os.ReadFile(keyPath)
 	if err != nil && !os.IsNotExist(err) {

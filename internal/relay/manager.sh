@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.22.0-preview.8
+version=0.22.0-preview.9
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -13,7 +13,7 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude jobs --hub URL [--op list]  (dashboard key on stdin, requires native Runner)
   cude hub install | update [--source DIR]
   cude hub start | stop | restart | status | dashboard | version
-  cude hub bot list | set | remove | check | status  (JSON on stdin except list)
+  cude hub bot [--organization ID] list | set | remove | check | status  (JSON on stdin except list)
   cude runner install --hub URL [--concurrency N] [--capabilities LIST] [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
   cude runner update | start [--pair] [--share-executions] | version
   cude runner auth [--data DIR] TOOL
@@ -64,7 +64,9 @@ if [[ "$target" == hub ]]; then
         shift 2
       fi ;;
     bot)
-      [[ $# == 1 ]] || fail "Usage: cude hub bot list | set | remove | check | status"
+      bot_prefix=
+      if [[ $# == 3 && $1 == --organization && $2 =~ ^[0-9a-f]{24}$ ]]; then bot_prefix="o/$2/"; shift 2; fi
+      [[ $# == 1 ]] || fail "Usage: cude hub bot [--organization ID] list | set | remove | check | status"
       case "$1" in list|set|remove|check|status) bot_op=$1 ;; *) fail "Unknown bot command." ;; esac
       [[ "$bot_op" == list || ! -t 0 ]] || fail "Pass a private JSON document through standard input."
       shift ;;
@@ -122,7 +124,7 @@ if [[ "$target" == hub ]]; then
     restart) compose up --force-recreate --detach --wait; compose exec -T hub /cude dashboard ;;
     stop) compose stop ;;
     status) compose ps ;;
-    bot) compose exec -T hub /cude bot-control "$bot_op" ;;
+    bot) compose exec -T hub /cude bot-control "$bot_prefix$bot_op" ;;
     version|dashboard) compose exec -T hub /cude "$op" ;;
   esac
   exit
@@ -136,7 +138,7 @@ if [[ $op == install || $op == update ]]; then
     [[ $# -ge 2 && $1 == --hub ]] || fail "Usage: cude runner install --hub URL [flags]"
     url=${2%/}
     shift 2
-    [[ "$url" =~ ^https://[a-zA-Z0-9._-]+(:[0-9]+)?$ || "$url" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]] || fail "Use a trusted HTTPS hub origin or loopback HTTP."
+    [[ "$url" =~ ^https://[a-zA-Z0-9._-]+(:[0-9]+)?(/o/[a-f0-9]{24})?$ || "$url" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?(/o/[a-f0-9]{24})?$ ]] || fail "Use a trusted HTTPS hub origin or loopback HTTP."
     if [[ -f "$runner/hub" && "$(cat "$runner/hub")" != "$url" ]]; then fail "Choose another CUDE_HOME and --data directory for another hub."; fi
     printf '%s\n' "$url" > "$work/hub"
     : > "$work/args"

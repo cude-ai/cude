@@ -3,8 +3,18 @@ CREATE TABLE IF NOT EXISTS cude_installation (
     organization text UNIQUE NOT NULL,
     format integer NOT NULL CHECK (format = 2)
 );
+-- The installation binds this database to its original Hub. All project
+-- and dispatch keys below use an organization inside that installation.
+CREATE TABLE IF NOT EXISTS cude_organizations (
+    organization text PRIMARY KEY,
+    installation text NOT NULL REFERENCES cude_installation(organization),
+    descriptor bytea,
+    CHECK (organization = installation OR descriptor IS NOT NULL)
+);
+INSERT INTO cude_organizations (organization, installation)
+    SELECT organization, organization FROM cude_installation ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS cude_projects (
-    organization text NOT NULL REFERENCES cude_installation(organization),
+    organization text NOT NULL REFERENCES cude_organizations(organization),
     project text NOT NULL,
     machine text NOT NULL,
     local_id text NOT NULL,
@@ -40,9 +50,25 @@ CREATE TABLE IF NOT EXISTS cude_revisions (
 -- One authenticated, encrypted document per job or policy. The row version
 -- fences abandoned workers and makes updates conditional across Hub restarts.
 CREATE TABLE IF NOT EXISTS cude_dispatch (
-    organization text NOT NULL REFERENCES cude_installation(organization),
+    organization text NOT NULL REFERENCES cude_organizations(organization),
     id text NOT NULL,
     version bigint NOT NULL CHECK (version > 0),
     payload bytea NOT NULL,
     PRIMARY KEY (organization, id)
 );
+
+-- Existing format 2 installations already own their default organization.
+-- Replace the two legacy foreign keys in the same startup transaction.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'cude_projects'::regclass
+               AND confrelid = 'cude_installation'::regclass) THEN
+        ALTER TABLE cude_projects DROP CONSTRAINT cude_projects_organization_fkey,
+            ADD FOREIGN KEY (organization) REFERENCES cude_organizations(organization);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'cude_dispatch'::regclass
+               AND confrelid = 'cude_installation'::regclass) THEN
+        ALTER TABLE cude_dispatch DROP CONSTRAINT cude_dispatch_organization_fkey,
+            ADD FOREIGN KEY (organization) REFERENCES cude_organizations(organization);
+    END IF;
+END $$;

@@ -96,8 +96,8 @@ def start(operation="install"):
     return key
 
 
-def api(op, key=None, **data):
-    req = urllib.request.Request(base + "/api/" + op, json.dumps(data).encode(), {
+def api(op, key=None, *, org_base=None, **data):
+    req = urllib.request.Request((org_base or base) + "/api/" + op, json.dumps(data).encode(), {
         "Content-Type": "application/json", "Authorization": "Bearer " + (key or admin)})
     with urllib.request.urlopen(req, timeout=5) as res:
         return json.load(res)
@@ -302,6 +302,37 @@ def join(directory, name, pair=True):
     return proc
 
 
+def check_organizations(directory):
+    target = api("organizations", Op="create", Name="Second workspace")
+    assert target["Path"] == "/o/" + target["ID"] + "/"
+    url = base + target["Path"].rstrip("/")
+    scope = ["--organization", target["ID"]]
+    assert json.loads(subprocess.check_output([*bot, *scope, "list"], env=env, cwd=ROOT, text=True)) == []
+    local_env = dict(env, HOME=str(directory), CUDE_HOME=str(directory / "second-installation"))
+    subprocess.check_call([str(directory / "bin" / "cude"), "runner", "install", "--hub", url,
+                           "--data", str(directory / "separate"), "--name", "Separate"], cwd=ROOT, env=local_env)
+    workspace = api("workspace", org_base=url)
+    assert workspace["Machines"] == [] and len(workspace["Catalog"]["Agents"]) == 5
+    assert workspace["Organizations"]["Current"] == target["ID"]
+    assert workspace["Organizations"]["Owner"]
+    assert not api("jobs", org_base=url)["Jobs"]
+    assert api("jobs", org_base=url, Op="pause", Version=0)["Paused"]
+    assert not api("jobs")["Paused"]
+    code = api("code", org_base=url)
+    reject("pair", code, Key=secrets.token_hex(32))
+    proc = subprocess.Popen([str(directory / "bin" / "cude"), "runner", "start"], stdin=subprocess.PIPE,
+                            stdout=subprocess.DEVNULL, cwd=ROOT, env=local_env)
+    runners.append(proc)
+    proc.stdin.write((code + "\n").encode())
+    proc.stdin.close()
+    wait_for(lambda ms: len(ms) == 2 and len(api("workspace", org_base=url)["Machines"]) == 1)
+    proc.send_signal(signal.SIGINT)
+    assert proc.wait(timeout=8) == 0
+    assert len(api("workspace")["Machines"]) == 2
+    print("PASS independent organization, agent catalog, queue, pairing and native Runner")
+    return url
+
+
 def get(path):
     with urllib.request.urlopen(base + path, timeout=8) as response:
         return response.read()
@@ -416,6 +447,7 @@ esac
             print("PASS project metrics, measured occupancy and missing durations")
         else:
             print("SKIP organization directory test requires Node.js 22+ on the host")
+        other_base = check_organizations(path)
         for p in [first, second]:
             p.send_signal(signal.SIGINT)
             assert p.wait(timeout=8) == 0
@@ -429,6 +461,10 @@ esac
         reject("workspace", old_admin)
         restored = api("workspace")
         assert restored["Catalog"] == catalog
+        assert api("jobs", org_base=other_base)["Paused"] and not api("jobs")["Paused"]
+        other = api("workspace", org_base=other_base)
+        assert len(other["Machines"]) == 1 and other["Machines"][0]["State"]["Name"] == "Separate"
+        print("PASS two organization registries and scheduling policies after restart")
         assert len(restored["Machines"]) == 2 and not any(m["Online"] for m in restored["Machines"])
         if node:
             assert api("records", **query) == records

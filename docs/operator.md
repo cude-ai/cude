@@ -1,6 +1,6 @@
-# cude 0.22.0-preview.8 operator guide
+# cude 0.22.0-preview.9 operator guide
 
-For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Use one trusted organization per installation.
+For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Follow [Organizations](organizations.md) to create independent workspaces in one Hub.
 
 ## Native mode and first project
 
@@ -50,7 +50,7 @@ The private dashboard link printed by the hub works before setup and remains ava
 ### Configure the provider
 
 1. Start the hub on its own origin. Local use defaults to `http://127.0.0.1:7411` with Compose. For a team, set `CUDE_PUBLIC_URL` to the external root origin, such as `https://hub.example.org`. Forward that HTTPS origin to the local hub. Preserve cookies, authorization and origin headers. Avoid logging authorization codes, URL queries, cookies or request bodies. Restrict outbound access to trusted providers and apply rate limits at the reverse proxy.
-2. Open **Settings → Single Sign On** with the private administrator link. Copy **Redirect URI** and register the exact value in a confidential OpenID Connect client. The path is `/auth/oidc/callback`. Use a provider with HTTPS discovery, a signing key set, authorization code flow, S256 PKCE, and client secret basic or post authentication. Supply the precise tenant issuer URL. The hub must trust its TLS certificate.
+2. Open **Settings → Single Sign On** with the private administrator link. Copy **Redirect URI** and register the exact value in a confidential OpenID Connect client. The initial workspace uses `/auth/oidc/callback`. Each additional workspace uses `/o/<id>/auth/oidc/callback`. Use a provider with HTTPS discovery, a signing key set, authorization code flow, S256 PKCE, and client secret basic or post authentication. Supply the precise tenant issuer URL. The hub must trust its TLS certificate.
 3. Cude requests `openid profile email`. The provider must return a stable subject and a verified email, either through the ID token or a matching UserInfo response. The email verification claim must be boolean true. A display name is optional. Configure the provider to require the appropriate organization membership and authentication factors.
 4. Enter **Issuer URL**, **Client ID** and **Client secret**. Enable SSO and save. This verifies discovery, endpoint schemes and supported client authentication. The first sign-in checks actual credentials. A blank secret preserves the stored value only for the same issuer and client ID. An issuer with existing users cannot be replaced in the UI. A different client can change pairwise subject values. Plan identity migration before replacing a client.
 5. Invite your verified email as Admin. Use a separate browser profile to test the link and check the new entry in Users and Activities before inviting others. If login fails, check the exact redirect URI, issuer, client credentials, matching email, verified claim, invite status and clock. Keep the private administrator link available.
@@ -61,11 +61,11 @@ The private dashboard link printed by the hub works before setup and remains ava
 | --- | --- |
 | Member | All workspace projects, tasks, team, agents, workflows, integrations, machine enrollment, runner controls and activity history |
 | Admin | Member permissions plus Single Sign On, Users and Invitations |
-| Local administrator | Full access via the private dashboard link for setup and recovery |
+| Local administrator | Hub owner with installation-wide access via the private dashboard link, including organization creation and recovery |
 
-Invite only trusted operators. Members can change development resources across the organization. The deployment has one trust boundary per hub. There are no project-specific permissions.
+Invite only trusted operators. Members can change development resources across the organization. Organization membership controls access within the Hub. There are no project-specific permissions.
 
-Invitations last seven days. The sign-in link is shared and contains no invitation token. Send it through a channel you control. The address must be verified by the provider. The first matching sign-in atomically consumes a pending invitation and binds the account to a digest of issuer and subject. A new subject using the same address cannot take over an account. Changed email addresses require administrator review outside the automatic login flow. Revoke a pending invitation or renew an expired one from Invitations. Reissuing an invitation for a suspended user does not reactivate the account. Use **Users → Manage** instead. This release retains up to 5,000 invitation records per hub.
+Invitations last seven days. The sign-in link is shared and contains no invitation token. Send it through a channel you control. The address must be verified by the provider. The first matching sign-in atomically consumes a pending invitation and binds the account to a digest of issuer and subject. A new subject using the same address cannot take over an account. Changed email addresses require administrator review outside the automatic login flow. Revoke a pending invitation or renew an expired one from Invitations. Reissuing an invitation for a suspended user does not reactivate the account. Use **Users → Manage** instead. This release retains up to 5,000 invitation records per organization.
 
 MCP clients use the same Hub at `/mcp`. [Configure expiring tokens and check access](mcp.md). Route this path through the same HTTPS origin. Forward Authorization and MCP headers, disable caching and redact headers and bodies from logs. A backup may restore previously revoked token digests. Review and revoke restored grants before reconnecting clients.
 
@@ -75,11 +75,11 @@ The hub stores encrypted access settings, user records, invitations and recent a
 
 The hub records who requested an operation. For OIDC sessions it captures a stable local identifier, provider method, role, name and email at the time of the request. The **Initiated by** column shows name and email. Use the actor filter or search. Machine-bound encrypted references accompany commands, so updated runners can return events without receiving the user's plaintext profile. The hub ignores identity fields supplied by a runner. Local administrator and automatic events have separate labels. Unknown older events remain unattributed.
 
-The hub retains its latest 500 events and returns the newest 100 on the workspace feed. Each runner reports up to 60 additional events. Runner results can be temporarily unavailable after hub restart until reconnection. These are recent operational records. For long-term compliance auditing, a separate retention and integrity solution is required.
+Each organization retains its latest 500 events and returns the newest 100 on the workspace feed. Each runner reports up to 60 additional events. Runner results can be temporarily unavailable after hub restart until reconnection. These are recent operational records. For long-term compliance auditing, a separate retention and integrity solution is required.
 
 ## Manage global agents
 
-The agent catalog is shared across projects and machines on one hub. It lives in the hub data directory in `agent-catalog.json`. Back up this directory before upgrading. Keep secrets and personal information out of specs. The hub sends the selected spec to the runner, which includes it in the model request.
+The agent catalog is shared across projects and machines in one organization. It lives in that organization’s private directory in `agent-catalog.json`. Back up this directory before upgrading. Keep secrets and personal information out of specs. The hub sends the selected spec to the runner, which includes it in the model request.
 
 1. Select **New agent**. Choose **Start from scratch** or copy a Product Owner, Architect, Developer or Reviewer template. The template supplies editable defaults. Any agent can take any step.
 2. Use **Edit spec** to change the name, purpose, instructions and expected output. Saving increments the revision for future runs on all assigned machines. In-flight runs keep their initial snapshot. The catalog retains the latest definition and previous revisions saved since upgrading to 0.4. Use **Version history** to review and restore a revision. The restored spec receives a new version number. Completed task steps retain the agent name, ID, revision and model.
@@ -275,7 +275,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use matching 0.22.0-preview.8 components. One installation serves a trusted team. Workspace members can see these conversations.
+Use matching 0.22.0-preview.9 components. Members of the active organization can see its conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent, the assigned QA Agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.

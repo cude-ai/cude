@@ -77,6 +77,8 @@ type Props = {
   children: ReactNode
   routeKey: string
   account: ReactNode
+  organization?: ReactNode
+  organizationName?: string
 }
 export function WorkspaceShell({
   page,
@@ -90,12 +92,14 @@ export function WorkspaceShell({
   children,
   routeKey,
   account,
+  organization,
+  organizationName,
 }: Props) {
   const [slim, collapse] = useState(page === "tasks" && routeParams().get("panel") !== "features"),
     [drawer, open] = useState(false)
   const active = sectionOf(page),
     label = menu.find((row) => row[0] === active)![1]
-  const org = __PREVIEW__ ? "Northwind" : "Organization"
+  const org = organizationName || "Organization"
   const main = useRef<HTMLElement>(null),
     prev = useRef(routeKey)
   const moved = useRef(false)
@@ -231,9 +235,8 @@ export function WorkspaceShell({
                   <SheetTitle className="sr-only">Organization navigation</SheetTitle>
                   <SheetDescription className="sr-only">Select an area in {org}.</SheetDescription>
                   {brand()}
-                  <div className="flex items-center gap-2 px-5 text-sm text-muted-foreground">
-                    <Building2 className="size-4" />
-                    {org}
+                  <div className="flex min-w-0 items-center gap-2 px-4 text-sm text-muted-foreground">
+                    {__PREVIEW__ ? organization || org : org}
                   </div>
                   {navigation()}
                   <div className="mt-auto">{details}</div>
@@ -251,33 +254,43 @@ export function WorkspaceShell({
               <PanelLeft className="size-[18px]" />
             </Button>
             <span className="mr-1 hidden h-5 border-l lg:block" />
-            <span className="hidden items-center gap-2 text-muted-foreground sm:flex">
-              <Building2 className="hidden size-4 lg:block" />
-              <CudeLogo dark={dark} compact className="size-6 lg:hidden" />
-              {org}
-              <ChevronRight aria-hidden="true" className="size-3.5" />
-            </span>
-            <span className="grid min-w-0 gap-0.5 sm:hidden">
-              {page === "tasks" ? (
-                <span className="truncate font-semibold">{detail}</span>
-              ) : (
-                <CudeLogo
-                  dark={dark}
-                  compact={width < 360}
-                  className={width < 360 ? "size-6" : "w-24"}
-                />
+            <span
+              className={cn(
+                "min-w-0 items-center gap-2",
+                __PREVIEW__ || !organization ? "hidden sm:flex" : "flex",
               )}
-              {__PREVIEW__ &&
-                (page === "tasks" ||
-                  page === "projects" ||
-                  page === "settings" ||
-                  page === "activities") && (
-                  <span className="truncate text-[11px] text-muted-foreground">
-                    {width >= 390 && "DR-24 v1.0 / "}
-                    {width}px
-                  </span>
-                )}
+            >
+              {organization || (
+                <>
+                  <Building2 className="size-4" />
+                  {org}
+                </>
+              )}
+              <ChevronRight aria-hidden="true" className="hidden size-3.5 sm:block" />
             </span>
+            {(__PREVIEW__ || !organization) && (
+              <span className="grid min-w-0 gap-0.5 sm:hidden">
+                {page === "tasks" ? (
+                  <span className="truncate font-semibold">{detail}</span>
+                ) : (
+                  <CudeLogo
+                    dark={dark}
+                    compact={width < 360}
+                    className={width < 360 ? "size-6" : "w-24"}
+                  />
+                )}
+                {__PREVIEW__ &&
+                  (page === "tasks" ||
+                    page === "projects" ||
+                    page === "settings" ||
+                    page === "activities") && (
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      {width >= 390 && "DR-24 v1.0 / "}
+                      {width}px
+                    </span>
+                  )}
+              </span>
+            )}
             {detail ? (
               <>
                 <button

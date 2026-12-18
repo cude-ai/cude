@@ -227,7 +227,23 @@ func (h *hub) startBotControl(path string) (*http.Server, error) {
 			w.WriteHeader(405)
 			return
 		}
-		v, e := h.botCommand(r.Context(), strings.TrimPrefix(r.URL.Path, "/"), http.MaxBytesReader(w, r.Body, botInputLimit))
+		target := h
+		op := strings.TrimPrefix(r.URL.Path, "/")
+		if strings.HasPrefix(op, "o/") {
+			id, cmd, ok := strings.Cut(strings.TrimPrefix(op, "o/"), "/")
+			if !ok || !organizationID.MatchString(id) || h.organizations == nil {
+				w.WriteHeader(400)
+				return
+			}
+			e := h.organizations.lookup(id)
+			if e == nil {
+				w.WriteHeader(400)
+				return
+			}
+			target = e.hub
+			op = cmd
+		}
+		v, e := target.botCommand(r.Context(), op, http.MaxBytesReader(w, r.Body, botInputLimit))
 		if e != nil {
 			http.Error(w, e.Error(), 400)
 			return
@@ -239,6 +255,14 @@ func (h *hub) startBotControl(path string) (*http.Server, error) {
 }
 
 func runBotControl(path, op string, in io.Reader, out io.Writer) error {
+	endpoint := op
+	if strings.HasPrefix(op, "o/") {
+		id, cmd, ok := strings.Cut(strings.TrimPrefix(op, "o/"), "/")
+		if !ok || !organizationID.MatchString(id) {
+			return botInputError
+		}
+		op = cmd
+	}
 	if !slices.Contains([]string{"set", "list", "remove", "check", "status"}, op) {
 		return botInputError
 	}
@@ -249,7 +273,7 @@ func runBotControl(path, op string, in io.Reader, out io.Writer) error {
 		return (&net.Dialer{}).DialContext(ctx, "unix", path)
 	}}
 	client := &http.Client{Transport: transport, Timeout: 16 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, err := client.Post("http://hub/"+op, "application/json", io.LimitReader(in, botInputLimit+1))
+	res, err := client.Post("http://hub/"+endpoint, "application/json", io.LimitReader(in, botInputLimit+1))
 	if err != nil {
 		return errors.New("Cannot reach the in-container bot control socket.")
 	}

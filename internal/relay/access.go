@@ -54,13 +54,13 @@ type browserSession struct {
 	Until time.Time
 }
 type accessStore struct {
-	mu          sync.Mutex
-	dir, origin string
-	aead        cipher.AEAD
-	data        accessFile
-	sessions    map[string]browserSession
-	pending     map[string]loginAttempt
-	client      *http.Client
+	mu                  sync.Mutex
+	dir, origin, prefix string
+	aead                cipher.AEAD
+	data                accessFile
+	sessions            map[string]browserSession
+	pending             map[string]loginAttempt
+	client              *http.Client
 }
 
 func openAccess(dir string) (*accessStore, error) {
@@ -89,7 +89,13 @@ func (a *accessStore) configure(origin string) {
 	}
 	a.origin = strings.TrimSuffix(origin, "/")
 }
-func (a *accessStore) redirect() string { return a.origin + "/auth/oidc/callback" }
+func (a *accessStore) redirect() string { return a.origin + a.prefix + "/auth/oidc/callback" }
+func (a *accessStore) sessionName() string {
+	if a.prefix == "" {
+		return sessionCookie
+	}
+	return sessionCookie + "_" + strings.TrimPrefix(a.prefix, "/o/")
+}
 func (a *accessStore) commit(next accessFile, actor Actor, text string) error {
 	e := Event{Text: text, At: time.Now().UTC().Format(time.RFC3339Nano), Actor: &actor}
 	next.Events = append([]Event{e}, next.Events...)
@@ -143,7 +149,7 @@ func (a *accessStore) recent() []Event {
 	return a.data.Events[:min(100, len(a.data.Events))]
 }
 func (a *accessStore) actor(r *http.Request) (Actor, bool) {
-	cookie, err := r.Cookie(sessionCookie)
+	cookie, err := r.Cookie(a.sessionName())
 	if err != nil || r.Header.Get("X-Cude-Request") != "workspace" || r.Header.Get("Origin") != a.origin {
 		return Actor{}, false
 	}
@@ -192,7 +198,7 @@ type accessRequest struct {
 
 func (a *accessStore) view(panel string) map[string]any {
 	cfg := a.data.Config
-	out := map[string]any{"Version": a.data.Version, "LoginURL": a.origin + "/auth/oidc/login", "Enabled": cfg.Enabled}
+	out := map[string]any{"Version": a.data.Version, "LoginURL": a.origin + a.prefix + "/auth/oidc/login", "Enabled": cfg.Enabled}
 	switch panel {
 	case "sso":
 		out["Issuer"], out["ClientID"], out["HasSecret"], out["Callback"] = cfg.Issuer, cfg.ClientID, cfg.Secret != "", a.redirect()

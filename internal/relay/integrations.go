@@ -42,6 +42,7 @@ type book struct {
 	Connections map[string]connection
 }
 type integrationStore struct {
+	prefix     string
 	bots       *botStore
 	access     *accessStore
 	generation atomic.Uint64
@@ -81,7 +82,7 @@ func (b *integrationStore) configure(origin string) {
 		origin = strings.TrimSuffix(override, "/")
 	}
 	for _, p := range providers {
-		b.settings[p] = config(p, origin)
+		b.settings[p] = organizationConfig(p, origin, b.prefix)
 	}
 }
 func (b *integrationStore) aead(create bool) (cipher.AEAD, error) {
@@ -239,12 +240,12 @@ func (b *integrationStore) connect(ctx context.Context, w http.ResponseWriter, r
 		}
 		return "", b.syncResources(ctx, p, connection{Auth: auth, Config: c.fingerprint()}, true)
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && c.redirect != origin+"/oauth/"+p+"/callback" {
+	if origin := r.Header.Get("Origin"); origin != "" && c.redirect != origin+b.prefix+"/oauth/"+p+"/callback" {
 		return "", errors.New("Open the dashboard on the registered callback origin before connecting.")
 	}
 	flow := oauthRequest{person, token(32), token(32), token(32), q.Org, b.data.Version, time.Now().Add(10 * time.Minute)}
 	b.pending[p] = flow
-	http.SetCookie(w, &http.Cookie{Name: "cude_" + p, Value: flow.Cookie, Path: "/oauth/" + p + "/callback", HttpOnly: true, Secure: strings.HasPrefix(c.redirect, "https:"), SameSite: http.SameSiteLaxMode, MaxAge: 600})
+	http.SetCookie(w, &http.Cookie{Name: "cude_" + p, Value: flow.Cookie, Path: b.prefix + "/oauth/" + p + "/callback", HttpOnly: true, Secure: strings.HasPrefix(c.redirect, "https:"), SameSite: http.SameSiteLaxMode, MaxAge: 600})
 	return c.authorization(flow.State, flow.Verifier), nil
 }
 func (b *integrationStore) callback(w http.ResponseWriter, r *http.Request) {
@@ -262,7 +263,7 @@ func (b *integrationStore) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(b.pending, p)
-	http.SetCookie(w, &http.Cookie{Name: cookie.Name, Path: r.URL.Path, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(b.settings[p].redirect, "https:")})
+	http.SetCookie(w, &http.Cookie{Name: cookie.Name, Path: b.prefix + r.URL.Path, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(b.settings[p].redirect, "https:")})
 	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 	defer cancel()
 	outcome := "denied"
@@ -276,7 +277,7 @@ func (b *integrationStore) callback(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	http.Redirect(w, r, "/?page=integrations&panel=development&provider="+p+"&result="+outcome, http.StatusSeeOther)
+	http.Redirect(w, r, b.prefix+"/?page=integrations&panel=development&provider="+p+"&result="+outcome, http.StatusSeeOther)
 }
 
 func (h *hub) integrationsAPI(w http.ResponseWriter, r *http.Request, decoder *json.Decoder, person Actor) {

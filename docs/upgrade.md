@@ -2,6 +2,10 @@
 
 The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
 
+## From 0.22.0-preview.8 to preview.9
+
+Back up both Hub and database volumes together before updating. Preview.9 keeps format 2, registers the initial workspace in the organization directory and preserves existing projects, jobs and Runner registrations. The CLI setup owner may rename that workspace and create [additional organizations](organizations.md). Install matching Runners and use fresh data directories for each new workspace. Restore the complete pre-update backup to roll back.
+
 ## 0.22.0-preview.8 breaks storage compatibility
 
 Use a separate fresh installation, including new Hub, PostgreSQL and Runner data directories. There is no automatic conversion from format 1. An existing database is refused. Preserve previous volumes, keys and binaries together for rollback. The historical upgrade instructions below only apply to their named versions. See [Hub scheduling](scheduling.md).

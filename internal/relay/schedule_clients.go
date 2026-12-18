@@ -24,7 +24,7 @@ func jobsCLI(args []string, in io.Reader, out io.Writer) error {
 		}
 		return err
 	}
-	if flags.NArg() != 0 || !validURL(*base) || !slices.Contains([]string{"list", "start", "cancel", "retry", "priority", "pause", "resume", "drain", "enable"}, req.Op) {
+	if flags.NArg() != 0 || !validHubURL(*base) || !slices.Contains([]string{"list", "start", "cancel", "retry", "priority", "pause", "resume", "drain", "enable"}, req.Op) {
 		return errToolFields
 	}
 	raw, err := io.ReadAll(io.LimitReader(in, 128))

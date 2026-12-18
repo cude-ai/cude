@@ -1,3 +1,4 @@
+import { organizationPath } from "./route-params"
 import { ProviderLogo } from "./provider-logo"
 import { FigmaFileInput } from "./figma-file"
 import { ListTable } from "./list-table"
@@ -415,7 +416,15 @@ export function DevelopmentIntegrations({ data, setData, locked, request }: Deve
                   </div>
                   <p>{p.setup}</p>
                   <p className="text-sm">
-                    Set these variables in the private hub .env file and run sh start.sh again.
+                    {organizationPath ? (
+                      <>
+                        Set these variables under{" "}
+                        <code className="break-all">{organizationPath.slice(3)}</code> in{" "}
+                        <code>CUDE_ORGANIZATION_PROVIDERS</code> and restart the Hub.
+                      </>
+                    ) : (
+                      "Set these variables in the private Hub environment file and restart the Hub."
+                    )}
                   </p>
                   <code>{x.Missing.join("\n")}</code>
                   {!__PREVIEW__ && (

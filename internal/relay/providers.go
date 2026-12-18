@@ -28,10 +28,24 @@ var providerFailure = errors.New("Provider request failed. Check access, registr
 var invalidConnection = errors.New("Access is missing, expired or changed. Reconnect and review the selection.")
 
 func config(p, origin string) providerConfig {
-	c := providerConfig{redirect: origin + "/oauth/" + p + "/callback", missing: []string{}}
+	return organizationConfig(p, origin, "")
+}
+func organizationConfig(p, origin, prefix string) providerConfig {
+	c := providerConfig{redirect: origin + prefix + "/oauth/" + p + "/callback", missing: []string{}}
+	// Application credentials for the initial organization must never be
+	// inherited by an organization added later, including machine identities.
+	lookup := os.Getenv
+	if prefix != "" {
+		var configs map[string]map[string]string
+		if json.Unmarshal([]byte(os.Getenv("CUDE_ORGANIZATION_PROVIDERS")), &configs) != nil {
+			configs = nil
+		}
+		local := configs[strings.TrimPrefix(prefix, "/o/")]
+		lookup = func(name string) string { return local[name] }
+	}
 	read := func(s string) string {
 		name := "CUDE_" + strings.ToUpper(p) + "_" + s
-		v := strings.TrimSpace(os.Getenv(name))
+		v := strings.TrimSpace(lookup(name))
 		if v == "" {
 			c.missing = append(c.missing, name)
 		}
@@ -78,7 +92,7 @@ func config(p, origin string) providerConfig {
 		c.api = "https://api.cloudflare.com/client/v4"
 	case "infisical":
 		c.redirect = ""
-		region := os.Getenv("CUDE_INFISICAL_REGION")
+		region := lookup("CUDE_INFISICAL_REGION")
 		if region == "" {
 			region = "us"
 		}
