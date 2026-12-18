@@ -12,7 +12,7 @@ import (
 )
 
 const containerKey = "/run/cude/admin"
-const version = "0.26.0-preview.8"
+const version = "0.27.0-preview.8"
 
 func dashboardLink() error {
 	data, err := os.ReadFile(containerKey)
@@ -40,7 +40,7 @@ func checkHealth() error {
 	return nil
 }
 
-var downloadName = regexp.MustCompile("^(cude-(linux|darwin)-(amd64|arm64)|SHA256SUMS)$")
+var downloadName = regexp.MustCompile("^(cude-(linux|darwin)-(amd64|arm64)|SHA256SUMS|VERSION)$")
 
 func serveDownload(w http.ResponseWriter, r *http.Request, dir string) {
 	name := filepath.Base(r.URL.Path)
