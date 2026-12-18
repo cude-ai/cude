@@ -286,6 +286,10 @@ func (h *hub) integrationsAPI(w http.ResponseWriter, r *http.Request, decoder *j
 		w.WriteHeader(400)
 		return
 	}
+	if q.Op != "list" && !person.mayConfigure() {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	b := h.integrations
 	b.mu.Lock()
 	defer b.mu.Unlock()

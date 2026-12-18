@@ -322,6 +322,10 @@ func (h *hub) organizationHandler() http.Handler {
 // The browser and the MCP adapter use the same domain handlers and version checks.
 // Only the verified server-side actor reaches this entry point.
 func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json.Decoder, person Actor, clientID string) {
+	if !person.permitsRoute(r.URL.Path) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	out := json.NewEncoder(w)
 	audit := func(text string) bool {
 		if clientID != "" {
@@ -392,6 +396,10 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if !person.mayConfigure() && change.Op != "team" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		if err := h.changeAgent(change); err != nil {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": err.Error()})
@@ -465,7 +473,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if (a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+		if !person.permitsAction(a.Op) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
