@@ -295,6 +295,7 @@ export type AgentCatalog = {
   Assignments: Assignment[]
 }
 export type Workspace = {
+  Organizations?: import("./organization-switcher").Organizations
   Viewer?: import("./access-data").Actor
   Activity?: import("./access-data").Entry[]
   ToolDefaults?: ToolDefaults

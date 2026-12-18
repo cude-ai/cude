@@ -58,8 +58,11 @@ const sample = (owner: string): Key[] => [
     Expires: day(-1),
   },
 ]
+import { organizationPath } from "./route-params"
 export function MCPAccess({ person, state, request, locked }: MCPProps) {
-  const endpoint = __PREVIEW__ ? "https://hub.example.com/mcp" : location.origin + "/mcp"
+  const endpoint = __PREVIEW__
+    ? "https://hub.example.com/mcp"
+    : location.origin + organizationPath + "/mcp"
   const [rows, setRows] = useState<Key[]>()
   const [dialog, open] = useState<"new" | "issued" | Key>()
   const [name, rename] = useState("")

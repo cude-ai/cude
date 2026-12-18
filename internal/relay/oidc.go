@@ -73,7 +73,9 @@ func (a *accessStore) discover(parent context.Context, cfg loginConfig) (*oidc.P
 func (a *accessStore) cookie(w http.ResponseWriter, name, value string, seconds int) {
 	path := "/"
 	if name == loginCookie {
-		path = "/auth/oidc/callback"
+		path = a.prefix + "/auth/oidc/callback"
+	} else if name == sessionCookie {
+		name = a.sessionName()
 	}
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, MaxAge: seconds, Path: path, Secure: strings.HasPrefix(a.origin, "https://"), HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
@@ -87,7 +89,7 @@ func (a *accessStore) login(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, client, e := a.discover(r.Context(), cfg)
 	if e != nil {
-		http.Redirect(w, r, "/?login=unavailable", 303)
+		http.Redirect(w, r, a.prefix+"/?login=unavailable", 303)
 		return
 	}
 	state := token(32)
@@ -100,7 +102,7 @@ func (a *accessStore) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(a.pending) >= 256 || cfg != a.data.Config {
-		http.Redirect(w, r, "/?login=unavailable", 303)
+		http.Redirect(w, r, a.prefix+"/?login=unavailable", 303)
 		return
 	}
 	a.pending[state] = f
@@ -204,7 +206,7 @@ func (a *accessStore) admit(cfg loginConfig, id, email, name string) string {
 	return raw
 }
 func (a *accessStore) signOut(w http.ResponseWriter, r *http.Request, person Actor) {
-	if c, e := r.Cookie(sessionCookie); e == nil {
+	if c, e := r.Cookie(a.sessionName()); e == nil {
 		a.mu.Lock()
 		delete(a.sessions, digest(c.Value))
 		a.mu.Unlock()
@@ -234,11 +236,11 @@ func (a *accessStore) authHTTP(w http.ResponseWriter, r *http.Request) {
 		raw := a.callback(r)
 		a.cookie(w, loginCookie, "", -1)
 		if raw == "" {
-			http.Redirect(w, r, "/?login=failed", 303)
+			http.Redirect(w, r, a.prefix+"/?login=failed", 303)
 			return
 		}
 		a.cookie(w, sessionCookie, raw, 8*3600)
-		http.Redirect(w, r, "/?login=success", 303)
+		http.Redirect(w, r, a.prefix+"/?login=success", 303)
 	default:
 		http.NotFound(w, r)
 	}

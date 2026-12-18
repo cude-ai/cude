@@ -115,7 +115,10 @@ func openRecords(ctx context.Context, h *hub, dsn string) error {
 		return incompatibleRecords
 	}
 	var org string
-	if tx.QueryRowContext(ctx, "SELECT organization FROM cude_installation WHERE format=2").Scan(&org) != nil || org != s.org || tx.Commit() != nil {
+	if tx.QueryRowContext(ctx, "SELECT organization FROM cude_installation WHERE format=2").Scan(&org) != nil || org != s.org {
+		return recordUnavailable
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO cude_organizations(organization, installation) VALUES($1,$1) ON CONFLICT DO NOTHING", org); err != nil || tx.Commit() != nil {
 		return recordUnavailable
 	}
 	if writePrivate(filepath.Join(h.dir, "records.bound"), data) != nil {

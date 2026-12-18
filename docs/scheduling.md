@@ -1,4 +1,4 @@
-# Hub scheduling in 0.22.0-preview.8
+# Hub scheduling in 0.22
 
 Use a fresh PostgreSQL-backed Hub and matching Runners. Format 2 changes project identity and the execution protocol. The Hub refuses format 1 data. Keep previous volumes separate. The standalone development mode without a database retains the local command loop and has no central queue.
 
@@ -30,7 +30,7 @@ Development setup uses a separate detached checkout. The first matching root man
 
 ## Consistency and recovery
 
-One Hub manages an installation. Project IDs derive from the installation and project key. The original Runner remains the board editor and stores approved files. Other eligible machines can execute queued jobs, including while that editor is offline. Reconnect it to edit or view its synchronized local board.
+One Hub manages an installation. Each [organization](organizations.md) has its own queue, placement rules, subscription groups and Runner registry. Project IDs derive from the organization and project key. The original Runner remains the board editor and stores approved files. Other eligible machines can execute queued jobs, including while that editor is offline. Reconnect it to edit or view its synchronized local board.
 
 The Hub keeps an in-memory scheduling index backed by authenticated, encrypted PostgreSQL records. Each mutation compares the expected row version. A job attempt has a random lease, a 90-second deadline and renewals roughly every 20 seconds. A Runner cancels its worker before an unrenewed lease expires. The Hub rejects a stale, duplicate, revoked or wrong-machine result. The terminal job update and project revision commit in one transaction. Only the matching task, conversation reply, suggestion set, profile or verification record is incorporated. Unrelated sibling results survive. On reconnect the editor can advance from a known earlier checksum across job-only revisions. Unknown board changes still require investigation.
 

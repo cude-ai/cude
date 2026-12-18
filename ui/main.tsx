@@ -18,6 +18,12 @@ import { pageBody } from "./detail-navigation"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { RefreshCw, ArrowRightLeft, ArrowLeft } from "lucide-react"
+import { organizationPath } from "./route-params"
+import {
+  OrganizationSwitcher,
+  type Organizations,
+  type OrganizationAction,
+} from "./organization-switcher"
 import { WorkspaceShell, sectionOf } from "./workspace"
 import { ProjectDirectory, MachineDirectory, Activities, NewProject } from "./organization"
 import { projectRows, activityRows, projectKey, type ProjectRow } from "./directory"
@@ -88,7 +94,7 @@ if (!__PREVIEW__) {
 }
 async function request<T>(path: string, data: unknown = {}, signal?: AbortSignal): Promise<T> {
   if (__PREVIEW__) throw new Error("offline")
-  const res = await fetch("/api/" + path, {
+  const res = await fetch(organizationPath + "/api/" + path, {
     signal,
     method: "POST",
     headers: {
@@ -310,6 +316,79 @@ function remember(route: Route, replace = false) {
   writeRouteParams(query, replace)
 }
 function App() {
+  const [organizations, setOrganizations] = useState<Organizations | undefined>(() =>
+    __PREVIEW__
+      ? {
+          Current: "default",
+          Owner: true,
+          Choices: [
+            { ID: "default", Name: "Northwind", Role: "Admin" },
+            { ID: "second", Name: "Contoso Labs", Role: "Admin" },
+            { ID: "third", Name: "Fabrikam", Role: "Admin" },
+          ],
+        }
+      : undefined,
+  )
+  const changeOrganization: OrganizationAction = async (op, value) => {
+    if (!organizations) return
+    if (__PREVIEW__) {
+      if (
+        op !== "switch" &&
+        organizations.Choices.some(
+          (o) =>
+            o.Name.toLowerCase() === value.toLowerCase() &&
+            (op === "create" || o.ID !== organizations.Current),
+        )
+      )
+        throw new Error("Choose a unique organization name.")
+      const id =
+        op === "create"
+          ? "sample-" + organizations.Choices.length
+          : op === "rename"
+            ? organizations.Current
+            : value
+      const rows =
+        op === "create"
+          ? [...organizations.Choices, { ID: id, Name: value, Role: "Admin" }]
+          : organizations.Choices.map((o) =>
+              op === "rename" && o.ID === id ? { ...o, Name: value } : o,
+            )
+      setOrganizations({ ...organizations, Current: id, Choices: rows })
+      if (op !== "rename") {
+        setList(id === "default" ? demoMachines() : [])
+        setState(id === "default" ? "full" : "empty")
+        setCatalog(id === "default" ? demoCatalog() : emptyCatalog())
+        setConnections(demoConnections(id !== "default", false))
+        setActivity([])
+        access.current = null
+        nav("projects")
+      }
+      return
+    }
+    const result = await request<{ ID: string; Path: string }>(
+      "organizations",
+      op === "switch" ? { Op: op, ID: value } : { Op: op, Name: value },
+    )
+    if (op === "rename") {
+      setOrganizations(await request<Organizations>("organizations", { Op: "list" }))
+      return
+    }
+    // Never carry query filters, unsaved forms, in-flight responses or project IDs across workspaces.
+    const root = result.ID === "default" ? "/" : "/o/" + result.ID + "/"
+    if (
+      (result.ID !== "default" && !/^[a-f0-9]{24}$/.test(result.ID)) ||
+      (result.Path !== root && result.Path !== root + "auth/oidc/login")
+    )
+      throw new Error("Invalid organization path.")
+    location.assign(result.Path)
+  }
+  useEffect(() => {
+    const reload = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload()
+    }
+    window.addEventListener("pageshow", reload)
+    return () => window.removeEventListener("pageshow", reload)
+  }, [])
   const [viewer, setViewer] = useState<Actor | undefined>(() =>
     __PREVIEW__ ? sampleAdmin : undefined,
   )
@@ -348,7 +427,7 @@ function App() {
     }
     await request("logout")
     sessionStorage.removeItem("cude.dashboard")
-    location.replace("/")
+    location.replace(organizationPath + "/")
   }
   const [list, setList] = useState<Machine[]>(() => (__PREVIEW__ ? demoMachines() : []))
   const [catalog, setCatalog] = useState<AgentCatalog>(() =>
@@ -453,6 +532,7 @@ function App() {
       }
       viewerID = result.Viewer?.ID || ""
       setViewer(result.Viewer)
+      setOrganizations(result.Organizations)
       setActivity(result.Activity || [])
       setDownloads(!!result.Downloads)
       const data = result.Machines
@@ -481,6 +561,7 @@ function App() {
         viewerID = ""
         setActivity([])
         setViewer(undefined)
+        setOrganizations(undefined)
         setState("denied")
       } else setState(seen.current ? "stale" : "error")
     } finally {
@@ -1029,6 +1110,16 @@ function App() {
     )
   return (
     <WorkspaceShell
+      organization={
+        organizations ? (
+          <OrganizationSwitcher
+            narrow={width < 768}
+            directory={organizations}
+            change={changeOrganization}
+          />
+        ) : null
+      }
+      organizationName={organizations?.Choices.find((o) => o.ID === organizations.Current)?.Name}
       account={viewer ? <Account person={viewer} logout={logout} /> : null}
       {...{ state, go, choose, dark, toggle, width, page }}
       detail={title}

@@ -1,3 +1,4 @@
+import { organizationPath } from "./route-params"
 import { useState } from "react"
 import { Copy, Check } from "lucide-react"
 import { Button } from "./components/ui/button"
@@ -67,13 +68,18 @@ export function PairMachine({
   const download =
     "curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/main/install.sh | bash"
   const cli = downloads ? '"$HOME/.local/bin/cude"' : "cude"
+  const orgID = organizationPath.slice(3)
+  const managed =
+    downloads && orgID ? 'CUDE_HOME="$HOME/.local/share/cude-' + orgID + '" ' + cli : cli
   const command =
-    cli +
+    managed +
     (downloads ? " runner install --hub " : " runner join --hub ") +
     host +
+    organizationPath +
+    (orgID ? ' --data "$HOME/.cude-' + orgID + '"' : "") +
     (flag ? " --tools " + flag : "") +
     (interactive ? " --interactive-login" : "") +
-    (downloads ? " &&\n" + cli + " runner start" : "")
+    (downloads ? " &&\n" + managed + " runner start" : "")
   const issue = async () => {
     setBusy(true)
     setError("")

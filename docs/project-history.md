@@ -14,7 +14,7 @@ A standalone development Hub can opt in using `CUDE_DATABASE_URL` with a dedicat
 
 1. Use a fresh format 2 installation. Enroll matching Runners.
 2. Preserve both volumes and the private Runner directories together. The encrypted queue, policy and notification state share the database with project history.
-3. The installation and project key determine project identity. Names can repeat. The original Runner edits the board. The Hub applies scoped results from eligible workers and synchronizes the editor across job revisions.
+3. The organization and project key determine project identity. Names can repeat. The original Runner edits the board. The Hub applies scoped results from eligible workers and synchronizes the editor across job revisions.
 4. Open **Projects → History**. Inspect the task totals, last decisions and feature results. Select a revision to see the recorded evaluation. Filtering applies to one page of up to 30 revisions. A disconnected machine with saved records opens its history directly. Opening a revision never changes the working board.
 5. The Runner still writes its working board. The Hub accepts completed snapshots using a project-specific revision permit and records the initiating user. A conflicting snapshot pauses changes on the machine. Preserve both copies and compare the latest known good backup before recovery. Never repair by deleting records or re-enrolling the Runner.
 

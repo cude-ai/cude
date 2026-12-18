@@ -1,6 +1,6 @@
 # Connect an MCP client
 
-The Cude Hub serves Model Context Protocol tools at `/mcp` over stateless Streamable HTTP. It uses the Hub's existing origin, user directory, project history and Runner connection. There is no separate process or listening port.
+The Cude Hub serves Model Context Protocol tools at `/mcp` in the initial workspace and `/o/<id>/mcp` in additional workspaces over stateless Streamable HTTP. It uses the Hub's existing origin, user directory, project history and Runner connection. There is no separate process or listening port.
 
 ## Connect
 
@@ -13,7 +13,7 @@ Only use a client you trust with the entire workspace. Even read access can expo
 
 ## Available tools
 
-The client discovers typed arguments with `tools/list`. Prefix each name below with `cude_`. Each level includes the previous level. Scope applies across the organization represented by this Hub.
+The client discovers typed arguments with `tools/list`. Prefix each name below with `cude_`. Each level includes the previous level. Scope applies only to the issuing organization. Switching workspaces never changes the organization of an existing token.
 
 | Level | Purpose | Additional tools |
 | --- | --- | --- |

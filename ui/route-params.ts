@@ -1,3 +1,7 @@
+// The path fixes the organization for the lifetime of this document.
+export const organizationPath = __PREVIEW__
+  ? ""
+  : location.pathname.match(/^\/o\/[a-f0-9]{24}(?=\/)/)?.[0] || ""
 // A file preview can change its fragment without changing the local document path.
 const offlineFile = __PREVIEW__ && ["file:", "blob:"].includes(location.protocol)
 export function routeParams() {

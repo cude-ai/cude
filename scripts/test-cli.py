@@ -90,12 +90,15 @@ exit 0
     for action in ("start", "status", "restart", "dashboard", "stop"):
         run("hub", action)
     run("hub", "bot", "list")
+    run("hub", "bot", "--organization", "1"*24, "list")
+    run("hub", "bot", "--organization", "../wrong", "list", fail=True)
     subprocess.run([str(cli), "hub", "bot", "status"], env=env, cwd=work, input=b"{}", check=True, timeout=30)
     run("hub", "bot", "status", "unexpected", fail=True)
     run("hub", "bot", "unknown", fail=True)
     run("hub", "bot", "set", "unexpected", fail=True)
     calls = (home / "calls").read_text()
     assert "exec -T hub /cude bot-control list" in calls
+    assert "exec -T hub /cude bot-control o/" + "1"*24 + "/list" in calls
     assert "exec -T hub /cude bot-control status" in calls
     assert "up --build --detach --wait" in calls and "--project-name cudeclitest" in calls
     assert "--volumes" not in calls

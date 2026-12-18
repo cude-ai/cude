@@ -1,3 +1,4 @@
+import { organizationPath } from "./route-params"
 import { MCPAccess, type MCPProps } from "./mcp-access"
 import { useState, useEffect, type ReactNode } from "react"
 import {
@@ -46,7 +47,7 @@ export function SignIn({
   useEffect(() => {
     if (__PREVIEW__) return
     const controller = new AbortController()
-    fetch("/auth/status", { signal: controller.signal })
+    fetch(organizationPath + "/auth/status", { signal: controller.signal })
       .then((r) => r.json())
       .then((data) => set(data.Enabled === true))
       .catch(() => {
@@ -82,7 +83,9 @@ export function SignIn({
         {enabled && (
           <Button
             className="min-h-11"
-            onClick={() => (__PREVIEW__ ? onPreview() : location.assign("/auth/oidc/login"))}
+            onClick={() =>
+              __PREVIEW__ ? onPreview() : location.assign(organizationPath + "/auth/oidc/login")
+            }
           >
             <KeyRound />
             Continue with SSO
@@ -136,7 +139,7 @@ export function Account({ person, logout }: { person: Actor; logout: () => Promi
             <strong>{person.Name}</strong>
             {person.Email && <p>{person.Email}</p>}
             <div>
-              <Tag v="neutral">{person.Role}</Tag>
+              <Tag v="neutral">{person.Method === "Local" ? "Hub owner" : person.Role}</Tag>
             </div>
           </div>
           {error && <p role="alert">Could not confirm sign-out. Try again.</p>}
