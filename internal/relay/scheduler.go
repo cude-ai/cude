@@ -49,10 +49,11 @@ func (q *scheduler) reservations() reservations {
 	return r
 }
 func (p schedulingPolicy) group(machine, provider string) (string, int) {
-	for name, c := range p.Connections {
-		if c.Provider == provider && slices.Contains(c.Runners, machine) {
-			return name, c.Limit
+	if name, c := p.connection(machine, provider); name != "" {
+		if c.SharedWith != "" {
+			return c.SharedWith, p.Connections[c.SharedWith].Limit
 		}
+		return name, c.Limit
 	}
 	return machine + "/" + provider, 0
 }
@@ -150,6 +151,9 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 	q := h.schedule
 	p := q.policy
 	pr := p.Projects[j.Project]
+	if j.Actor.Method == "OIDC" && h.access.membership(j.Actor) == "" {
+		return placement{}, "The initiating user no longer has organization access"
+	}
 	_, team := h.catalog.teamFor(j.Action.Machine, j.Project)
 	best := placement{}
 	reason := "No eligible Runner"
@@ -250,6 +254,13 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 					break
 				}
 				if r.logins[id+"/"+model.Engine+"/"+w.Auth[model.Engine].At] || checkProfiles(w, []Model{model}) != nil {
+					continue
+				}
+				required := ""
+				if index < len(ar.Subscriptions) {
+					required = ar.Subscriptions[index]
+				}
+				if !p.permitsSession(j.Actor.ID, id, model.Engine, required) {
 					continue
 				}
 				g, limit := p.group(id, model.Engine)

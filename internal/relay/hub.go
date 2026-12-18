@@ -633,6 +633,11 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 				out.Encode(map[string]string{"Error": err.Error()})
 				return
 			}
+			if h.schedule != nil && !h.schedule.policy.permitsDirect(person.ID, m.State, a) {
+				w.WriteHeader(403)
+				out.Encode(fields{"Error": "This Runner session is paused, unlinked or assigned to another user."})
+				return
+			}
 			if !audit("Requested " + actionLabel(a.Op) + " · " + m.State.Name) {
 				return
 			}

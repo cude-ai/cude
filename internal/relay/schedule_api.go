@@ -35,6 +35,7 @@ type poolStatus struct {
 	Cooldown, LastSuccess time.Time
 }
 type jobsView struct {
+	Owners   []subscriptionOwner `json:",omitempty"`
 	Jobs     []jobSummary
 	Capacity []runnerCapacity
 	Pools    []poolStatus
@@ -71,13 +72,19 @@ func (p schedulingPolicy) valid() bool {
 		}
 	}
 	for _, rule := range p.Agents {
-		if !slices.Contains([]string{"", "fixed", "priority", "balanced"}, rule.Strategy) || !selection(rule.Selection, rule.Target) || rule.Limit < 0 || rule.Limit > 10000 || len(rule.Models) > 32 {
+		if !p.validRoute(rule) || !slices.Contains([]string{"", "fixed", "priority", "balanced"}, rule.Strategy) || !selection(rule.Selection, rule.Target) || rule.Limit < 0 || rule.Limit > 10000 || len(rule.Models) > 32 {
 			return false
 		}
 	}
 	seen := map[string]bool{}
 	for name, c := range p.Connections {
-		if name == "new" || name == "__proto__" || !validText(name, 80) || strings.Contains(name, "/") || !knownTool(c.Provider) || c.Limit < 0 || c.Limit > 10000 || len(c.Runners) == 0 {
+		if c.SharedWith != "" {
+			root, ok := p.Connections[c.SharedWith]
+			if !ok || c.Provider != "opencode" || root.Provider != "codex" || c.Owner != root.Owner || c.Limit != 0 {
+				return false
+			}
+		}
+		if !validPoolName(name) || !knownTool(c.Provider) || c.Limit < 0 || c.Limit > 10000 || len(c.Runners) == 0 {
 			return false
 		}
 		for _, id := range c.Runners {
@@ -95,6 +102,7 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 	v := jobsView{Paused: q.policy.Paused, Version: q.policy.Version, Jobs: []jobSummary{}, Notices: []jobNotice{}, Capacity: []runnerCapacity{}, Pools: []poolStatus{}}
 	if reveal && user.Role == adminRole {
 		v.Policy = &q.policy
+		v.Owners = h.subscriptionOwners()
 	}
 	prefs := q.inbox["user/"+user.ID]
 	v.Muted = prefs.Muted
@@ -106,7 +114,9 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 	usage := q.reservations()
 	pool := map[string]poolStatus{}
 	for id, c := range q.policy.Connections {
-		pool[id] = poolStatus{ID: id, Provider: c.Provider, Limit: c.Limit, Active: usage.groups[id], Cooldown: usage.cooled[id]}
+		if c.SharedWith == "" {
+			pool[id] = poolStatus{ID: id, Provider: c.Provider, Limit: c.Limit, Active: usage.groups[id], Cooldown: usage.cooled[id]}
+		}
 	}
 	for id, m := range h.machines {
 		rr := q.policy.Runners[id]
@@ -123,6 +133,9 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 				notify("login/"+id+"/"+k+"/"+auth.At, "", "blocked", m.State.Name, "Sign in to "+k+" and verify the session on this Runner", m.seen)
 			}
 			key, limit := q.policy.group(id, k)
+			if _, exists := pool[key]; exists {
+				continue
+			}
 			pool[key] = poolStatus{ID: key, Provider: k, Limit: limit, Active: usage.groups[key], Cooldown: usage.cooled[key]}
 		}
 		if m.State.Plan != nil && m.State.Phase == "active" {
@@ -235,6 +248,9 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 			if req.Policy == nil || req.Policy.Version != p.Version || !req.Policy.valid() {
 				return errors.New("Check scheduling rules, timeouts and unique subscription memberships.")
 			}
+			if err := h.prepareBindings(p, req.Policy); err != nil {
+				return err
+			}
 			if encoded(p.Connections) != encoded(req.Policy.Connections) && len(q.reservations().running) > 0 {
 				return errors.New("Drain active jobs before moving shared subscriptions.")
 			}
@@ -282,6 +298,7 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 		if j.Status != "held" || j.Reason != "Manual start" {
 			return versionConflict
 		}
+		j.Actor = user
 		j.set("queued", "Ready for assignment")
 	case "cancel":
 		if j.terminal() || j.Status == "stopping" {

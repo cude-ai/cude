@@ -35,6 +35,7 @@ type projectRule struct {
 	Setup, Cleanup          string
 }
 type agentRule struct {
+	Subscriptions     []string `json:",omitempty"`
 	Strategy          string
 	Limit             int
 	Models            []string
@@ -42,11 +43,14 @@ type agentRule struct {
 	Requires          []string
 }
 type connectionRule struct {
-	Provider string
-	Runners  []string
-	Limit    int
+	Owner, SharedWith string `json:",omitempty"`
+	Disabled          bool   `json:",omitempty"`
+	Provider          string
+	Runners           []string
+	Limit             int
 }
 type schedulingPolicy struct {
+	Unlinked    map[string]bool `json:",omitempty"`
 	Version     int64
 	Paused      bool
 	Runners     map[string]runnerRule
