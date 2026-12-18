@@ -163,6 +163,9 @@ func (r *runner) invoke(ctx context.Context, role string, fn func(context.Contex
 		if !ok || model != profile {
 			return errors.New("Check the model configuration.")
 		}
+		if r.worker != nil {
+			r.worker.provider = model.Engine
+		}
 		s.Attempt = token(8)
 		s.Using = model.Label
 		s.Next = ""

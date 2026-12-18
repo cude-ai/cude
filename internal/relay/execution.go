@@ -48,6 +48,7 @@ type agentAttempt struct {
 }
 
 type execution struct {
+	retain bool
 	executionRecord
 	checkBlocked bool
 	dir, path    string
@@ -185,6 +186,12 @@ func (x *execution) finish(outcome string) error {
 			safe = false
 		}
 	}
+	if x.retain && safe && x.ownsDirectory() && (outcome == "failed" || outcome == "blocked" || outcome == "timed-out") {
+		if root, e := privateRoot(filepath.Dir(filepath.Dir(x.dir)), "failed-jobs"); e == nil && x.ownsDirectory() && os.Rename(x.dir, filepath.Join(root, x.ID)) == nil {
+			x.Cleanup = "retained"
+			return x.save()
+		}
+	}
 	if safe && x.ownsDirectory() {
 		x.Bytes = workspaceBytes(x.dir)
 		if x.ownsDirectory() && os.RemoveAll(x.dir) == nil {
@@ -231,7 +238,11 @@ func (r *runner) execute(ctx context.Context, a Action, fn func(context.Context)
 			err = errors.Join(err, e)
 		}
 	}()
-	err = fn(context.WithValue(ctx, executionKey{}, x))
+	if r.worker != nil {
+		r.worker.execution = x.ID
+		x.retain = r.worker.Days["failed"] > 0
+	}
+	err = r.environment(ctx, x, a, func() error { return fn(context.WithValue(ctx, executionKey{}, x)) })
 	outcome = executionOutcome(ctx, err)
 	if a.Op == "runChecks" && outcome == "succeeded" && x.checkBlocked {
 		outcome = "blocked"

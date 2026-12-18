@@ -1,3 +1,5 @@
+import { useCheckout } from "./repository-draft"
+import type { Checkout, Task } from "./types"
 import { useState, type FormEvent } from "react"
 import {
   ArrowLeft,
@@ -57,6 +59,8 @@ export function Features({
   const rows = s.Plan?.Features || []
   const tasks = s.Tasks || []
   const current = rows.find((f) => f.ID === selected)
+  const [files, scopeFiles] = useState<Record<string, Checkout>>({})
+  const [scopeTask, setScopeTask] = useState<Task>()
   const [editor, edit] = useState<Editor>()
   const [accept, confirm] = useState<number>()
   const [sending, send] = useState(false)
@@ -96,7 +100,11 @@ export function Features({
         edit(undefined)
         confirm(undefined)
         report(
-          __PREVIEW__ ? "Updated in this offline preview only." : "Request sent to the runner.",
+          __PREVIEW__
+            ? "Updated in this offline preview only."
+            : a.Op === "approvePlan"
+              ? "Plan approved. Track eligible work and prerequisites in Jobs."
+              : "Request sent to the runner.",
         )
       } else report("Could not save this action. Check the latest project status.")
     } finally {
@@ -146,6 +154,28 @@ export function Features({
                 {s.Current.Name} · {current.Priority} · Scope v{current.Revision}
               </p>
             </div>
+            {s.Scheduled &&
+              admin &&
+              !current.Confirmed &&
+              needed?.some((t) => t.Status === "backlog") && (
+                <Button
+                  disabled={readonly}
+                  onClick={() =>
+                    submit({
+                      Op: "approvePlan",
+                      FeatureID: current.ID,
+                      PlanRevision: current.Revision,
+                      PlanFiles: Object.fromEntries(
+                        Object.entries(files).filter(([id]) =>
+                          needed.some((t) => t.ID === id && t.Status === "backlog"),
+                        ),
+                      ),
+                    })
+                  }
+                >
+                  Approve development plan
+                </Button>
+              )}
             {!current.Confirmed && (
               <Button variant="outline" disabled={readonly} onClick={() => begin(current)}>
                 <Pencil />
@@ -153,6 +183,22 @@ export function Features({
               </Button>
             )}
           </header>
+          {scopeTask && (
+            <FileScope
+              key={scopeTask.ID}
+              s={s}
+              task={scopeTask}
+              resources={resources}
+              close={() => setScopeTask(undefined)}
+              choose={(c) => {
+                const next = { ...files }
+                if (c) next[scopeTask.ID] = c
+                else delete next[scopeTask.ID]
+                scopeFiles(next)
+                setScopeTask(undefined)
+              }}
+            />
+          )}
           <section className="grid min-w-0 gap-2 rounded-lg border p-4">
             <h2 className="text-base">Acceptance criteria</h2>
             <p className="whitespace-pre-wrap text-sm">{current.Criteria}</p>
@@ -206,6 +252,26 @@ export function Features({
                   ),
                 },
                 { title: "Priority", cell: (t) => t.Priority },
+                ...(s.Scheduled && admin && !current.Confirmed
+                  ? [
+                      {
+                        title: "Plan source",
+                        cell: (t: Task) =>
+                          t.Status === "backlog" && !t.Output ? (
+                            <Button
+                              className="relative z-10"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setScopeTask(t)}
+                            >
+                              {files[t.ID] ? files[t.ID].Paths.length + " files" : "Select files"}
+                            </Button>
+                          ) : (
+                            "—"
+                          ),
+                      },
+                    ]
+                  : []),
                 {
                   title: "Local review",
                   cell: (t) =>
@@ -807,6 +873,34 @@ function FeatureForm({
           </Button>
         </div>
       </form>
+    </Modal>
+  )
+}
+
+function FileScope({
+  s,
+  task,
+  resources,
+  close,
+  choose,
+}: {
+  s: State
+  task: Task
+  resources?: SharedResource[]
+  close: () => void
+  choose: (checkout?: Checkout) => void
+}) {
+  const source = useCheckout(s, task, resources)
+  return (
+    <Modal title="Plan source" desc={task.Title} close={close}>
+      {source.fields}
+      <p className="text-sm text-muted-foreground">
+        The Hub resolves the selected files when you approve this plan. Connected code tasks without
+        files stay on hold.
+      </p>
+      <Button disabled={source.blocked} onClick={() => choose(source.checkout)}>
+        {source.checkout ? "Use selected files" : "Clear selection"}
+      </Button>
     </Modal>
   )
 }

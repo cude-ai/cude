@@ -95,6 +95,9 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	Slots                                               int               `json:",omitempty"`
+	Capabilities                                        []string          `json:",omitempty"`
+	Scheduled                                           bool              `json:",omitempty"`
 	PendingCheck                                        *VerificationRun  `json:",omitempty"`
 	CheckEnvironment                                    string            `json:",omitempty"`
 	SupportsChecks                                      bool              `json:",omitempty"`
@@ -138,6 +141,9 @@ type State struct {
 	Events                                              []Event
 }
 type Action struct {
+	PlanFiles                                 map[string]CheckoutRequest `json:",omitempty"`
+	prepared                                  map[string]Action
+	PlanRevision                              uint64          `json:",omitempty"`
 	Profile                                   *ProfileRequest `json:",omitempty"`
 	Note                                      *Note           `json:",omitempty"`
 	Heads                                     []string        `json:",omitempty"`
@@ -172,6 +178,7 @@ type Action struct {
 	Version                                   uint64
 }
 type runner struct {
+	worker   *jobOffer
 	auditRef string
 	sources  []Source
 	runs     AgentRuns
@@ -292,6 +299,9 @@ func (r *runner) initialize(id string) error {
 	return r.save()
 }
 func (r *runner) save() error {
+	if r.worker != nil {
+		return nil
+	}
 	o := r.o
 	signature := digest(encoded([]string{o.Project, o.GitLab, o.GitLabHost, o.GitHub, o.Azure, o.Worker, o.Account, r.state.ID}))
 	return writePrivate(r.stateFile(r.state.ID), []byte(encoded(struct {
@@ -779,7 +789,7 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 		if x.Order > highest {
 			highest = x.Order
 		}
-		if x.Status == "waiting" && x.ID != a.TaskID && a.Op == "task" {
+		if r.worker == nil && x.Status == "waiting" && x.ID != a.TaskID && a.Op == "task" {
 			return errors.New("Finish or edit the task waiting for quota first.")
 		}
 		if x.Status == "review" {
@@ -789,7 +799,7 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	if t == nil {
 		return invalid
 	}
-	if a.Op == "task" && !pending && t.Status != "accepted" {
+	if a.Op == "task" && (!pending || r.worker != nil) && t.Status != "accepted" && t.Status != "review" {
 		return r.execute(ctx, a, func(ctx context.Context) error {
 			x := currentExecution(ctx)
 			if a.Checkout != nil {

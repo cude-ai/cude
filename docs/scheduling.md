@@ -1,19 +1,51 @@
-# Runner scheduling
+# Hub scheduling in 0.22.0-preview.8
 
-## Eligibility
+Use a fresh PostgreSQL-backed Hub and matching Runners. Format 2 changes project identity and the execution protocol. The Hub refuses format 1 data. Keep previous volumes separate. The standalone development mode without a database retains the local command loop and has no central queue.
 
-Prerequisites are tasks in the same project. Add or remove them in the task editor while the task is editable. The Hub and Runner reject duplicates, missing IDs, self-links and cycles. Filtering the picker retains hidden selections. Selecting a prerequisite in the overview opens that task. Other projects may have tasks with the same title or local identifier.
+## Run a feature
 
-A prerequisite releases dependent work when its currently approved output matches the stored review revision and a passing local check. The child records its prerequisite IDs in its review revision. Agents receive the approved prerequisite titles and revision references. This keeps local progress independent of final feature acceptance. Verified repository merges are still required for completion. An older approval without matching checks cannot release dependent work.
+1. Enroll a trusted Runner. Run `cude runner start --concurrency 4 --capabilities linux,frontend` to advertise four concurrent job slots and two additional labels. The default is one slot. Supported values are 1–64. Installed development tools and mapped repositories also contribute capabilities. A slot executes one job and one model step at a time.
+2. Open **Jobs → Scheduling settings**. Select an agent and enter an ordered list of model IDs present on eligible Runners. A global model list removes the need to assign the agent to each machine. With no global list, the Hub uses explicitly configured machine profiles or the same exact profiles from the project machine. Sign in locally on each Runner.
+3. Save a feature with its required tasks. Select repository files for each code task. The Hub reads and binds the base commit and selected files through the existing provider integration. An administrator chooses **Approve development plan**. The Hub adds new backlog tasks in a single transaction. An unscoped connected code task waits for file selection on the task. Documents and reports require no checkout. Standalone modules share index.mjs.
+4. Follow **Jobs → Queue**, **Running** and **Blocked**. Open a row for its current reason, prerequisites, timestamps, attempts, model and local execution reference. Inspect local detail with `cude runner executions` on the executing machine. Use **Notifications** to track attention items, mute categories and mark items read. Read state belongs to the signed-in user.
+5. Review the exact draft and run any required checks. A dependent task needs approved, revision-matching output, passing local checks and a current applicable quality gate. Reviewing an unrelated task does not stop scheduling. The task editor rejects missing, duplicate, self-referential and cyclic dependencies.
 
-## Concurrency
+The default mode is supervised. Manual plans hold jobs for explicit start. Autonomous records the project preference but retains human decisions in 0.22. Automatic replanning, agent-led acceptance and rework are reserved for 0.23. The merge setting is separate. Feature completion always requires all development steps and verified merges into all intended branches. Cude never operates external pipelines or deployments.
 
-The existing authenticated command and poll protocol uses one exclusive slot per enrolled Runner. Two projects on different Runners can make progress concurrently. An active Runner rejects a second job. A project remains bound to its original Runner. There is no automatic project migration, cross-machine checkout sharing or background retry. Keep repository changes in isolated workspaces and review coordinated changes together before merge.
+## Placement
 
-The bundled Hub advances a PostgreSQL generation for each task grant. A sealed permit binds the installation, machine, project, task, generation, initiating actor and expected board revision. The Runner has twelve minutes for a task. The slot expires after fifteen minutes to allow for result delivery. The Hub consumes the grant and records the result in one transaction. Repeating an identical committed snapshot is safe. A superseded or expired grant cannot change the stored revision. Older command results cannot replace a newer live machine version.
+The Hub chooses a Runner when workers poll. No inbound Runner port is needed. Runners default to all eligible projects. Configure selected project IDs, multiple group names and capabilities. Project and agent placement support automatic, preferred, pinned and group selection. Required capabilities and enrollment still apply. Draining stops new placements while current jobs finish. Pause suspends new assignments and permits result delivery.
 
-If a task is interrupted, check its last saved revision before retrying. A conflicting local board pauses mutation. Preserve both copies and follow the [recovery guide](project-history.md). Never clear a generation or overwrite a database row to unblock work. A standalone Hub without PostgreSQL provides local dependency checks but lacks persistent slot fencing.
+The scheduler considers active slots, configured tools, CLI authentication, model profiles, subscription availability and locality. A conversation has precedence over background work. P1 through P3 age every ten minutes. Equal priorities prefer the least recently served project, then creation order and job ID. Tasks against the same source file, lockfiles, ordered migrations or the same standalone module are serialized. Independent files use separate worktrees. This version does not infer non-overlapping line ranges. Assemble and verify combined changes before merging.
 
-## Verification
+In **Scheduling settings → Connections**, associate one provider and the participating Runner IDs with a capacity group. One Runner/provider pair can belong to one group. Without a group each Runner/provider is tracked separately. Configure real shared subscriptions before starting jobs. Group membership changes require active work to finish. The Hub conservatively reserves one slot per distinct required agent and subscription for the duration of a job. Zero means no added limit. Slots and provider limits still apply.
 
-Run the Go race suite against a disposable PostgreSQL schema. The isolated Compose test starts two native Runners with simulated model responses. Both must be busy at the same time and submit independent checked drafts. A third request to a busy machine must fail. The browser test covers prerequisite filtering, navigation and keyboard selection at four widths.
+Priority fallback selects the first eligible configured model. Fixed keeps the first profile. Balanced prefers the least used available group. A reported quota or authentication failure temporarily excludes that connection for five minutes. This cooldown is a local retry policy. Cude does not infer remaining provider quota or distribute credentials. A validated task checkpoint carries completed steps, draft and checks to the next attempt. An interruption without a checkpoint may repeat model calls. Check provider usage after an outage.
+
+## Repository access and development commands
+
+A mapped full clone takes precedence. Without a mapping the Runner uses local Git authentication for the shared GitHub.com or GitLab.com repository. It caches the clone under its private data directory, fetches subsequent revisions and verifies the requested commit. The Hub does not send Git credentials. A mapped clone must already contain the required objects, including any reviewed heads. Use a mapped clone for a private host or a fork head unavailable from the project remote.
+
+Development setup uses a separate detached checkout. The first matching root manifest selects pnpm, npm, Go or Python dependency installation. A project setup command replaces automatic detection. Optional cleanup runs even on setup failure. These shell commands and package scripts run as the Runner account. Only enroll machines and repositories trusted by your team. The machine owner controls host access, secrets, network and resource limits. Cude does not add per-command approval. Check runs use their own reproducible candidate and baseline trees and saved steps.
+
+## Consistency and recovery
+
+One Hub manages an installation. Project IDs derive from the installation and project key. The original Runner remains the board editor and stores approved files. Other eligible machines can execute queued jobs, including while that editor is offline. Reconnect it to edit or view its synchronized local board.
+
+The Hub keeps an in-memory scheduling index backed by authenticated, encrypted PostgreSQL records. Each mutation compares the expected row version. A job attempt has a random lease, a 90-second deadline and renewals roughly every 20 seconds. A Runner cancels its worker before an unrenewed lease expires. The Hub rejects a stale, duplicate, revoked or wrong-machine result. The terminal job update and project revision commit in one transaction. Only the matching task, conversation reply, suggestion set, profile or verification record is incorporated. Unrelated sibling results survive. On reconnect the editor can advance from a known earlier checksum across job-only revisions. Unknown board changes still require investigation.
+
+The Hub checks effective task inputs, dependencies, project status, knowledge and feature scope before assigning or consuming a result. Changed inputs invalidate affected work. Review the changed scope and approve a new plan. Cancellation requests stop the affected process group. Jobs with uncertain setup or verification effects require inspection before manual retry. Safe interruptions have at most three retries after approximately 15 seconds, one minute and five minutes. A checkout failure before execution can move to another Runner. Test failures, blocked review and user cancellation do not automatically retry.
+
+Default deadlines are 60 minutes for development and checks, 30 for planning, 15 for discovery and 10 for conversation. A silent stage generates a warning after 15 minutes. Silence alone never cancels a job. Zero disables a deadline. Terminal summaries default to 180 days, attempt details to 90 days, local verification logs to 14 days, failed workspaces to seven days and unused caches to 30 days. Local pruning runs while idle and preserves unknown entries and verification summaries. Project evidence, accepted versions and audit history have independent lifetimes. Zero disables the corresponding age-based purge.
+
+## Clients and verification
+
+Use the native CLI or the management CLI with the Runner installed. Pass the private dashboard key on standard input. Keep it out of arguments and shell history.
+
+```sh
+cude jobs --hub http://127.0.0.1:7411 --op list < /private/path/dashboard-key
+```
+
+Mutations accept the current job ID and version for start, priority, retry and cancel. Use the scheduling version for pause, resume, drain and enable. The scoped MCP tools include cude_jobs, cude_job, cude_queue, cude_job_attempts, cude_job_dependencies, cude_blocked_jobs, cude_runner_capacity, cude_scheduling_status and cude_notifications. Work access can enqueue via cude_run_task, start held manual jobs, cancel, reprioritize, retry and mark notices read. Manage access controls pause, resume and Runner draining. Human decisions stay in the dashboard.
+
+Run `go test -race -count=1 -run TestSched ./internal/relay` with CUDE_TEST_POSTGRES set to a disposable database. Run `node scripts/test-jobs-ui.cjs` after building the UI. The capacity simulation sorts 10,000 synthetic jobs and places 500 against 100 synthetic Runners. It does not measure PostgreSQL, network or provider latency. Use the isolated Compose suite for native two-Runner acceptance. Production load and live subscription behavior still need separate testing.

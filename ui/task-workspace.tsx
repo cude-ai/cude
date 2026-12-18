@@ -373,6 +373,8 @@ export function TaskWorkspace({
       return
     if (op === "changes") draft((old) => ({ ...old, [current.ID]: "" }))
     move(current.ID)
+    if (s.Scheduled && operation === "task")
+      announce("Request received. Track progress and capacity in Jobs.")
     if (__PREVIEW__)
       announce(
         op === "approve"
@@ -385,9 +387,9 @@ export function TaskWorkspace({
   }
   function renderDetails(t: Row, visible: Row[], filtered: boolean, clear: () => void) {
     const index = visible.findIndex((r) => r.ID === t.ID)
-    const unavailable = !!(blocker && blocker.ID !== t.ID)
+    const unavailable = !s.Scheduled && !!(blocker && blocker.ID !== t.ID)
     const gate = s.Quality?.find((g) => g.Task === t.ID)
-    const runnable = pendingSteps(s.Plan!, t).every((key) => ready(s, key))
+    const runnable = s.Scheduled || pendingSteps(s.Plan!, t).every((key) => ready(s, key))
     const review = t.Status === "review"
     const canEdit = !["running", "accepted", "review"].includes(t.Status)
     const codeButton = (

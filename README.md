@@ -4,9 +4,13 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.21.0-preview.8 • Developer preview**
+**Self-hosted agent workspace • 0.22.0-preview.8 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
+
+## Hub scheduling
+
+**Fresh installation required for 0.22.** The PostgreSQL format changed. Preserve existing volumes separately. Start a matching Runner with `cude runner start --concurrency 4`. Configure models and shared capacity under **Jobs → Scheduling settings**. Approve a feature development plan to enqueue independent work. See the [scheduling guide](docs/scheduling.md) for automatic checkout, setup commands, recovery and human approval boundaries.
 
 ## Repository check profiles
 
@@ -16,7 +20,7 @@ Open [Projects → your project → Check profiles](docs/check-profiles.md) to i
 
 Run `cude runner executions --limit 5` on a Runner to inspect local task attempts, outcomes, cleanup and resource measurements. To share those records with authenticated workspace members for one session, start the managed Runner with `cude runner start --share-executions` and open [Projects → your project → Executions](docs/agent-execution.md#view-executions-in-the-workspace). Web access is optional and requires an online Runner.
 
-Optionally [bind a local clone](docs/agent-execution.md#use-a-local-git-worktree) for a detached task worktree at the exact source commit. Unbound repositories keep the existing snapshot workflow. The machine owner controls host access and resource limits.
+Optionally [bind a local clone](docs/agent-execution.md#use-a-local-git-worktree) for a detached task worktree at the exact source commit. Scheduled repository jobs can also use a cached clone with local Git authentication. The machine owner controls host access and resource limits.
 
 ## Git planning and local review
 
@@ -78,7 +82,7 @@ Open **Projects → Knowledge** to [version a contract, decision, specification 
 
 In **Tasks → Add task** or **Edit task**, expand **Prerequisites** to select required work. The overview links to each prerequisite and shows how many are ready. Each one needs a locally approved revision with passing checks. Completing a feature still requires its verified merges.
 
-Independent projects can run simultaneously on separate Runners. Each Runner accepts one active job. The bundled Hub records the start and finish of each committed task run and rejects superseded or expired results. See [execution limits and recovery](docs/scheduling.md).
+Independent tasks can run concurrently on one or more eligible Runners. The bundled Hub records the start and finish of each committed task run and rejects superseded or expired results. See [execution limits and recovery](docs/scheduling.md).
 
 Review the [operational readiness checklist](docs/operational-readiness.md) before upgrading or restoring an installation.
 
@@ -173,7 +177,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Upgrade the hub and Cude Runner together to 0.21.0-preview.8 before using repository files. Preserve the runner data directory and review existing agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use a fresh 0.22.0-preview.8 installation and matching Runners. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 

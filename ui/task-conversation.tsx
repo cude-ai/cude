@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { ArrowUp, Bot, ChevronDown, CircleHelp, Info, LoaderCircle, MessagesSquare } from "lucide-react"
+import {
+  ArrowUp,
+  Bot,
+  ChevronDown,
+  CircleHelp,
+  Info,
+  LoaderCircle,
+  MessagesSquare,
+} from "lucide-react"
 import { ready, teamRoles, stepName } from "./agent-data"
 import { Button } from "./components/ui/button"
 import { NativeSelect } from "./components/ui/native-select"
@@ -36,7 +44,11 @@ export function useTaskConversation(s: State, dispatch: Dispatch) {
       const t = s.Tasks?.find((task) => task.ID === key)
       if (t?.Conversation?.some((turn) => turn.ID === pending.id)) {
         patch(key, { text: "", pending: undefined, problem: undefined }, pending.id)
-      } else if (!s.Busy && (s.Version !== pending.version || Date.now() - pending.at > 320000)) {
+      } else if (
+        !s.Busy &&
+        ((!s.Scheduled && s.Version !== pending.version) ||
+          Date.now() - pending.at > (s.Scheduled ? 620000 : 320000))
+      ) {
         patch(
           key,
           {
@@ -170,7 +182,7 @@ export function TaskConversation({
   const binding = s.Bindings?.[key]
   const valid = !!binding && keys.includes(key) && (!value.agent || value.agent === binding.AgentID)
   const name = valid ? binding!.Spec.Name : "an agent"
-  const model = valid ? binding!.Profiles[0]?.Label : ""
+  const model = valid ? (s.Scheduled ? "Hub selection" : binding!.Profiles[0]?.Label) : ""
   const allowed = valid && ready(s, key)
   const closed = s.Projects?.some((p) => p.ID === s.Current.ID && (p.Canceled || p.Archived))
   const pending = value.pending
@@ -300,7 +312,11 @@ export function TaskConversation({
                     })
                   }
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey)) {
+                    if (
+                      e.key === "Enter" &&
+                      !e.nativeEvent.isComposing &&
+                      (e.metaKey || e.ctrlKey)
+                    ) {
                       e.preventDefault()
                       e.currentTarget.form?.requestSubmit()
                     }
@@ -319,7 +335,11 @@ export function TaskConversation({
                       value={valid ? key : ""}
                       onChange={(e) => {
                         const k = e.target.value
-                        change({ recipient: k, agent: s.Bindings?.[k]?.AgentID, problem: undefined })
+                        change({
+                          recipient: k,
+                          agent: s.Bindings?.[k]?.AgentID,
+                          problem: undefined,
+                        })
                         input.current?.focus()
                       }}
                     >
@@ -358,7 +378,9 @@ export function TaskConversation({
               </div>
               {tooLong && (
                 <div role="alert">
-                  <Tag v="destructive">Shorten the message to 1,500 UTF-8 bytes ({bytes} used).</Tag>
+                  <Tag v="destructive">
+                    Shorten the message to 1,500 UTF-8 bytes ({bytes} used).
+                  </Tag>
                 </div>
               )}
               {inactive && !pending && (
@@ -375,17 +397,22 @@ export function TaskConversation({
                   <Info className="size-3.5" />
                   <span className="font-medium">Task context</span>
                   <ChevronDown className="size-3.5 group-open:rotate-180" />
-                  <span className="ml-auto">{__PREVIEW__ ? "Simulated replies" : "Advice only"}</span>
+                  <span className="ml-auto">
+                    {__PREVIEW__ ? "Simulated replies" : "Advice only"}
+                  </span>
                 </summary>
                 <p id="chat-help" className="mt-1 leading-5">
-                  Your message, project goal, task, draft, agent results and last six exchanges can go
-                  to the selected agent’s configured models on {s.Name}. The latest 20 exchanges stay on
+                  Your message, project goal, task, draft, agent results and last six exchanges can
+                  go to the selected agent’s configured models on{" "}
+                  {s.Scheduled ? "an eligible Runner" : s.Name}. The latest 20 exchanges stay on
                   this task. Avoid secrets. Messages cannot edit or approve work.
                 </p>
                 {valid && (
                   <p className="mt-1">
                     {stepName(s, key)} / Spec v{binding!.Spec.Revision} /{" "}
-                    {binding!.Profiles.map((m) => m.Label).join(" → ") || "No models"}
+                    {s.Scheduled
+                      ? "Model and Runner selected by the Hub"
+                      : binding!.Profiles.map((m) => m.Label).join(" → ") || "No models"}
                   </p>
                 )}
               </details>

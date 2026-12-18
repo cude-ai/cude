@@ -49,7 +49,7 @@ func (s State) checkoutBinding(a Action) (string, error) {
 	}
 	var binding string
 	for _, t := range s.Tasks {
-		if t.Status == "review" || t.Status == "running" || (t.ID != a.TaskID && t.Status == "waiting") {
+		if (t.ID == a.TaskID || s.Slots == 0) && (t.Status == "review" || t.Status == "running" || (t.ID != a.TaskID && t.Status == "waiting")) {
 			return "", versionConflict
 		}
 		if t.ID != a.TaskID {
@@ -81,7 +81,7 @@ func (h *hub) prepareCheckout(ctx context.Context, a *Action) error {
 	}
 	s := m.State
 	binding, err := s.checkoutBinding(*a)
-	if err == nil {
+	if err == nil && (h.schedule == nil || s.Slots == 0) {
 		probe := *a
 		err = h.catalog.prepare(s, &probe)
 	}

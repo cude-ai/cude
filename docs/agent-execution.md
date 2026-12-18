@@ -101,4 +101,4 @@ Run the [contribution checks](../CONTRIBUTING.md) on a disposable installation. 
 
 Cude retains project authorization, repository grants, [Git policies](git-planning.md), [human approvals](approvals.md) and verified merge requirements. Host access grants no additional authority in Cude. This decision does not enable provider writes, change existing CLI tool permissions or introduce a general command interface.
 
-Keep the [current scheduling model](scheduling.md) and task deadlines. Worktrees do not add parallel slots. [Repository check profiles](check-profiles.md) start 0.21. The owner defines required outcomes independently of command access. Queue design, parallel execution and automated retries belong to the separate 0.22 discussion. Project owners continue to manage all downstream pipelines and deployments outside Cude.
+See [Hub scheduling](scheduling.md) for parallel slots, task deadlines, retries and cleanup in 0.22. Project owners manage downstream pipelines and deployments outside Cude.

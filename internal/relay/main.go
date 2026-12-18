@@ -42,7 +42,7 @@ func post(ctx context.Context, base, endpoint, secret string, in, out any) error
 		}
 		return fmt.Errorf("panel status %d", res.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)
 }
 func acquire(dir string) (*os.File, error) {
 	file, err := os.OpenFile(filepath.Join(dir, "runner.lock"), os.O_CREATE|os.O_RDWR, 0600)
@@ -67,6 +67,8 @@ func (r *runner) loop(ctx context.Context, key string) error {
 	if err := r.initialize(digest(key)[:16]); err != nil {
 		return err
 	}
+	r.state.Slots = max(1, r.o.Concurrency)
+	r.state.Capabilities = runnerCapabilities(r.o)
 	r.jump = make(chan string, 1)
 	if err := r.probeAuth(ctx, ""); err != nil {
 		return err
@@ -92,6 +94,12 @@ func (r *runner) loop(ctx context.Context, key string) error {
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	disconnected := false
+	var pool *workerPool
+	defer func() {
+		if pool != nil {
+			pool.stop()
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -130,6 +138,9 @@ func (r *runner) loop(ctx context.Context, key string) error {
 				disconnected = true
 				continue
 			}
+			if answer.Scheduled && pool == nil {
+				pool = startWorkers(ctx, key, r.o, current.ID, current.Slots)
+			}
 			serveExecutionReads(ctx, r.o, key, current, answer.ReadExecutions, readSlots)
 			if disconnected {
 				fmt.Println("Connected.")
@@ -145,6 +156,23 @@ func (r *runner) loop(ctx context.Context, key string) error {
 				if answer.Cancel {
 					stopJob(jobStop(answer.StopRef))
 				}
+				continue
+			}
+			if b := answer.Refresh; b != nil && b.Project.ID == current.Current.ID && current.Phase == "active" {
+				r.state.Plan = b.Plan
+				r.state.Tasks = b.Tasks
+				r.state.Ideas = b.Ideas
+				r.state.RecordPermit = ""
+				r.state.Error = ""
+				r.state.Version++
+				if err := r.saveBoard(); err != nil {
+					return err
+				}
+				if err := r.save(); err != nil {
+					return err
+				}
+				current = copyJSON(r.state)
+				timer.Reset(0)
 				continue
 			}
 			if answer.Fetch != "" {
@@ -224,6 +252,9 @@ func validURL(raw string) bool {
 }
 func Run() error {
 	args := os.Args
+	if len(args) > 1 && args[1] == "jobs" {
+		return jobsCLI(args[2:], os.Stdin, os.Stdout)
+	}
 	if len(args) == 3 && args[1] == "bot-control" {
 		return runBotControl(botSocket, args[2], os.Stdin, os.Stdout)
 	}
@@ -290,9 +321,14 @@ func Run() error {
 	rawTools := flags.String("tools", "", "optional comma-separated tools to install after pairing: claude,codex,gemini,opencode")
 	if mode == "start" || mode == "join" {
 		flags.BoolVar(&o.ShareExecutions, "share-executions", false, "let workspace members read local project execution history and measurements on demand")
+		flags.IntVar(&o.Concurrency, "concurrency", 1, "maximum simultaneous Hub jobs (1-64)")
+		flags.StringVar(&o.Capabilities, "capabilities", "", "comma-separated Runner capability labels")
 		flags.Func("worktree-repo", "repository ID and trusted full clone, e.g. github:123=/path/to/clone", o.addWorktreeRepo)
 	}
 	flags.Parse(args[2:])
+	if (mode == "start" || mode == "join") && (o.Concurrency < 1 || o.Concurrency > 64 || len(o.Capabilities) > 500) {
+		return errors.New("invalid Runner capacity")
+	}
 	if mode == "auth" {
 		if flags.NArg() != 1 || !knownTool(flags.Arg(0)) {
 			return errors.New("usage: cude auth [--data DIR] claude|codex|gemini|opencode")

@@ -98,7 +98,7 @@ func (s State) checkScope(task, feature string) (checkScope, error) {
 	if s.Plan == nil || (task == "") == (feature == "") {
 		return q, errScope
 	}
-	binding := []any{s.ID, s.Plan.ID, task, feature}
+	binding := []any{s.Plan.ID, task, feature}
 	ids := []string{task}
 	f := s.Plan.feature(feature)
 	if feature != "" {
@@ -235,7 +235,7 @@ func (s State) gate(task, feature, title string) QualityGate {
 			continue
 		}
 		g.Run = v.ID
-		if e != nil || v.Binding != q.key || s.CheckEnvironment != "" && s.CheckEnvironment != v.Environment || !q.validResult(v) {
+		if e != nil || v.Binding != q.key || s.ID == v.Machine && s.CheckEnvironment != "" && s.CheckEnvironment != v.Environment || !q.validResult(v) {
 			g.Status = "stale"
 			g.Reason = "Inputs changed. Refresh the profile or reviewed heads and rerun checks."
 		} else {
@@ -288,7 +288,10 @@ func (h *hub) prepareChecks(parent context.Context, a *Action) error {
 	}
 	s := m.State
 	probe := *a
-	e := h.catalog.prepare(s, &probe)
+	e := s.validateProjectAction(*a)
+	if h.schedule == nil || s.Slots == 0 {
+		e = h.catalog.prepare(s, &probe)
+	}
 	h.mu.Unlock()
 	if e != nil {
 		return e

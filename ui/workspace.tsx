@@ -2,6 +2,7 @@ import { routeParams } from "./route-params"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import {
   Activity,
+  ListChecks,
   ArrowRight,
   Bot,
   ChevronRight,
@@ -36,6 +37,7 @@ const menu = [
   ["agents", "Agents", Bot],
   ["workflows", "Workflows", Workflow],
   ["machines", "Machines", Server],
+  ["jobs", "Jobs", ListChecks],
   ["activities", "Activities", Activity],
   ["integrations", "Integrations", Plug],
   ["settings", "Settings", Settings],
@@ -271,7 +273,8 @@ export function WorkspaceShell({
                   page === "settings" ||
                   page === "activities") && (
                   <span className="truncate text-[11px] text-muted-foreground">
-                    {width >= 390 && "DR-24 v1.0 / "}{width}px
+                    {width >= 390 && "DR-24 v1.0 / "}
+                    {width}px
                   </span>
                 )}
             </span>

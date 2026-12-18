@@ -149,6 +149,9 @@ export type Machine = {
   State: State
 }
 export type State = {
+  Scheduled?: boolean
+  Slots?: number
+  Capabilities?: string[]
   SupportsProfiles?: boolean
   SupportsChecks?: boolean
   Checking?: boolean
@@ -197,6 +200,8 @@ export type State = {
   Busy: string
 }
 export type Action = {
+  PlanRevision?: number
+  PlanFiles?: Record<string, Checkout>
   Profile?: {
     Repository: string
     Branch: string
@@ -234,6 +239,7 @@ export type Page =
   | "workflows"
   | "machines"
   | "activities"
+  | "jobs"
   | "integrations"
   | "settings"
   | "machine"

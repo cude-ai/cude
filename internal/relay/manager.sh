@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.21.0-preview.8
+version=0.22.0-preview.8
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -10,10 +10,11 @@ usage() {
   cat <<'HELP'
 Cude · Personal, non-commercial use only. Organizations need prior written permission.
   cude version | update
+  cude jobs --hub URL [--op list]  (dashboard key on stdin, requires native Runner)
   cude hub install | update [--source DIR]
   cude hub start | stop | restart | status | dashboard | version
   cude hub bot list | set | remove | check | status  (JSON on stdin except list)
-  cude runner install --hub URL [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
+  cude runner install --hub URL [--concurrency N] [--capabilities LIST] [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
   cude runner update | start [--pair] [--share-executions] | version
   cude runner auth [--data DIR] TOOL
   cude runner executions [--data DIR] [--runner ID] [--project ID] [--task ID] [--limit N]
@@ -25,6 +26,7 @@ case "$home" in /*) ;; *) fail "CUDE_HOME must be absolute" ;; esac
 case "${1:-help}" in
   help|-h|--help) usage; exit ;;
   version|--version) echo "cude $version"; exit ;;
+  jobs) shift; exec "$home/runner/cude" jobs "$@" ;;
   hub|runner|agent|update) target=$1; shift ;;
   *) usage >&2; exit 2 ;;
 esac
@@ -141,7 +143,7 @@ if [[ $op == install || $op == update ]]; then
     : > "$work/repositories"
     while [[ $# -gt 0 ]]; do
       case "$1" in
-        --tools|--name|--data|--project|--github|--gitlab|--gitlab-host|--azure|--worker|--cf-account)
+        --concurrency|--capabilities|--tools|--name|--data|--project|--github|--gitlab|--gitlab-host|--azure|--worker|--cf-account)
           [[ $# -ge 2 && -n "$2" && $2 != --* ]] || fail "Missing value for $1."
           if [[ $1 == --project || $1 == --data ]]; then [[ $2 == /* ]] || fail "Use an absolute path for $1."; fi
           printf '%s\0%s\0' "$1" "$2" >> "$work/args"; shift 2 ;;
@@ -184,9 +186,17 @@ cleanup
 trap - EXIT
 case "$op" in
   start)
-    for flag in "$@"; do
-      [[ $flag == --pair || $flag == --share-executions ]] || fail "Usage: cude runner start [--pair] [--share-executions]"
+    extra=()
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --pair|--share-executions) extra+=("$1"); shift ;;
+        --concurrency|--capabilities)
+          [[ $# -ge 2 && -n "$2" && $2 != --* ]] || fail "Missing value for $1."
+          extra+=("$1" "$2"); shift 2 ;;
+        *) fail "Usage: cude runner start [--pair] [--share-executions] [--concurrency N] [--capabilities LIST]" ;;
+      esac
     done
+    set -- ${extra[@]+"${extra[@]}"}
     args=(--hub "$(cat "$runner/hub")")
     while IFS= read -r -d '' item; do args+=("$item"); done < "$runner/args"
     exec "$binary" runner join "${args[@]}" "$@" ;;
