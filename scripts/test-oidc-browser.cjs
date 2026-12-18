@@ -65,6 +65,7 @@ async function run() {
           !document.cookie.includes("cude_sso"),
       ),
     )
+    assert(!(await p.$('header [aria-label^="Switch organization,"]')))
     await press("Settings")
     await see("Identity provider")
     await press("Users")
@@ -94,8 +95,47 @@ async function run() {
     await p.click('[aria-label="AE · Account for Alice Example"]')
     await press("Sign out")
     await see("Continue with SSO")
+    const alice = '[aria-label="AE · Account for Alice Example"]'
+    for (const prefix of ["", config.other]) {
+      step = "Sign in to each workspace"
+      await p.goto(config.root + prefix + "/auth/oidc/login")
+      await p.waitForSelector(alice)
+      assert.equal(new URL(p.url()).pathname, prefix + "/")
+    }
+    const change = async (org, to) => {
+      step = "Check access before switching to " + org
+      const btn = 'header [aria-label^="Switch organization,"]'
+      await p.waitForSelector(btn)
+      await p.click(btn)
+      await see("Southwind")
+      assert(
+        !(await p.$eval("[role=dialog]", (el) =>
+          /New organization|Rename current/.test(el.innerText),
+        )),
+      )
+      const rows = await p.$$eval("[role=dialog] tbody tr", (els) => els.map((el) => el.innerText))
+      assert(rows.some((x) => x.includes("Southwind") && x.includes("Member")))
+      assert(rows.some((x) => x.includes("My organization") && x.includes("Admin")))
+      step = "Switch to " + org
+      await p.click('[aria-label="Switch to ' + org + '"]')
+      await p.waitForFunction((path) => location.pathname === path, {}, to + "/")
+      await p.waitForSelector(alice)
+    }
+    await change("My organization", "")
+    await change("Southwind", config.other)
+    await p.click(alice)
+    await press("Sign out")
+    await see("Continue with SSO")
+    await p.goto(config.root + "/")
+    await p.waitForSelector(alice)
+    let logins = 0
+    p.on("request", (req) => {
+      if (req.url() === config.root + config.other + "/auth/oidc/login") logins++
+    })
+    await change("Southwind", config.other)
+    assert.equal(logins, 1)
     console.log(
-      "PASS Local TLS provider, hosted setup, invitation, SSO callback, session, actor, reload and logout",
+      "PASS Local TLS provider, setup, invitations, SSO, actor, reload, organization roles, switching, scoped logout and reauthentication",
     )
   } finally {
     await browser.close()

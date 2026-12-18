@@ -8,9 +8,13 @@
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
+## Organizations
+
+The CLI setup owner can create organizations from the Hub header. Configure Runners, agents, integrations and invitations separately for each organization. Members with several active memberships can switch from the same menu. See [Organizations](docs/organizations.md) for identity matching, access and storage.
+
 ## Hub scheduling
 
-**Fresh installation required for 0.22.** The PostgreSQL format changed. Preserve existing volumes separately. Start a matching Runner with `cude runner start --concurrency 4`. Configure models and shared capacity under **Jobs → Scheduling settings**. Approve a feature development plan to enqueue independent work. See the [scheduling guide](docs/scheduling.md) for automatic checkout, setup commands, recovery and human approval boundaries.
+**Upgrading from 0.22.0-preview.8** keeps the existing organization and its data. Back up the Hub and database volumes together before updating. Earlier storage formats require a fresh installation. See [upgrade notes](docs/upgrade.md). Start a matching Runner with `cude runner start --concurrency 4`. Configure models and shared capacity under **Jobs → Scheduling settings**. Approve a feature development plan to enqueue independent work. See the [scheduling guide](docs/scheduling.md) for automatic checkout, setup commands, recovery and human approval boundaries.
 
 ## Repository check profiles
 
@@ -52,7 +56,7 @@ Open the private dashboard link shown in your terminal. Keep it secret. The defa
 
 ### Install a runner
 
-From **Machines → Connect machine**, use the generated command for the active organization and the URL for the Runner network. For a runner on the same host as the hub, use the commands below.
+From **Machines → Connect machine**, use the generated command for the active organization and the URL for the Runner network. The example below connects a Runner on the Hub host to the initial organization. For any additional organization, use the generated URL, `CUDE_HOME` and data directory even on the same host. Keep that `CUDE_HOME` for updates and restarts.
 
 ```bash
 cude runner install --hub http://127.0.0.1:7411
@@ -177,7 +181,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use a fresh 0.22.0-preview.9 installation and matching Runners. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.22.0-preview.9 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 

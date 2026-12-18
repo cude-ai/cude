@@ -44,7 +44,10 @@ func exerciseOIDC(t *testing.T, browser bool) {
 		t.Fatal(err)
 	}
 	b64 := base64.RawURLEncoding.EncodeToString
-	var issuer string
+	var issuer, secondCallback string
+	validCallback := func(uri string) bool {
+		return uri == a.redirect() || (secondCallback != "" && uri == secondCallback)
+	}
 	provider := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -52,19 +55,19 @@ func exerciseOIDC(t *testing.T, browser bool) {
 			json.NewEncoder(w).Encode(map[string]any{"issuer": issuer, "authorization_endpoint": issuer + "/authorize", "token_endpoint": issuer + "/token", "jwks_uri": issuer + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"}})
 		case "/authorize":
 			q := r.URL.Query()
-			if q.Get("redirect_uri") != a.redirect() {
+			if !validCallback(q.Get("redirect_uri")) {
 				w.WriteHeader(400)
 				return
 			}
 			code := "ok:" + q.Get("nonce") + ":" + q.Get("code_challenge")
-			http.Redirect(w, r, a.redirect()+"?"+url.Values{"state": {q.Get("state")}, "code": {code}}.Encode(), 303)
+			http.Redirect(w, r, q.Get("redirect_uri")+"?"+url.Values{"state": {q.Get("state")}, "code": {code}}.Encode(), 303)
 		case "/keys":
 			json.NewEncoder(w).Encode(map[string]any{"keys": []any{map[string]string{"kty": "RSA", "alg": "RS256", "kid": "one", "use": "sig", "n": b64(key.N.Bytes()), "e": "AQAB"}}})
 		case "/token":
 			user, password, _ := r.BasicAuth()
 			parts := strings.Split(r.FormValue("code"), ":")
 			challenge := sha256.Sum256([]byte(r.FormValue("code_verifier")))
-			if len(parts) != 3 || parts[2] != b64(challenge[:]) || user != "client" || password != "fixture-value" || r.FormValue("redirect_uri") != a.redirect() {
+			if len(parts) != 3 || parts[2] != b64(challenge[:]) || user != "client" || password != "fixture-value" || !validCallback(r.FormValue("redirect_uri")) {
 				w.WriteHeader(400)
 				return
 			}
@@ -102,12 +105,21 @@ func exerciseOIDC(t *testing.T, browser bool) {
 	issuer = provider.URL
 	a.client.Transport = provider.Client().Transport
 	if browser {
+		if err := h.openOrganizations(t.Context()); err != nil {
+			t.Fatal(err)
+		}
 		server := httptest.NewServer(h.handler())
 		defer server.Close()
 		a.configure(server.URL)
+		second := createOrg(t, h, "Southwind")
+		second.hub.access.client.Transport = provider.Client().Transport
+		secondCallback = second.hub.access.redirect()
+		settings := second.prefix() + "/api/settings"
+		organizationCall(t, h, settings, h.admin, accessRequest{Op: "save", Panel: "sso", Version: 1, Issuer: issuer, ClientID: "client", Secret: "fixture-value", Enabled: true}, 200)
+		organizationCall(t, h, settings, h.admin, accessRequest{Op: "invite", Panel: "invitations", Version: 2, Email: "alice@example.org", Role: memberRole}, 200)
 		fp := sha256.Sum256(provider.Certificate().RawSubjectPublicKeyInfo)
 		cmd := exec.Command("node", "../../scripts/test-oidc-browser.cjs")
-		cmd.Stdin = strings.NewReader(encoded(map[string]string{"root": server.URL, "admin": h.admin, "issuer": issuer, "fingerprint": base64.StdEncoding.EncodeToString(fp[:])}))
+		cmd.Stdin = strings.NewReader(encoded(map[string]string{"root": server.URL, "other": second.prefix(), "admin": h.admin, "issuer": issuer, "fingerprint": base64.StdEncoding.EncodeToString(fp[:])}))
 		if output, e := cmd.CombinedOutput(); e != nil {
 			t.Fatalf("browser check failed: %s", output)
 		} else {
