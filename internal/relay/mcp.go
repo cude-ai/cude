@@ -184,12 +184,18 @@ func (t mcpTools) addReads() {
 		}
 		return fields{"machines": rows, "catalogVersion": h.catalog.Version, "access": t.scope}, nil
 	})
-	tool(t, "models", "List CLI installation, subscription status and model profiles without credentials.", true, func(_ context.Context, q machineInput) (any, error) {
+	tool(t, "models", "List CLI installation, subscription status and model profiles without credentials.", true, func(ctx context.Context, q machineInput) (any, error) {
 		m, e := h.mcpMachine(q.Machine)
 		if e != nil {
 			return nil, e
 		}
 		s := m.State
+		if h.schedule != nil {
+			principal, _ := ctx.Value(mcpIdentityKey{}).(mcpPrincipal)
+			h.mu.Lock()
+			s = h.schedule.policy.sessionView(principal.actor, s, h.schedule.reservations())
+			h.mu.Unlock()
+		}
 		return fields{"online": m.Online, "models": s.Models, "auth": s.Auth, "checked": s.Checked, "tools": s.Engines}, nil
 	})
 	tool(t, "projects", "List registered projects, lifecycle flags, progress and saved revision numbers for one Runner.", true, func(_ context.Context, q machineInput) (any, error) {

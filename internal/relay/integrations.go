@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,10 +39,13 @@ type providerView struct {
 	Missing                   []string
 }
 type book struct {
+	Binding     []byte `json:",omitempty"`
 	Version     uint64
 	Connections map[string]connection
 }
 type integrationStore struct {
+	// Set only while handling an administrator mutation under mu.
+	guard      func() bool
 	prefix     string
 	bots       *botStore
 	access     *accessStore
@@ -65,6 +69,7 @@ type integrationView struct {
 	URL       string
 }
 type oauthRequest struct {
+	Session                      string
 	Person                       Actor
 	State, Cookie, Verifier, Org string
 	Version                      uint64
@@ -121,7 +126,21 @@ func loadIntegrations(dir string) (*integrationStore, error) {
 	}
 	return b, nil
 }
+func (b *integrationStore) validBinding() bool {
+	if len(b.data.Binding) == 0 {
+		return true
+	}
+	_, err := b.access.aead.Open(nil, nil, b.data.Binding, []byte("cude workspace integrations v1"))
+	return err == nil
+}
+
 func (b *integrationStore) save(next book) error {
+	if b.guard != nil && !b.guard() {
+		return accessFailure
+	}
+	if b.access != nil && len(next.Binding) == 0 {
+		next.Binding = b.access.aead.Seal(nil, nil, nil, []byte("cude workspace integrations v1"))
+	}
 	_, e := os.Stat(filepath.Join(b.dir, "integrations.bin"))
 	a, err := b.aead(os.IsNotExist(e))
 	if err != nil {
@@ -243,7 +262,14 @@ func (b *integrationStore) connect(ctx context.Context, w http.ResponseWriter, r
 	if origin := r.Header.Get("Origin"); origin != "" && c.redirect != origin+b.prefix+"/oauth/"+p+"/callback" {
 		return "", errors.New("Open the dashboard on the registered callback origin before connecting.")
 	}
-	flow := oauthRequest{person, token(32), token(32), token(32), q.Org, b.data.Version, time.Now().Add(10 * time.Minute)}
+	flow := oauthRequest{Person: person, State: token(32), Cookie: token(32), Verifier: token(32), Org: q.Org, Version: b.data.Version, Expires: time.Now().Add(10 * time.Minute)}
+	if person.Method == "OIDC" {
+		session, err := singleCookie(r, b.access.sessionName())
+		if err != nil {
+			return "", accessFailure
+		}
+		flow.Session = digest(session.Value)
+	}
 	b.pending[p] = flow
 	http.SetCookie(w, &http.Cookie{Name: "cude_" + p, Value: flow.Cookie, Path: b.prefix + "/oauth/" + p + "/callback", HttpOnly: true, Secure: strings.HasPrefix(c.redirect, "https:"), SameSite: http.SameSiteLaxMode, MaxAge: 600})
 	return c.authorization(flow.State, flow.Verifier), nil
@@ -257,17 +283,24 @@ func (b *integrationStore) callback(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	flow, ok := b.pending[p]
-	cookie, e := r.Cookie("cude_" + p)
-	if !ok || e != nil || !equal(cookie.Value, flow.Cookie) || !equal(r.URL.Query().Get("state"), flow.State) || time.Now().After(flow.Expires) || flow.Version != b.data.Version {
+	cookie, e := singleCookie(r, "cude_"+p)
+	query, parseErr := url.ParseQuery(r.URL.RawQuery)
+	if !ok || e != nil || parseErr != nil || len(query["state"]) != 1 || len(query["code"]) > 1 || len(query["error"]) > 1 || query.Has("code") && query.Has("error") || len(query.Get("code")) > 8192 || !equal(cookie.Value, flow.Cookie) || !equal(query.Get("state"), flow.State) || !time.Now().Before(flow.Expires) || flow.Version != b.data.Version || !b.authorizedCallback(r, flow) {
 		http.Error(w, "This sign-in has expired or changed. Return to Integrations and start again.", 400)
 		return
 	}
 	delete(b.pending, p)
+	b.guard = func() bool { return time.Now().Before(flow.Expires) && b.authorizedCallback(r, flow) }
+	defer func() { b.guard = nil }()
 	http.SetCookie(w, &http.Cookie{Name: cookie.Name, Path: b.prefix + r.URL.Path, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(b.settings[p].redirect, "https:")})
 	ctx, cancel := context.WithTimeout(r.Context(), 9*time.Second)
 	defer cancel()
 	outcome := "denied"
-	if code := r.URL.Query().Get("code"); code != "" && r.URL.Query().Get("error") == "" {
+	if code := query.Get("code"); code != "" && !query.Has("error") {
+		if b.access.record(flow.Person, "Authorized integration connection · "+p) != nil {
+			accessError(w, accessFailure.Error())
+			return
+		}
 		outcome = "failed"
 		auth, err := b.exchange(ctx, p, code, flow.Verifier, "")
 		if err == nil && b.syncResources(ctx, p, connection{Auth: auth, Config: b.settings[p].fingerprint(), selection: selection{Org: flow.Org}}, true) == nil {
@@ -299,6 +332,14 @@ func (h *hub) integrationsAPI(w http.ResponseWriter, r *http.Request, decoder *j
 	var redirect string
 	p := q.Provider
 	x, ok := b.data.Connections[p]
+	if q.Op != "list" && slices.Contains(providers, p) && q.Version == b.data.Version && slices.Contains([]string{"connect", "disconnect", "refresh", "grant", "addFile", "removeFile"}, q.Op) {
+		if h.access.record(person, "Requested integration change · "+p+" · "+q.Op) != nil {
+			accessError(w, accessFailure.Error())
+			return
+		}
+		b.guard = func() bool { return h.access.current(person) }
+		defer func() { b.guard = nil }()
+	}
 	switch {
 	case q.Op == "list":
 	case !slices.Contains(providers, p) || q.Version != b.data.Version:
@@ -350,6 +391,21 @@ func (h *hub) integrationsAPI(w http.ResponseWriter, r *http.Request, decoder *j
 		return
 	}
 	v := b.view()
+	if !person.mayConfigure() {
+		for i, p := range v.Providers {
+			v.Providers[i].selection = selection{Resources: []Resource{}, Selected: []string{}}
+			v.Providers[i].Callback, v.Providers[i].Scope, v.Providers[i].Missing = "", "", nil
+			if p.Stale {
+				continue
+			}
+			for _, res := range p.Resources {
+				if slices.Contains(p.Selected, res.ID) {
+					v.Providers[i].Resources = append(v.Providers[i].Resources, res)
+					v.Providers[i].Selected = append(v.Providers[i].Selected, res.ID)
+				}
+			}
+		}
+	}
 	v.URL = redirect
 	json.NewEncoder(w).Encode(v)
 }
@@ -374,4 +430,22 @@ func (b *integrationStore) sources() []Source {
 		}
 	}
 	return list
+}
+
+func (b *integrationStore) authorizedCallback(r *http.Request, flow oauthRequest) bool {
+	if flow.Person == localAdmin {
+		return true
+	}
+	if b.access == nil || !flow.Person.mayConfigure() {
+		return false
+	}
+	c, err := singleCookie(r, b.access.sessionName())
+	if err != nil || !equal(digest(c.Value), flow.Session) {
+		return false
+	}
+	a := b.access
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s, ok := a.sessions[flow.Session]
+	return ok && time.Now().Before(s.Until) && s.ID == flow.Person.ID && a.currentLocked(flow.Person)
 }

@@ -55,6 +55,9 @@ func (h *hub) subscriptionsView(user Actor) subscriptionView {
 	for _, j := range q.jobs {
 		for _, attempt := range j.Attempts {
 			for _, ev := range attempt.Events {
+				if !user.mayConfigure() && !p.permitsSession(user.ID, ev.Runner, ev.Provider, "") {
+					continue
+				}
 				key := ev.Runner + "/" + ev.Model
 				if view.Events[key].At.Before(ev.At) {
 					view.Events[key] = ev
@@ -111,4 +114,26 @@ func (j *dispatchJob) recordModels(p schedulingPolicy, v workReport, now time.Ti
 		a.Events = append(a.Events, modelEvent{At: now, Runner: j.Runner, Model: id, Provider: m.Engine, Group: group, Result: "ok"})
 	}
 	return true
+}
+
+// Preserve CLI inventory while withholding another user's personal session
+// and per-profile checks. The scheduler always sees the original inventory.
+func (p schedulingPolicy) sessionView(person Actor, s State, r reservations) State {
+	s.Auth = r.effectiveAuth(s)
+	if person.mayConfigure() {
+		return s
+	}
+	s.Checked = maps.Clone(s.Checked)
+	for _, c := range p.Connections {
+		if c.Owner == "" || c.Owner == person.ID || !slices.Contains(c.Runners, s.ID) {
+			continue
+		}
+		delete(s.Auth, c.Provider)
+		for _, m := range s.Models {
+			if m.Engine == c.Provider {
+				delete(s.Checked, m.ID)
+			}
+		}
+	}
+	return s
 }

@@ -67,6 +67,9 @@ func newHub(dir string) *hub {
 	if h.catalogErr == nil {
 		h.access, h.catalogErr = openAccess(dir)
 		h.integrations.access = h.access
+		if h.catalogErr == nil && !h.integrations.validBinding() {
+			h.catalogErr = storageFailure
+		}
 		h.integrations.bots = &h.bots
 	}
 	return h
@@ -435,8 +438,8 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 
 			item := *m
 			item.State.Scheduled = h.schedule != nil && m.State.Slots > 0
-			if len(usage.logins) > 0 {
-				item.State.Auth = usage.effectiveAuth(m.State)
+			if h.schedule != nil {
+				item.State = h.schedule.policy.sessionView(person, item.State, usage)
 			}
 			item.Online = time.Since(m.seen) < 12*time.Second
 			item.Pending = m.refreshing || m.next != nil || m.cancel || m.fetch != ""
