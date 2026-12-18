@@ -42,6 +42,23 @@ export type FeatureDraft = {
 }
 export type Acceptance = "combined" | "separate"
 export type Feature = FeatureDraft & {
+  Proposal?: {
+    ID: string
+    Owner: string
+    Architect: string
+    Rounds: number
+    Outcome: string
+    Design: string
+    Question: string
+    Items:
+      | (Idea & {
+          Output: OutputKind
+          Approach: string
+          Repository: string
+          After: number[] | null
+        })[]
+      | null
+  }
   Acceptance?: Acceptance
   Review?: { Heads: string[]; Manifest: string }
   Decision?: { Manifest: string; MergeAuthorizedAt: string; AcceptedAt?: string | null }
@@ -88,6 +105,15 @@ export type TaskTurn = {
 export type Checkout = { Repository: string; Branch: string; Paths: string[] }
 export type OutputKind = "" | "document" | "report"
 export type Task = Idea & {
+  Brief?: {
+    Plan: string
+    Feature: string
+    Outcome: string
+    Design: string
+    Approach: string
+    Repository: string
+  }
+  Escalated?: boolean
   Inputs?: { ID: string; Revision: number; Checksum: string }[]
   DependsOn?: string[]
   DependencyReady?: boolean
@@ -153,6 +179,7 @@ export type State = {
   Slots?: number
   Capabilities?: string[]
   SupportsProfiles?: boolean
+  SupportsPlanning?: boolean
   SupportsChecks?: boolean
   Checking?: boolean
   Quality?: import("./check-runs").Gate[]

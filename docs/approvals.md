@@ -2,6 +2,10 @@
 
 **Projects → Approvals** lists drafts awaiting local review and feature decisions for the selected project. The inbox uses the same working board as Tasks. An offline Runner can serve saved evidence through History but cannot accept new decisions.
 
+## Planned tasks
+
+The [planning proposal](feature-planning.md) and Product Owner review are recommendations. Use Features to answer escalations and link each planned code task to a final request in its own repository. The administrator still authorizes the reviewed revisions. All required merges and file comparisons must pass.
+
 ## Human review
 
 - When repository rules are saved, use [Check runs](check-profiles.md) to resolve required gates before approving the draft.

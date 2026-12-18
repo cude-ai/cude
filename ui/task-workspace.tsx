@@ -603,6 +603,24 @@ export function TaskWorkspace({
               </section>
             )}
             <Acceptance task={t} />
+            {t.Brief && (
+              <section className="grid gap-1">
+                <h3 className="text-sm">Product outcome</h3>
+                <p className="whitespace-pre-wrap wrap-anywhere">{t.Brief.Outcome}</p>
+                <h3 className="text-sm">Feature design</h3>
+                <p className="whitespace-pre-wrap wrap-anywhere">{t.Brief.Design}</p>
+                <h3 className="text-sm">Implementation plan</h3>
+                <p className="whitespace-pre-wrap wrap-anywhere">{t.Brief.Approach}</p>
+                {t.Brief.Repository && (
+                  <p className="text-xs text-muted-foreground">{t.Brief.Repository}</p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {t.Escalated
+                    ? "An administrator must answer in Features before this task can run."
+                    : "Technical and Product Owner review precede human approval."}
+                </p>
+              </section>
+            )}
             {t.Decision && !review && t.Status !== "accepted" && (
               <section>
                 <h3 className="mb-1 text-sm">

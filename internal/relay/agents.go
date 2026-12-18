@@ -233,6 +233,9 @@ func requiredRoles(s State, a Action) []string {
 			return []string{qaRole}
 		}
 	case "planTasks":
+		if a.FeatureID != "" {
+			return []string{"Product Owner", designRole}
+		}
 		return []string{"Product Owner"}
 	case "task":
 		if s.Plan != nil {

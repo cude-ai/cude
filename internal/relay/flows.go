@@ -117,6 +117,12 @@ func (p *Plan) pin(w Workflow) {
 	}
 }
 func (p *Plan) step(key string) Step {
+	if key == technicalRole {
+		return Step{key, key, "review", "reviewer", "always"}
+	}
+	if key == outcomeRole {
+		return Step{key, key, "review", "product-owner", "always"}
+	}
 	if p.Workflow != nil {
 		for _, step := range p.Workflow.Steps {
 			if p.Workflow.key(step) == key {
@@ -141,6 +147,21 @@ func (p *Plan) taskSteps(t Task) []string {
 		if step.When == "always" || step.When == t.Priority {
 			keys = append(keys, key)
 		}
+	}
+	if t.Brief != nil {
+		reviewed := false
+		for _, key := range keys {
+			switch p.step(key).Kind {
+			case "draft":
+				reviewed = false
+			case "review":
+				reviewed = true
+			}
+		}
+		if !reviewed {
+			keys = append(keys, technicalRole)
+		}
+		keys = append(keys, outcomeRole)
 	}
 	return keys
 }

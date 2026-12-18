@@ -64,7 +64,9 @@ const labels: Record<string, string> = {
   reopenProject: "Project reopened",
   archiveProject: "Project archived",
   restoreProject: "Project restored",
-  planTasks: "Tasks suggested",
+  planTasks: "Planning result recorded",
+  decidePlan: "Plan decision recorded",
+  resolveBlock: "Task question answered",
   idea: "Suggestion accepted",
   dismiss: "Suggestion dismissed",
 }

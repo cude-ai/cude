@@ -95,6 +95,9 @@ func (t Task) inputRevision(parts []any) string {
 	if len(t.DependsOn) > 0 {
 		parts = append(parts, t.DependsOn)
 	}
+	if t.Brief != nil {
+		parts = append(parts, t.Brief)
+	}
 	if len(t.Inputs) > 0 {
 		parts = append(parts, t.Inputs)
 	}

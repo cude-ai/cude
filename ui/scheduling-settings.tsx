@@ -5,7 +5,7 @@ import { NativeSelect } from "./components/ui/native-select"
 import type { Machine, AgentCatalog } from "./types"
 
 type Placement = { Selection?: string; Target?: string; Requires?: string[] }
-type Project = Placement & { Mode?: string; Setup?: string; Cleanup?: string }
+type Project = Placement & { ReworkLimit?: number; Mode?: string; Setup?: string; Cleanup?: string }
 type Agent = Placement & { Models?: string[]; Limit?: number; Strategy?: string }
 type Runner = { Drain?: boolean; Projects?: string[]; Groups?: string[] }
 type Connection = { Provider?: string; Limit?: number; Runners?: string[] }
@@ -85,6 +85,7 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
       next.Projects[id] = {
         ...placement,
         Mode: text("mode"),
+        ReworkLimit: number("reworks"),
         Setup: text("setup"),
         Cleanup: text("cleanup"),
       }
@@ -207,6 +208,12 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
               {group === "Projects" && (
                 <>
                   {opt("mode", "Automation", ["supervised", "manual", "autonomous"], project.Mode)}
+                  {opt(
+                    "reworks",
+                    "Automatic revisions per planned job",
+                    ["0", "1", "2", "3"],
+                    String(project.ReworkLimit || 0),
+                  )}
                   {input(
                     "setup",
                     "Development setup command",
@@ -215,8 +222,9 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
                   )}
                   {input("cleanup", "Cleanup command", project.Cleanup)}
                   <p className="text-sm text-muted-foreground @2xl:col-span-2">
-                    Commands run as the Runner user. Autonomous mode retains human review and merge
-                    decisions in this preview.
+                    Commands run as the Runner user. Only Autonomous mode retries review feedback
+                    for tasks from adopted plans. Zero disables automatic revisions. Human approval
+                    and merge decisions remain required.
                   </p>
                 </>
               )}

@@ -186,7 +186,13 @@ func executeOffer(ctx context.Context, o options, offer *jobOffer, progress func
 			v.Turn = &t.Conversation[len(t.Conversation)-1]
 		}
 	case "planTasks":
-		v.Ideas = r.state.Ideas
+		if a.FeatureID != "" {
+			if f := r.state.Plan.feature(a.FeatureID); f != nil {
+				v.Proposal = f.Proposal
+			}
+		} else {
+			v.Ideas = r.state.Ideas
+		}
 	case "scanProfile":
 		p := r.state.Plan.Profiles[a.Profile.Repository]
 		v.Profile = &p

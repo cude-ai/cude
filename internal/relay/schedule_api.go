@@ -66,7 +66,7 @@ func (p schedulingPolicy) valid() bool {
 		return mode == "" || mode == "automatic" || slices.Contains([]string{"pinned", "preferred", "group"}, mode) && validText(target, 100)
 	}
 	for _, rule := range p.Projects {
-		if !slices.Contains([]string{"", "manual", "supervised", "autonomous"}, rule.Mode) || !selection(rule.Selection, rule.Target) || len(rule.Setup) > 4000 || len(rule.Cleanup) > 4000 {
+		if rule.ReworkLimit < 0 || rule.ReworkLimit > maxRework || !slices.Contains([]string{"", "manual", "supervised", "autonomous"}, rule.Mode) || !selection(rule.Selection, rule.Target) || len(rule.Setup) > 4000 || len(rule.Cleanup) > 4000 {
 			return false
 		}
 	}
@@ -124,7 +124,9 @@ func (h *hub) jobsView(user Actor, reveal bool) jobsView {
 		}
 		if m.State.Plan != nil && m.State.Phase == "active" {
 			for _, f := range m.State.Plan.Features {
-				if f.Confirmed {
+				if f.Proposal != nil {
+					notify("plan/"+f.ID+"/"+f.Proposal.ID, "", "review", f.Title, "Review the proposed plan in Features", time.Time{})
+				} else if f.Confirmed {
 					notify("feature/"+f.ID, "", "feature", f.Title, "Feature completed", time.Time{})
 				} else if f.Review != nil && f.Decision == nil {
 					notify("merge/"+f.ID, "", "review", f.Title, "Merge approval required", time.Time{})
@@ -299,6 +301,11 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 		b, e := q.latest(ctx, h.machines[j.Action.Machine], j.Project)
 		if e != nil || j.Scope != jobScope(b, j.Action) || j.Kind == "task" && b.Plan.Kind == "connected" && j.Action.Checkout == nil && jobTask(b.Tasks, j.Task).Output == "" {
 			return versionConflict
+		}
+		if j.Kind == "planTasks" && j.Feature != "" && user.Role != adminRole {
+			if f := b.Plan.feature(j.Feature); f == nil || f.Proposal != nil {
+				return versionConflict
+			}
 		}
 		j.Actor = user
 		j.Failures = 0

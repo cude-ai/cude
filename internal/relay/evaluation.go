@@ -84,6 +84,9 @@ func evaluate(plan *Plan, tasks []Task) *Evaluation {
 	}
 	for _, f := range plan.Features {
 		item := ScopeEvaluation{FeatureID: f.ID}
+		if f.Proposal != nil {
+			item.Reasons = append(item.Reasons, "Resolve the pending plan in Features.")
+		}
 		if strings.TrimSpace(f.Criteria) == "" {
 			item.Reasons = append(item.Reasons, "Define the feature acceptance criteria.")
 		}
@@ -103,6 +106,9 @@ func evaluate(plan *Plan, tasks []Task) *Evaluation {
 			if i >= len(f.Evidence) || !f.Evidence[i].valid() {
 				item.Reasons = append(item.Reasons, fmt.Sprintf("Verify %s #%d into %s.", c.Repository, c.Number, c.Branch))
 			}
+		}
+		for _, repo := range f.missingFinals(tasks) {
+			item.Reasons = append(item.Reasons, "Link every planned code task in "+repo+" to a final target.")
 		}
 		if !hasFinal {
 			item.Reasons = append(item.Reasons, "Identify the final change for this feature.")

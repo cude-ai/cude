@@ -23,12 +23,15 @@ export const workflowRef = (w: Workflow) => w.ID + "." + w.Revision
 export const getStep = (p: Plan | undefined, key: string) =>
   p?.Workflow?.Steps.find((step) => stepKey(p.Workflow!, step.ID) === key)
 export const stepName = (s: State, key: string) =>
-  key === "QA Agent"
-    ? "Verification planning"
-    : key === "Product Owner"
-      ? "Task suggestions"
-      : getStep(s.Plan, key)?.Name || key
+  key === "Feature Architect"
+    ? "Feature architecture"
+    : key === "QA Agent"
+      ? "Verification planning"
+      : key === "Product Owner"
+        ? "Task suggestions"
+        : getStep(s.Plan, key)?.Name || key
 export function defaultAgent(s: State, key: string) {
+  if (key === "Feature Architect") return "architect"
   if (key === "Independent Reviewer") return "reviewer"
   if (!s.Plan?.Workflow) {
     const matches = s.Assigned?.filter((b) => b.Spec.Role === key) || []
@@ -53,6 +56,7 @@ export const teamRoles = (s: State) =>
   s.Phase === "active"
     ? [
         "Product Owner",
+        ...(s.SupportsPlanning ? ["Feature Architect"] : []),
         ...(s.Plan?.Roles || []),
         ...(s.SupportsProfiles ? ["QA Agent"] : []),
         ...(s.SupportsChecks ? ["Independent Reviewer"] : []),
