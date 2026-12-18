@@ -24,6 +24,24 @@ type slotWork struct {
 	expires time.Time
 }
 
+// The Hub can acknowledge a heartbeat without extending a lease that has
+// more than 70 seconds left. Leave room for a slow or lost poll.
+const workerSafetyWindow = 60 * time.Second
+
+// Fit multiple results in a single request. A deferred result remains in
+// its slot for the next poll. No individual result can starve the pool.
+func boundedReport(v workReport, budget *int) workReport {
+	n := len(encoded(v))
+	if n > 9<<20 {
+		return workReport{ID: v.ID, Lease: v.Lease, Outcome: "oversized", Execution: v.Execution}
+	}
+	if n > *budget {
+		return workReport{ID: v.ID, Lease: v.Lease, Stage: v.Stage}
+	}
+	*budget -= n
+	return v
+}
+
 func runnerCapabilities(o options) []string {
 	var out []string
 	for _, label := range strings.Split(o.Capabilities, ",") {
@@ -68,17 +86,12 @@ func startWorkers(parent context.Context, key string, o options, id string, slot
 			}
 			now := time.Now()
 			poll := workPoll{Free: len(active) < slots}
-			size := 0
+			budget := 9 << 20
 			for _, w := range active {
 				if now.After(w.expires) {
 					w.cancel()
 				}
-				item := *w.latest.Load()
-				size += len(encoded(item))
-				if size > 8<<20 {
-					item = workReport{ID: item.ID, Lease: item.Lease, Stage: item.Stage}
-				}
-				poll.Active = append(poll.Active, item)
+				poll.Active = append(poll.Active, boundedReport(*w.latest.Load(), &budget))
 			}
 			var reply workReply
 			timer.Reset(1250 * time.Millisecond)
@@ -88,7 +101,7 @@ func startWorkers(parent context.Context, key string, o options, id string, slot
 			for _, sent := range poll.Active {
 				w := active[sent.ID]
 				if slices.Contains(reply.Keep, sent.ID) {
-					w.expires = now.Add(80 * time.Second)
+					w.expires = now.Add(workerSafetyWindow)
 					continue
 				}
 				w.cancel()
@@ -98,7 +111,7 @@ func startWorkers(parent context.Context, key string, o options, id string, slot
 			}
 			if offer := reply.Offer; offer != nil && offer.State.ID == id && offer.Action.Machine == id && len(active) < slots && active[offer.ID] == nil {
 				sub, stop := context.WithCancel(ctx)
-				work := &slotWork{cancel: stop, expires: now.Add(80 * time.Second)}
+				work := &slotWork{cancel: stop, expires: now.Add(workerSafetyWindow)}
 				active[offer.ID] = work
 				work.latest.Store(&workReport{ID: offer.ID, Lease: offer.Lease})
 				wg.Add(1)

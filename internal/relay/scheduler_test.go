@@ -159,6 +159,19 @@ func TestScheduledPoolPolicy(t *testing.T) {
 	v := workReport{ID: x.ID, Lease: x.Lease}
 	pullFixture(t, h, k, workPoll{Active: []workReport{v}})
 	j := h.schedule.jobs[x.ID]
+	j.Progress = time.Now().Add(-16 * time.Minute)
+	j.Until = time.Now().Add(65 * time.Second)
+	h.schedule.jobs[x.ID] = j
+	pullFixture(t, h, second, workPoll{Active: []workReport{v}})
+	if !strings.HasPrefix(h.schedule.jobs[x.ID].Reason, "No progress") {
+		t.Fatal("missing progress warning")
+	}
+	v.Stage = "Review"
+	pullFixture(t, h, second, workPoll{Active: []workReport{v}})
+	j = h.schedule.jobs[x.ID]
+	if strings.HasPrefix(j.Reason, "No progress") || j.Stage != "Review" {
+		t.Fatal("stale progress warning")
+	}
 	apiCheck(t, h, "jobs", h.admin, scheduleRequest{Op: "cancel", ID: j.ID, Version: j.Version}, 200)
 	if len(pullFixture(t, h, second, workPoll{Active: []workReport{v}}).Keep) > 0 {
 		t.Fatal("cancel not delivered")
@@ -178,6 +191,21 @@ func TestScheduledPoolPolicy(t *testing.T) {
 	}
 	if strings.Contains(apiCheck(t, h, "jobs", h.admin, scheduleRequest{}, 200).Body.String(), x.Lease) {
 		t.Fatal("lease disclosed")
+	}
+}
+func TestScheduledReportBudget(t *testing.T) {
+	v := workReport{ID: "first", Lease: "lease", Stage: "checking", Outcome: "succeeded", Task: &Task{Code: "result"}}
+	budget := len(encoded(v))
+	if boundedReport(v, &budget).Outcome != "succeeded" || budget != 0 {
+		t.Fatal("result missing")
+	}
+	if r := boundedReport(v, &budget); r.ID != v.ID || r.Stage != v.Stage || r.Outcome != "" || r.Task != nil {
+		t.Fatal("expected heartbeat for deferred report")
+	}
+	v.Task.Code = strings.Repeat("x", 9<<20)
+	budget = 9 << 20
+	if r := boundedReport(v, &budget); r.Outcome != "oversized" || r.Task != nil || budget != 9<<20 {
+		t.Fatal("oversized result blocked the poll")
 	}
 }
 func TestScheduledWorkerLoop(t *testing.T) {

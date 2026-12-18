@@ -171,6 +171,7 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 		if j.Stage != v.Stage {
 			j.Stage = v.Stage
 			j.Progress = now
+			j.Reason = "Assigned to " + j.Attempts[len(j.Attempts)-1].Name
 		}
 		j.Until = now.Add(90 * time.Second)
 		if now.Sub(j.Progress) > 15*time.Minute {
@@ -229,6 +230,8 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 	if v.Outcome != "succeeded" && (j.Kind != "runChecks" || v.Check == nil) {
 		reason := "Execution failed. Inspect the Runner record."
 		switch v.Outcome {
+		case "oversized":
+			reason = "Result exceeds the Hub report size limit"
 		case "timed-out":
 			reason = "Execution timed out"
 		case "checkout":
