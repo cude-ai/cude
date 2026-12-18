@@ -2,6 +2,10 @@
 
 The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
 
+## From 0.26.0-preview.8 to 0.27.0-preview.8
+
+Follow the [verified distribution and recovery guide](distribution.md). Keep a coordinated backup and both images until all organizations pass their checks. Install the new manager first. The default Hub update now verifies a tagged bundle with the GitHub CLI. A trusted local `--source` checkout remains available. Use the 0.27 manager for `cude hub rollback` and `cude runner rollback` before restoring the old manager. Both releases use storage format 2.
+
 ## From 0.25.0-preview.8 to 0.26.0-preview.8
 
 Drain work and take a coordinated backup of Hub, database and Runner state. Save each organization's audit checkpoint outside the Hub. Update the management CLI, Hub and Runners together. Storage stays at format 2. Existing schedules, CLI sessions and machine limits require no migration. Compare the checkpoint, verify the intended pause state and check `/readyz` in each organization before resuming work.

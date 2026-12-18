@@ -120,6 +120,8 @@ exit 0
     run("hub", "update", "--source", str(root), fail=True)
     if os.environ.get("CUDE_TEST_RELEASE"):
         env["ASSETS"] = os.environ["CUDE_TEST_RELEASE"]
+        run("update", "--version", version, extra={"ACCEPT": "yes"})
+        assert cli.read_bytes() == (root / "internal/relay/manager.sh").read_bytes()
         run("hub", "install", fail=True)
         assert not (home / "hub/current").exists() and "up --build" not in (home / "calls").read_text()
         other = base / "official"

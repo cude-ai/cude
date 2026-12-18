@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.27.0-preview.7 • Developer preview**
+**Self-hosted agent workspace • 0.27.0-preview.8 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -46,17 +46,17 @@ Open **Settings → MCP** on the Hub. Create one expiring token per trusted clie
 
 ## Install the Cude CLI
 
-Run this one command on the hub host and on each runner. The installer supports Bash on macOS and Linux. It requires curl and either sha256sum or shasum. It installs the management CLI in `~/.local/bin` without sudo or shell profile changes.
+For official releases, [verify the installer and source commit](docs/distribution.md#choose-a-trust-source) on the Hub host and each Runner. The shortcut below trusts the bootstrap script directly. The installer supports Bash on macOS and Linux. It requires curl and either sha256sum or shasum. It installs the management CLI in `~/.local/bin` without sudo or shell profile changes.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/v0.27.0-preview.8/install.sh | bash
 ```
 
 If that directory is outside your PATH, use `export PATH="$HOME/.local/bin:$PATH"` in your shell or call `"$HOME/.local/bin/cude"` directly. To inspect the installer and install from a reviewed checkout, run `bash install.sh --source .` in the repository root.
 
 ### Install the hub
 
-The hub host needs a running Docker engine, Compose v2 with `--wait` support and tar. The CLI downloads the public main branch and builds the hub and runner binaries. The first build needs internet access to image and package registries.
+The hub host needs a running Docker engine, Compose v2 with `--wait` support and tar. The default install uses an authenticated GitHub CLI to verify the matching release archive and uses its prebuilt Hub and Runner executables. Docker needs access to image registries.
 
 ```bash
 cude hub install
@@ -73,14 +73,14 @@ cude runner install --hub http://127.0.0.1:7411
 cude runner start
 ```
 
-Generate a pairing code and paste it at the prompt. The code is used only on first connection. Keep the runner in the foreground. For a remote machine, use a trusted HTTPS hub or the SSH tunnel shown in the dashboard. The CLI detects Linux or macOS and AMD64 or ARM64. It downloads the native runner from your hub and verifies its SHA-256 checksum. Docker is only required on the hub host. The optional alias `cude agent` points to `cude runner`.
+Generate a pairing code and paste it at the prompt. The code is used only on first connection. Keep the runner in the foreground. For a remote machine, use a trusted HTTPS hub or the SSH tunnel shown in the dashboard. The CLI detects Linux or macOS and AMD64 or ARM64. It downloads the native runner from your hub and verifies its SHA-256 checksum. Add `--official` to require GitHub provenance before the binary can run. This setting persists across updates. Docker is only required on the hub host. The optional alias `cude agent` points to `cude runner`.
 
 ### Update
 
-Back up both persistent volumes, runner data and private configuration first. Review the [project history migration](docs/project-history.md) before upgrading. Finish active work, stop the foreground runners and update the CLI on each machine. Update the hub before updating runners. A runner update uses the binaries provided by that hub.
+Follow the [upgrade and rollback guide](docs/distribution.md#upgrade-from-0260-preview8) for the supported 0.26 transition. Back up both persistent volumes, runner data and private configuration first. Review the [project history migration](docs/project-history.md) before upgrading. Finish active work, stop the foreground runners and update the CLI on each machine. Update the hub before updating runners. A runner update uses the binaries provided by that hub.
 
 ```bash
-cude update          # Update the management CLI on each machine
+cude update --version 0.27.0-preview.8  # From a verification-aware manager
 cude hub update      # On the hub host
 cude runner update   # On each runner
 cude runner start    # Reconnect with the saved settings
@@ -191,7 +191,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.27.0-preview.7 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.27.0-preview.8 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 

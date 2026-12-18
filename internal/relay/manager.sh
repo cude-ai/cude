@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.27.0-preview.7
+version=0.27.0-preview.8
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 repo=cude-ai/cude
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -59,6 +59,7 @@ github() {
 }
 verify_file() {
   local asset=$1 tag=$2 revision=${3:-}
+  if [[ "$asset" != /* ]]; then asset="$PWD/$asset"; fi
   [[ -f "$asset" && ! -L "$asset" ]] || fail "Expected a regular release file."
   if [[ -z "$revision" ]]; then revision=$(github api "repos/$repo/commits/$tag" --jq .sha); fi
   [[ "$revision" =~ ^[a-f0-9]{40}$ ]] || fail "Expected a full source commit."
@@ -91,7 +92,11 @@ if [[ "$target" == update ]]; then
     exit (!a[4] || a[5]+0>b[5]+0)
   }' || fail "For a downgrade, follow the coordinated rollback guide."
   download_verified "$tag" install.sh
-  bash "$work/install.sh"
+  # The installer pins the manager digest even when given a local snapshot.
+  download_verified "$tag" manager.sh
+  mkdir -p "$work/internal/relay"
+  mv "$work/manager.sh" "$work/internal/relay/manager.sh"
+  bash "$work/install.sh" --source "$work"
   exit
 fi
 op=${1:-help}
@@ -162,7 +167,7 @@ if [[ "$target" == hub ]]; then
   compatible() {
     local installed
     installed=$(sed -n 's/^version=//p' "$src/internal/relay/manager.sh")
-    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.7 ]] ||
+    [[ "$installed" == "$version" || "$installed" == 0.27.0-preview.8 ]] ||
       fail "Unsupported transition. See the coordinated upgrade and restore guide."
   }
   ready() {

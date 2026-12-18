@@ -38,6 +38,7 @@ def metadata(tag):
     if (any(v != version for v in versions) or
             f'version={version}' not in manager.read_text().splitlines() or
             f'const version = "{version}"' not in (ROOT / "internal/relay/container.go").read_text().splitlines() or
+            f"/cude-ai/cude/{tag}/internal/relay/manager.sh" not in (ROOT / "install.sh").read_text() or
             "expected=" + checksum(manager) not in (ROOT / "install.sh").read_text()):
         raise SystemExit("Inconsistent component versions or installer digest")
     if git("status", "--porcelain"):
