@@ -34,6 +34,7 @@ type machine struct {
 	stopRef         string
 }
 type hub struct {
+	started          time.Time
 	organizations    *organizationDirectory
 	orgID            string
 	schedule         *scheduler
@@ -53,7 +54,7 @@ type hub struct {
 }
 
 func newHub(dir string) *hub {
-	h := &hub{admin: token(32), dir: dir, machines: map[string]*machine{}}
+	h := &hub{started: time.Now(), admin: token(32), dir: dir, machines: map[string]*machine{}}
 	h.catalogErr = h.loadTools()
 	if h.catalogErr == nil {
 		h.catalogErr = h.loadCatalog()
@@ -128,13 +129,8 @@ func (h *hub) organizationHandler() http.Handler {
 			h.access.authHTTP(w, r)
 			return
 		}
-		if r.URL.Path == "/healthz" {
-			if !h.storageHealthy(r.Context()) {
-				w.WriteHeader(503)
-				return
-			}
-			w.Header().Set("Content-Type", "text/plain")
-			w.Write([]byte("ok\n"))
+		if r.URL.Path == "/healthz" || r.URL.Path == "/livez" || r.URL.Path == "/readyz" {
+			h.healthHTTP(w, r)
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/downloads/") {
@@ -360,6 +356,8 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		return true
 	}
 	switch r.URL.Path {
+	case "/api/operations":
+		h.operationsHTTP(w, r, decoder, person)
 	case "/api/jobs":
 		h.jobsHTTP(w, r, decoder, person, audit)
 	case "/api/records", "/api/metrics":

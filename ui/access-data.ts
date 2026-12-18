@@ -1,10 +1,11 @@
-export type Panel = "sso" | "users" | "invitations" | "mcp" | "audit"
+export type Panel = "sso" | "users" | "invitations" | "mcp" | "audit" | "operations"
 export const pages = [
   { id: "sso", label: "Single Sign On" },
   { id: "users", label: "Users" },
   { id: "invitations", label: "Invitations" },
   { id: "mcp", label: "MCP" },
   { id: "audit", label: "Audit integrity" },
+  { id: "operations", label: "Operations" },
 ] as const
 export type Role = "Admin" | "Member"
 export type Actor = {

@@ -6,6 +6,7 @@ Cude remains a developer preview. Run these checks on a disposable test host, wi
 
 | Area | Verification |
 | --- | --- |
+| Service health | Exercise the [operations drills](operations.md#repeatable-targets). Keep the measured latency, outage interval and cold restore time with the test environment details. Use a disposable local Docker engine. The script starts a separate loopback-only disposable PostgreSQL fixture for SQL tests when Go is available. |
 | Access and audit | Follow the [two-organization checks](security.md#check-on-a-disposable-installation). Record the checkpoint before backup, compare after recovery and review all restored grants before reconnecting clients. |
 | Distribution | Run the clean Compose test. It checks the release version, Hub license, permissions, every bundled legal notice and the hashes of all four downloadable Runner builds. |
 | Recovery | The Compose test stops both synthetic Runners and the Hub and database. It exports each stopped data volume and restores it into a fresh, isolated Compose project. The restored Hub must read the original catalog, offline machines, project history and metrics. The old dashboard key must fail. |
@@ -25,6 +26,7 @@ npm run build
 go mod verify
 go vet ./...
 node scripts/test-executions-ui.cjs
+node scripts/test-operations-ui.cjs
 CUDE_TEST_SSO_BROWSER=1 CUDE_TEST_EXECUTION_BROWSER=1 go test -race -count=1 ./...
 python3 scripts/test-cli.py
 python3 scripts/test-docker.py

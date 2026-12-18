@@ -41,7 +41,8 @@ def verify_distribution():
     print("PASS version, personal-use license, permissions and third-party notices in the Hub image")
 
 
-def rehearse_restore(image, previous, catalog, query, records, metrics):
+def rehearse_restore(image, previous, catalog, query, records, metrics, checkpoint):
+    started = time.monotonic()
     # Run only after the synthetic deployment and both disposable Runners stop.
     project = env["COMPOSE_PROJECT_NAME"]
     assert project.startswith("cudetest") and len(project) == 20
@@ -84,7 +85,11 @@ def rehearse_restore(image, previous, catalog, query, records, metrics):
         assert len(snapshot["Machines"]) == 2 and not any(m["Online"] for m in snapshot["Machines"])
         assert api("records", key, **query) == records
         assert api("metrics", key, **query) == metrics
-        print("PASS cold restore into isolated volumes with identical catalog, history and metrics")
+        assert get("/readyz") == b"ok\n"
+        assert api("audit", key, Checkpoint=checkpoint)["Comparison"] == "current"
+        elapsed = time.monotonic() - started
+        assert elapsed <= 180, "Cold restore exceeded the disposable fixture target"
+        print(f"PASS cold restore in {elapsed:.2f}s with identical catalog, history, metrics and audit checkpoint")
     finally:
         restored("down", "--volumes")
 
@@ -318,6 +323,9 @@ def check_organizations(directory):
     assert not api("jobs", org_base=url)["Jobs"]
     assert api("jobs", org_base=url, Op="pause", Version=0)["Paused"]
     assert not api("jobs")["Paused"]
+    diag = [str(directory / "bin" / "cude"), "hub", "diagnostics", *scope]
+    assert json.loads(subprocess.check_output(diag, env=env, cwd=ROOT, text=True))["Paused"]
+    assert not api("operations")["Paused"]
     code = api("code", org_base=url)
     reject("pair", code, Key=secrets.token_hex(32))
     proc = subprocess.Popen([str(directory / "bin" / "cude"), "runner", "start"], stdin=subprocess.PIPE,
@@ -331,6 +339,70 @@ def check_organizations(directory):
     assert len(api("workspace")["Machines"]) == 2
     print("PASS independent organization, agent catalog, queue, pairing and native Runner")
     return url
+
+
+def check_sql_recovery():
+    # Keep destructive fixtures out of the installation used for restore checks.
+    if not shutil.which("go"):
+        print("SKIP SQL recovery fixtures require Go")
+        return
+    child = dict(os.environ, POSTGRES_PASSWORD=secrets.token_hex(24))
+    container = subprocess.check_output([
+        "docker", "run", "--rm", "-d", "--tmpfs", "/var/lib/postgresql/data",
+        "-e", "POSTGRES_PASSWORD", "-p", "127.0.0.1::5432", "postgres:17-alpine"
+    ], env=child, text=True, timeout=60).strip()
+    try:
+        addr = subprocess.check_output(["docker", "port", container, "5432/tcp"], text=True).strip()
+        assert addr.startswith("127.0.0.1:") and addr.split(":")[-1].isdigit()
+        for _ in range(60):
+            if subprocess.run(["docker", "exec", container, "pg_isready", "-h", "127.0.0.1",
+                               "-U", "postgres"], stdout=subprocess.DEVNULL).returncode == 0:
+                break
+            time.sleep(0.5)
+        else:
+            raise TimeoutError("Isolated SQL fixture unavailable")
+        dsn = "host=127.0.0.1 port=" + addr.split(":")[-1] + " user=postgres dbname=postgres sslmode=disable"
+        tests = dict(os.environ, CUDE_TEST_POSTGRES=dsn + " password=" + child["POSTGRES_PASSWORD"])
+        subprocess.run(["go", "test", "-v", "-count=1", "-race", "./internal/relay", "-run",
+                        "^Test(Operational|Readiness|Diagnostics|ScheduledLeaseAndStaleResults|ScheduledCapacitySimulation)"],
+                       cwd=ROOT, env=tests, check=True, timeout=180)
+    finally:
+        subprocess.run(["docker", "stop", "-t", "3", container], check=True, stdout=subprocess.DEVNULL)
+
+
+def check_database_outage(other_base):
+    # Both disposable Runners have stopped. Interrupt only this test database.
+    assert env["COMPOSE_PROJECT_NAME"].startswith("cudetest")
+    assert all(p.poll() is not None for p in runners)
+    before = api("audit")["Head"]
+    assert api("operations")["Ready"] and api("operations", org_base=other_base)["Paused"]
+    compose("stop", "database")
+    try:
+        assert get("/livez") == b"ok\n"
+        for endpoint in ["/healthz", "/readyz"]:
+            try:
+                get(endpoint)
+                raise AssertionError("Probe missed the outage")
+            except urllib.error.HTTPError as err:
+                assert err.code == 503 and not err.read()
+        snapshot = api("operations")
+        assert not snapshot["Ready"] and snapshot["Database"] == "unavailable"
+        assert "database" in snapshot["Findings"] and snapshot["Available"] == 0
+    finally:
+        started = time.monotonic()
+        compose("start", "database")
+    while time.monotonic() - started < 60:
+        if api("operations")["Ready"]:
+            break
+        time.sleep(0.5)
+    else:
+        raise TimeoutError("Readiness did not recover within 60 seconds")
+    assert get("/readyz") == b"ok\n" and get("/healthz") == b"ok\n"
+    assert api("audit", Checkpoint=before)["Comparison"] == "current"
+    assert api("operations", org_base=other_base)["Paused"]
+    elapsed = time.monotonic() - started
+    assert elapsed <= 60
+    print(f"PASS database outage, liveness, isolated queue and audit continuity, recovered in {elapsed:.2f}s")
 
 
 def get(path):
@@ -355,6 +427,12 @@ try:
         assert probe.returncode and not probe.stdout.strip() and "Read the current plan again" in probe.stderr
         print("PASS private bot control socket starts empty and rejects status without a current plan")
         assert get("/healthz") == b"ok\n" and b"app.js" in get("/")
+        assert get("/readyz") == get("/livez") == b"ok\n"
+        report = json.loads(subprocess.check_output([str(path / "bin" / "cude"), "hub", "diagnostics"],
+                                                    cwd=ROOT, env=env, text=True))
+        assert report["Ready"] and report["Database"] == "ready" and report["Registered"] == 0
+        assert admin not in json.dumps(report)
+        check_sql_recovery()
         assert api("workspace")["Downloads"]
         assert b'name="application-name" content="cude"' in get("/")
         for name in ("cude-ai.svg", "cude-ai-dark.svg", "cude-icon.svg", "cude-icon.png"):
@@ -451,12 +529,14 @@ esac
         for p in [first, second]:
             p.send_signal(signal.SIGINT)
             assert p.wait(timeout=8) == 0
+        check_database_outage(other_base)
+        checkpoint = api("audit")["Head"]
         old_admin = admin
         hub_image = subprocess.check_output(["docker", "inspect", "--format", "{{.Config.Image}}",
                                             compose("ps", "-q", "hub").strip()], text=True).strip()
         compose("down")
         if node:
-            rehearse_restore(hub_image, old_admin, catalog, query, records, metrics)
+            rehearse_restore(hub_image, old_admin, catalog, query, records, metrics, checkpoint)
         admin = start("update")
         reject("workspace", old_admin)
         restored = api("workspace")

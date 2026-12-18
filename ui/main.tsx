@@ -183,7 +183,8 @@ function readRoute(): Route {
       page,
       id: "",
       settings:
-        panel === "users" || panel === "audit" || panel === "mcp" || panel === "invitations"
+        panel === "users" || panel === "audit" || panel === "mcp" || panel === "invitations" ||
+        panel === "operations"
           ? panel
           : "sso",
     }
