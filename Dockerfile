@@ -21,7 +21,8 @@ COPY --from=web /src/ui/dist ui/dist
 RUN mkdir -p /export/state/data /export/downloads && chmod 700 /export/state/data && \
     for os in linux darwin; do for arch in amd64 arm64; do \
     GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" -o "/export/downloads/cude-$os-$arch" ./cmd/cude || exit 1; \
-    done; done && cd /export/downloads && sha256sum cude-* > SHA256SUMS
+    done; done && sed -n 's/^version=//p' internal/relay/manager.sh > /export/downloads/VERSION && \
+    cd /export/downloads && sha256sum cude-* > SHA256SUMS
 ARG TARGETARCH
 RUN cp "/export/downloads/cude-linux-$TARGETARCH" /export/cude
 

@@ -1,4 +1,6 @@
 **
+!distribution/
+!distribution/**
 !LICENSE
 !PERMISSIONS.md
 !legal/
