@@ -938,7 +938,11 @@ function App() {
       : page === "integrations"
         ? integration === "ai"
           ? "AI"
-          : "Development"
+          : integration === "subscriptions"
+            ? "Subscriptions"
+            : integration === "models"
+              ? "Model access"
+              : "Development"
         : page === "machine"
           ? s?.Name || "Machine"
           : page === "setup"
@@ -1227,6 +1231,12 @@ function App() {
             <Integrations
               key={__PREVIEW__ ? state : "live"}
               page={integration}
+              account={{
+                admin: viewer?.Role === "Admin",
+                viewer: viewer?.ID || "",
+                request,
+                run: perform,
+              }}
               select={selectIntegration}
               subscriptions={{
                 machines: list,

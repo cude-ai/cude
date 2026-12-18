@@ -70,6 +70,7 @@ func (j *dispatchJob) revise(t *Task, rule projectRule) (bool, string) {
 	}
 	j.Reworks++
 	j.Checkpoint = t
+	j.RevisionInput = nil
 	j.finish("queued", fmt.Sprintf("Rework %d of %d", j.Reworks, j.ReworkLimit))
 	last := &j.Attempts[len(j.Attempts)-1]
 	last.Result = "changes requested"

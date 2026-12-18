@@ -101,11 +101,10 @@ func (s session) call(ctx context.Context, input string, args ...string) ([]byte
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	if err != nil && input != "" && (authPattern.Match(diagnostic.data.Bytes()) || authPattern.Match(buf.data.Bytes())) {
-		return nil, loginFailed
-	}
-	if err != nil && input != "" && (quotaPattern.Match(diagnostic.data.Bytes()) || quotaPattern.Match(buf.data.Bytes())) {
-		return nil, quota
+	if err != nil {
+		if classifiedErr := classified(diagnostic.data.Bytes(), classified(buf.data.Bytes(), nil)); classifiedErr != nil {
+			return nil, classifiedErr
+		}
 	}
 	if input == "" && s.engine != "claude" {
 		return append(buf.data.Bytes(), diagnostic.data.Bytes()...), err
@@ -132,7 +131,7 @@ func (s session) preflight(ctx context.Context) error {
 	default:
 		return errors.New("Unsupported CLI.")
 	}
-	if errors.Is(err, errRunCleanup) {
+	if errors.Is(err, errRunCleanup) || providerFailureKind(err) != "" {
 		return err
 	}
 	if err != nil || !subscriptionStatus(s.engine, raw) {
@@ -169,13 +168,7 @@ func (s session) ask(ctx context.Context, prompt string, dest any) error {
 				Error    any
 			}
 			if json.Unmarshal(raw, &envelope) != nil || envelope.Error != nil {
-				if envelope.Error != nil && authPattern.MatchString(encoded(envelope.Error)) {
-					return loginFailed
-				}
-				if envelope.Error != nil && quotaPattern.MatchString(encoded(envelope.Error)) {
-					return quota
-				}
-				return fmt.Errorf("Invalid Gemini CLI response.")
+				return classified([]byte(encoded(envelope.Error)), invalidReply)
 			}
 			raw = []byte(envelope.Response)
 		}
@@ -186,11 +179,8 @@ func (s session) ask(ctx context.Context, prompt string, dest any) error {
 		if errors.Is(err, errRunCleanup) {
 			return err
 		}
-		if errors.Is(err, loginFailed) {
-			return loginFailed
-		}
-		if errors.Is(err, quota) {
-			return quota
+		if providerFailureKind(err) != "" {
+			return err
 		}
 		return fmt.Errorf("The %s request failed. Check your sign-in, CLI version and quota.", s.engine)
 	}
@@ -201,13 +191,10 @@ func (s session) ask(ctx context.Context, prompt string, dest any) error {
 	d := json.NewDecoder(strings.NewReader(text))
 	d.DisallowUnknownFields()
 	if d.Decode(dest) != nil || d.Decode(new(any)) != io.EOF {
-		if authPattern.MatchString(text) && !json.Valid(raw) {
-			return loginFailed
+		if !json.Valid([]byte(text)) && !strings.HasPrefix(text, "{") && !strings.HasPrefix(text, "[") {
+			return classified([]byte(text), invalidReply)
 		}
-		if quotaPattern.MatchString(text) && !json.Valid(raw) {
-			return quota
-		}
-		return fmt.Errorf("%s returned an invalid response.", s.engine)
+		return invalidReply
 	}
 	return nil
 }

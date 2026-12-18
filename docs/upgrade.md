@@ -2,6 +2,10 @@
 
 The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
 
+## From 0.23.0-preview.1 to 0.24.0-preview.8
+
+Drain work and take a coordinated backup of Hub, database and Runner data with the matching binaries. Update the management CLI, Hub and Runners together. Storage stays at format 2. Existing connection groups remain organization-wide and previously unbound Runner sessions keep independent capacity. Review [subscription owners, sharing and routes](provider-reliability.md) in each organization before resuming the queue. Check model access on the updated Runners. No CLI credentials are transferred. Restore the coordinated backup for rollback since previous versions cannot enforce personal bindings or interpret the new recovery evidence.
+
 ## From 0.22.0-preview.9 to 0.23.0-preview.1
 
 Stop writers and back up the Hub, PostgreSQL and Runner data together. Keep the matching binaries. This release retains format 2, the organization directory and current project identities. Update the CLI, Hub and Runners together before using [feature planning](feature-planning.md). Existing jobs and manually created tasks keep their review flow. Automatic task revisions default to zero. Review autonomous project settings and model assignments before requesting a plan. Restore the complete pre-update backup for rollback. Older clients cannot preserve new plan and review fields.

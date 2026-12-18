@@ -79,7 +79,7 @@ func (s *State) auth(k, v string) {
 	if s.Auth == nil {
 		s.Auth = map[string]Status{}
 	}
-	s.Auth[k] = Status{v, nowUTC()}
+	s.Auth[k] = Status{v, time.Now().UTC().Format(time.RFC3339Nano)}
 }
 func (r *runner) probeAuth(ctx context.Context, single string) error {
 	return r.probe(ctx, single, single != "")
@@ -165,6 +165,7 @@ func (r *runner) invoke(ctx context.Context, role string, fn func(context.Contex
 		}
 		if r.worker != nil {
 			r.worker.provider = model.Engine
+			r.worker.profile = model.ID
 		}
 		s.Attempt = token(8)
 		s.Using = model.Label
@@ -211,6 +212,9 @@ func (r *runner) invoke(ctx context.Context, role string, fn func(context.Contex
 		case err == nil:
 			s.auth(model.Engine, "ok")
 			s.Checked[id] = Status{"ok", nowUTC()}
+			if r.worker != nil {
+				r.worker.verified = uniqueAppend(r.worker.verified, id)
+			}
 			r.message(role + " · " + model.Label + " completed the step")
 			return nil
 		case manual:
@@ -218,6 +222,9 @@ func (r *runner) invoke(ctx context.Context, role string, fn func(context.Contex
 		case errors.Is(err, quota):
 			s.Checked[id] = Status{"quota", nowUTC()}
 			r.message(role + " · " + model.Label + " reached its usage limit")
+			if s.Next == "" {
+				return err
+			}
 		default:
 			if errors.Is(err, loginFailed) {
 				s.auth(model.Engine, "login")

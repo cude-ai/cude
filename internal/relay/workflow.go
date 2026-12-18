@@ -97,6 +97,7 @@ type Event struct {
 	ProjectID string `json:",omitempty"`
 }
 type State struct {
+	SupportsModelChecks                                 bool              `json:",omitempty"`
 	SupportsPlanning                                    bool              `json:",omitempty"`
 	Slots                                               int               `json:",omitempty"`
 	Capabilities                                        []string          `json:",omitempty"`
@@ -244,6 +245,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsProfiles = true
 	s.SupportsChecks = true
 	s.SupportsPlanning = true
+	s.SupportsModelChecks = true
 	s.Checking = false
 	if s.PendingCheck != nil {
 		if err := r.interruptChecks(); err != nil {
@@ -286,7 +288,15 @@ func (r *runner) initialize(id string) error {
 	}
 	s.Scope = strings.Join(scope, "  ·  ")
 	s.Engines = runtimes(o.Dir)
+	previousModels := State{Models: s.Models}
 	s.Models, err = catalog(o.Dir)
+	for id := range s.Checked {
+		old, found := previousModels.model(id)
+		current, ok := s.model(id)
+		if !found || !ok || old != current {
+			delete(s.Checked, id)
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -496,7 +506,7 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		})
 		if err != nil {
 			current.Status = "error"
-			if errors.Is(err, quota) {
+			if errors.Is(err, quota) || r.worker != nil && recoverableProvider(providerFailureKind(err)) {
 				current.Status = "waiting"
 			}
 			return err
@@ -565,6 +575,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	r.runs = a.Runs
 	defer func() { r.runs = nil }()
 	for _, role := range requiredRoles(*s, a) {
+		if r.worker != nil && r.worker.Planning.complete() && role == "Product Owner" && a.Op == "planTasks" {
+			continue
+		}
 		run, ok := a.Runs[role]
 		if !ok || run.Spec.ID == "" || len(run.Profiles) == 0 {
 			return fmt.Errorf("Missing machine assignment for %s.", role)
@@ -578,6 +591,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 		if a.Op == "verify" {
 			if !knownTool(a.Choice) {
 				return invalid
+			}
+			if a.ModelID != "" {
+				return r.checkModel(ctx, a)
 			}
 			return r.probeAuth(ctx, a.Choice)
 		}
@@ -842,6 +858,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 			var feedback fields
 			if t.Brief != nil {
 				feedback = s.Plan.taskFeedback(*t, a)
+				if t.Status == "waiting" && r.worker != nil && r.worker.RevisionInput != nil && r.worker.RevisionInput.ID == t.ID {
+					feedback = s.Plan.taskFeedback(*r.worker.RevisionInput, a)
+				}
 			}
 			if a.Checkout != nil {
 				prior := t.Workspace

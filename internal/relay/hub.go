@@ -404,9 +404,17 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 	case "/api/workspace", "/api/list":
 		h.mu.Lock()
 		list := []machine{}
+		var usage reservations
+		if h.schedule != nil {
+			usage = h.schedule.reservations()
+		}
 		for _, m := range h.machines {
+
 			item := *m
 			item.State.Scheduled = h.schedule != nil && m.State.Slots > 0
+			if len(usage.logins) > 0 {
+				item.State.Auth = usage.effectiveAuth(m.State)
+			}
 			item.Online = time.Since(m.seen) < 12*time.Second
 			item.Pending = m.refreshing || m.next != nil || m.cancel || m.fetch != ""
 			if h.records != nil {
@@ -553,6 +561,18 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			out.Encode(map[string]string{"Error": "Update Cude Runner to verify project completion."})
 			return
 		}
+		if a.Op == "verify" && a.ModelID != "" && person.Role != adminRole {
+			var owner string
+			if h.schedule != nil {
+				_, c := h.schedule.policy.connection(m.State.ID, a.Choice)
+				owner = c.Owner
+			}
+			if owner == "" || owner != person.ID {
+				w.WriteHeader(403)
+				out.Encode(fields{"Error": "Only an administrator or the assigned owner can test a model."})
+				return
+			}
+		}
 		if cliAction(a.Op) && !m.State.SupportsTools {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": "Update Cude Runner to manage tools."})
@@ -631,6 +651,11 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			if err := h.catalog.prepare(m.State, &a); err != nil {
 				w.WriteHeader(409)
 				out.Encode(map[string]string{"Error": err.Error()})
+				return
+			}
+			if h.schedule != nil && !h.schedule.policy.permitsDirect(person.ID, m.State, a) {
+				w.WriteHeader(403)
+				out.Encode(fields{"Error": "This Runner session is paused, unlinked or assigned to another user."})
 				return
 			}
 			if !audit("Requested " + actionLabel(a.Op) + " · " + m.State.Name) {

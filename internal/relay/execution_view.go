@@ -55,7 +55,7 @@ func validCleanup(s string) bool {
 
 func validOutcome(s string) bool {
 	switch s {
-	case "running", "succeeded", "failed", "canceled", "timed-out", "interrupted", "quota", "switched", "login-required", "review", "blocked":
+	case "running", "succeeded", "failed", "canceled", "timed-out", "interrupted", "quota", "provider-busy", "model-unavailable", "invalid-response", "switched", "login-required", "review", "blocked":
 		return true
 	}
 	return false

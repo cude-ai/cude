@@ -6,15 +6,28 @@ import type { Machine, AgentCatalog } from "./types"
 
 type Placement = { Selection?: string; Target?: string; Requires?: string[] }
 type Project = Placement & { ReworkLimit?: number; Mode?: string; Setup?: string; Cleanup?: string }
-type Agent = Placement & { Models?: string[]; Limit?: number; Strategy?: string }
+type Agent = Placement & {
+  Subscriptions?: string[]
+  Models?: string[]
+  Limit?: number
+  Strategy?: string
+}
 type Runner = { Drain?: boolean; Projects?: string[]; Groups?: string[] }
-type Connection = { Provider?: string; Limit?: number; Runners?: string[] }
+export type Connection = {
+  Owner?: string
+  Disabled?: boolean
+  SharedWith?: string
+  Provider?: string
+  Limit?: number
+  Runners?: string[]
+}
 export type Policy = {
   Version: number
   Paused: boolean
   Runners: Record<string, Runner>
   Projects: Record<string, Project>
   Agents: Record<string, Agent>
+  Unlinked?: Record<string, boolean>
   Connections: Record<string, Connection>
   Minutes: Record<string, number>
   Days: Record<string, number>
@@ -93,6 +106,11 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
       next.Agents[id] = {
         ...placement,
         Models: parts(text("models")),
+        Subscriptions: text("subscriptions")
+          ? text("subscriptions")
+              .split(",")
+              .map((x) => (x.trim() === "*" ? "" : x.trim()))
+          : undefined,
         Strategy: text("strategy"),
         Limit: number("limit"),
       }
@@ -104,10 +122,11 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
       }
     if (id && group === "Connections") {
       const key = id === "new" ? connection.trim() : id
-      if (!key) return
+      if (!key || (id === "new" && Object.hasOwn(next.Connections, key))) return
       if (id !== "new" && text("remove")) delete next.Connections[key]
       else
         next.Connections[key] = {
+          ...pool,
           Limit: number("limit"),
           Provider: text("provider"),
           Runners: parts(text("runners")),
@@ -237,7 +256,18 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
                     agent.Strategy,
                   )}
                   {input("models", "Ordered model IDs", agent.Models, "Use configured profiles")}
+                  {input(
+                    "subscriptions",
+                    "Subscriptions in model order",
+                    agent.Subscriptions?.map((v) => v || "*"),
+                    "Any eligible subscription",
+                  )}
                   {num("limit", "Session limit", agent.Limit)}
+                  <p className="text-sm break-words @2xl:col-span-2">
+                    Use one subscription name per model, in order. Use * for any eligible
+                    subscription. Available subscriptions ·{" "}
+                    {Object.keys(data.Connections).join(", ") || "None"}
+                  </p>
                   <p className="break-all text-sm text-muted-foreground @2xl:col-span-2">
                     Available model IDs ·{" "}
                     {[
@@ -256,7 +286,7 @@ export function SchedulingSettings({ policy, busy, machines, catalog, save }: Pr
                 <>
                   {id === "new" ? (
                     <label className={field}>
-                      Capacity group name
+                      Capacity group name (organization access)
                       <Input required value={connection} onChange={(e) => name(e.target.value)} />
                     </label>
                   ) : (

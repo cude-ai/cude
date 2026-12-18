@@ -1,4 +1,4 @@
-# cude 0.23.0-preview.1 operator guide
+# cude 0.24.0-preview.8 operator guide
 
 For the Docker installation start with the [quick start](../README.md). These instructions also describe the optional native CLI for a combined local hub and runner. Follow [Organizations](organizations.md) to create independent workspaces in one Hub.
 
@@ -140,6 +140,8 @@ A failed download leaves enrollment intact. Check **CLI Auth** for individual er
 
 ## Subscription sign-in
 
+Use [Subscriptions and model access](provider-reliability.md) to bind an owner, share capacity across Runner sessions and check the exact profile before starting development.
+
 Open **Integrations → AI** and select a provider. The dialog lists machines reporting that CLI. Choose the interactive runners that need access and start sign-in. Follow each provider's instructions in the corresponding runner terminal. Each request targets a machine ID and its current version. A failed or offline machine does not authorize another one. **CLI Auth** offers the same action for an individual machine. No provider login page, one-time code or session file is relayed by the hub.
 
 For a service without an attached terminal, open a separate terminal as the same operating system user. Run `cude runner auth claude`, `cude runner auth codex`, `cude runner auth gemini` or `cude runner auth opencode`. Substitute the downloaded binary for `cude`. For a custom data directory, use `./cude-linux-amd64 runner auth --data /path/to/runner opencode`. Use the same CLI configuration paths as the runner. Return to **CLI Auth** and refresh status.
@@ -161,7 +163,7 @@ Under **Agents**, select an agent and its machine assignment. Set a primary mode
 
 - A recognized quota or rate limit retries the unfinished step on the next configured model. During a call, **Switch to** can also advance to the next model. Completed steps remain in the task.
 - When the last model hits its limit, the task waits. Edit the model order on that machine or wait for quota, then resume the task. Changing the task itself restarts its work.
-- Authentication failures and unrecognized failures stop the run. Model calls use separate processes. Native provider conversations are never imported. A handoff carries the application’s structured step input, prior results and draft. Each attempt can consume quota.
+- For direct workflows, authentication failures and unrecognized failures stop the run. The Hub can reassign scheduled work after an expired session. Model calls use separate processes. Native provider conversations are never imported. A handoff carries the application’s structured step input, prior results and draft. Each attempt can consume quota.
 - An optional `models.json` in the data directory extends the catalog on restart. Use a unique ID and a model name recognized by your CLI. Omit effort for Gemini and OpenCode. For OpenCode, set `Engine` to `opencode` and use an explicit `openai/<model>` identifier available to your ChatGPT account.
 
 ```json
@@ -279,7 +281,7 @@ For an offline runner, wait for reconnection. For stale data, close the dialog a
 
 ## Task conversations
 
-Use matching 0.23.0-preview.1 components. Members of the active organization can see its conversations.
+Use matching 0.24.0-preview.8 components. Members of the active organization can see its conversations.
 
 1. Open a project on its original machine. Select a task and open **Conversation**. The thread belongs to that task across workflow steps. **Overview** shows criteria and progress. **Review draft** opens the candidate separately.
 2. Select an assigned agent in the composer. The list includes the planning agent, the assigned QA Agent and agents bound to this project's workflow, with duplicate identities shown once. A global spec alone does not grant a machine assignment. Resolve missing assignments in **Team** and configure authenticated models for this machine under **Agents**.

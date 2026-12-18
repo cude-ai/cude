@@ -13,11 +13,15 @@ type reservations struct {
 	cooled               map[string]time.Time
 	last                 map[string]time.Time
 	running              []dispatchJob
+	logins               map[string]bool
 }
 
 func (q *scheduler) reservations() reservations {
-	r := reservations{map[string]int{}, map[string]int{}, map[string]int{}, map[string]time.Time{}, map[string]time.Time{}, nil}
+	r := reservations{map[string]int{}, map[string]int{}, map[string]int{}, map[string]time.Time{}, map[string]time.Time{}, nil, map[string]bool{}}
 	for _, j := range q.jobs {
+		for key, at := range j.LoginBlocks {
+			r.logins[key+"/"+at] = true
+		}
 		for key, until := range j.Cooldown {
 			if until.After(r.cooled[key]) {
 				r.cooled[key] = until
@@ -45,10 +49,11 @@ func (q *scheduler) reservations() reservations {
 	return r
 }
 func (p schedulingPolicy) group(machine, provider string) (string, int) {
-	for name, c := range p.Connections {
-		if c.Provider == provider && slices.Contains(c.Runners, machine) {
-			return name, c.Limit
+	if name, c := p.connection(machine, provider); name != "" {
+		if c.SharedWith != "" {
+			return c.SharedWith, p.Connections[c.SharedWith].Limit
 		}
+		return name, c.Limit
 	}
 	return machine + "/" + provider, 0
 }
@@ -146,10 +151,16 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 	q := h.schedule
 	p := q.policy
 	pr := p.Projects[j.Project]
+	if j.Actor.Method == "OIDC" && h.access.membership(j.Actor) == "" {
+		return placement{}, "The initiating user no longer has organization access"
+	}
 	_, team := h.catalog.teamFor(j.Action.Machine, j.Project)
 	best := placement{}
 	reason := "No eligible Runner"
 	roles := requiredRoles(s, j.Action)
+	if j.Planning.complete() {
+		roles = []string{designRole}
+	}
 	for id, m := range h.machines {
 		rr := p.Runners[id]
 		w := m.State
@@ -245,11 +256,18 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 				if index > 0 && ar.Strategy == "fixed" {
 					break
 				}
-				if checkProfiles(w, []Model{model}) != nil {
+				if w.recentRejection(model.ID, now) || r.logins[id+"/"+model.Engine+"/"+w.Auth[model.Engine].At] || checkProfiles(w, []Model{model}) != nil {
+					continue
+				}
+				required := ""
+				if index < len(ar.Subscriptions) {
+					required = ar.Subscriptions[index]
+				}
+				if !p.permitsSession(j.Actor.ID, id, model.Engine, required) {
 					continue
 				}
 				g, limit := p.group(id, model.Engine)
-				if limit > 0 && r.groups[g] >= limit || r.cooled[g].After(now) {
+				if limit > 0 && r.groups[g] >= limit || r.cooled[g].After(now) || r.cooled[modelCooldown(g, model.ID)].After(now) || r.cooled[cliCooldown(id, model.Engine)].After(now) {
 					continue
 				}
 				v := index * 1000
@@ -276,7 +294,7 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 		if !good {
 			continue
 		}
-		if j.Kind == "planTasks" && j.Feature != "" && len(candidate.agents) != 2 {
+		if j.Kind == "planTasks" && j.Feature != "" && (j.Planning.complete() && candidate.runs[designRole].Spec.ID == j.Planning.Owner || !j.Planning.complete() && len(candidate.agents) != 2) {
 			reason = "Choose distinct Product Owner and Architect agents"
 			continue
 		}
@@ -369,8 +387,16 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 				a.Version = worker.Version
 				a.Runs = target.runs
 				j.Roles = make(map[string]string, len(target.runs))
+				if j.Planning.complete() {
+					j.Roles["Product Owner"] = j.Planning.Owner
+				}
+				j.Assigned = map[string]Model{}
+				j.AuthAt = map[string]string{}
 				for key, run := range target.runs {
 					j.Roles[key] = run.Spec.ID
+					profile := run.Profiles[0]
+					j.Assigned[profile.ID] = profile
+					j.AuthAt[profile.Engine] = worker.Auth[profile.Engine].At
 				}
 				env := q.policy.Projects[j.Project]
 				j.Hooks = j.Kind == "task" && (j.Action.Checkout != nil || env.Setup != "" || env.Cleanup != "")
@@ -393,7 +419,7 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 				worker.Events = nil
 				worker.Path = ""
 				worker.RecordPermit = ""
-				return &jobOffer{ID: j.ID, Lease: j.Lease, State: worker, Action: a, Minutes: q.policy.Minutes[j.Kind], Environment: q.policy.Projects[j.Project], Days: q.policy.Days}, nil
+				return &jobOffer{Planning: j.Planning, RevisionInput: j.RevisionInput, ID: j.ID, Lease: j.Lease, State: worker, Action: a, Minutes: q.policy.Minutes[j.Kind], Environment: q.policy.Projects[j.Project], Days: q.policy.Days}, nil
 			}
 		}
 		if j.Status != status || j.Reason != reason {
