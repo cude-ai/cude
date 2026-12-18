@@ -465,7 +465,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(400)
 			return
 		}
-		if (a.Op == "verify" && a.ModelID != "" || a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
+		if (a.Op == "resolveBlock" || a.Op == "decidePlan" || a.Op == "approvePlan" || a.Op == "saveProfile" || gitSetting(a.Op) || a.Op == "knowledge" || a.Op == "authorizeMerge" || a.Op == "acceptance" || a.Op == "confirmFeature" || a.Op == "verification") && person.Role != adminRole {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
@@ -560,6 +560,18 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": "Update Cude Runner to verify project completion."})
 			return
+		}
+		if a.Op == "verify" && a.ModelID != "" && person.Role != adminRole {
+			var owner string
+			if h.schedule != nil {
+				_, c := h.schedule.policy.connection(m.State.ID, a.Choice)
+				owner = c.Owner
+			}
+			if owner == "" || owner != person.ID {
+				w.WriteHeader(403)
+				out.Encode(fields{"Error": "Only an administrator or the assigned owner can test a model."})
+				return
+			}
 		}
 		if cliAction(a.Op) && !m.State.SupportsTools {
 			w.WriteHeader(409)

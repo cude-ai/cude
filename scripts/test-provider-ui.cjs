@@ -75,7 +75,7 @@ async function test() {
         await button("Add subscription")
         await page.waitForSelector('[role=dialog] input[placeholder="e.g. Team ChatGPT"]')
         const checkbox = '[role=dialog] [aria-label="Select dev-node-01"]'
-        await page.type('[role=dialog] input[placeholder="e.g. Team ChatGPT"]', "Design review")
+        await page.type('[role=dialog] input[placeholder="e.g. Team ChatGPT"]', "ChatGPT Mobile")
         await page.click(checkbox)
         const search = "[role=dialog] input[type=search]"
         await page.type(search, "edge")

@@ -37,6 +37,7 @@ type Summary = {
   Limit: number
   Disabled: boolean
   Allowed: boolean
+  Personal: boolean
   Cooldown: string
   LastSuccess?: Event
   LastFailure?: Event
@@ -107,6 +108,7 @@ function example(viewer: string, policy?: Policy): View {
       Active: Group === "ChatGPT Pro" ? 1 : 0,
       Limit: root.Limit || 0,
       Disabled: !!(c.Disabled || root.Disabled),
+      Personal: !!c.Owner,
       Allowed: !c.Owner || c.Owner === viewer,
       Cooldown: delayed ? new Date(Date.now() + 1040000).toISOString() : "",
       LastFailure: delayed ? { ...ev, Result: "quota", Reported: true } : undefined,
@@ -365,9 +367,11 @@ export function ProviderAccounts({ page, admin, viewer, machines, locked, reques
                   <>
                     {c.Active}
                     {c.Limit ? " / " + c.Limit : ""} active
-                    <p className={caption}>
-                      {c.Group === c.ID ? (c.Limit ? "Jobs" : "No local cap") : "With " + c.Group}
-                    </p>
+                    {(c.Group !== c.ID || !c.Limit) && (
+                      <p className={caption}>
+                        {c.Group !== c.ID ? "Shared with " + c.Group : "No local cap"}
+                      </p>
+                    )}
                   </>
                 ),
               },
@@ -493,7 +497,13 @@ export function ProviderAccounts({ page, admin, viewer, machines, locked, reques
                 cell: (r) => (
                   <>
                     {r.m.State.Name}
-                    <p className={caption}>{r.e.Release || r.e.ManagedVersion}</p>
+                    <p className={caption}>
+                      {r.e.Installed
+                        ? r.e.ManagedVersion || "External CLI"
+                        : r.e.Release
+                          ? "Available · " + r.e.Release
+                          : ""}
+                    </p>
                   </>
                 ),
               },
@@ -534,7 +544,17 @@ export function ProviderAccounts({ page, admin, viewer, machines, locked, reques
                     )
                   if (!model) return "No profile"
                   if (!m.State.SupportsModelChecks) return "Update Runner"
-                  if (!admin) return "Admin required"
+                  if (
+                    !admin &&
+                    !view.Connections.some(
+                      (c) =>
+                        c.Provider === k &&
+                        c.Personal &&
+                        c.Allowed &&
+                        c.Runners.includes(m.State.ID),
+                    )
+                  )
+                    return "Admin required"
                   return (
                     <Button
                       variant="outline"

@@ -6,6 +6,17 @@ import (
 	"time"
 )
 
+// A failed explicit probe excludes this profile on this Runner only.
+// A fresh probe can restore access before the retry window ends.
+func (s State) recentRejection(id string, now time.Time) bool {
+	result := s.Checked[id]
+	if result.Value != "model-unavailable" {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339Nano, result.At)
+	return err == nil && !at.After(now.Add(time.Minute)) && at.Add(30*time.Minute).After(now)
+}
+
 // Model IDs address a local catalog entry, never arbitrary command flags.
 func (s State) probeProfile(a Action) (Model, error) {
 	m, ok := s.model(a.ModelID)

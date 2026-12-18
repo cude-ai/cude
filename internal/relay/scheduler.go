@@ -256,7 +256,7 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 				if index > 0 && ar.Strategy == "fixed" {
 					break
 				}
-				if r.logins[id+"/"+model.Engine+"/"+w.Auth[model.Engine].At] || checkProfiles(w, []Model{model}) != nil {
+				if w.recentRejection(model.ID, now) || r.logins[id+"/"+model.Engine+"/"+w.Auth[model.Engine].At] || checkProfiles(w, []Model{model}) != nil {
 					continue
 				}
 				required := ""

@@ -14,7 +14,7 @@ Cude remains a developer preview. Run these checks on a disposable test host, wi
 | Runner execution | Check [execution history](agent-execution.md#inspect-local-executions) on both disposable Runners. Compare the CLI with the opt-in Executions page, then check that disabling sharing stops web reads. Exercise cancellation with an unrelated process, a restart with interrupted work, an unexpected directory replacement, model fallback and independent SHA-1 and SHA-256 worktrees. Confirm a dirty source checkout is unchanged. |
 | Local task bundle | Verify the MCP plan against saved Runner state. Import a two-file bundle, check the parent, file modes, content and repeated commit ID, then test stale branches, changed plans and output collisions. |
 | Sandbox bot | Check approved revisions with a dedicated identity. The private control socket and read-only HTTP fixtures cover the automated checks. Record [live sandbox evidence](bot-preflight.md) separately before enabling any writes. |
-| Provider failures | Use simulated tools and HTTP fixtures for quota fallback, failed authentication, invalid responses, stale decisions and partial merges. Never use customer repositories or accounts. |
+| Provider failures | Use simulated tools and HTTP fixtures for quota fallback, failed authentication, invalid responses, stale decisions and partial merges. Never use customer repositories or accounts. Separately run the [opt-in live checks](provider-reliability.md#verify-the-release) under a dedicated test identity before claiming live compatibility. |
 
 Run from a clean checkout with the Node and Go versions from CI, Docker Compose v2 and a dedicated Docker context.
 

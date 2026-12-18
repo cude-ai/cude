@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.24.0-preview.7 • Developer preview**
+**Self-hosted agent workspace • 0.24.0-preview.8 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -150,7 +150,7 @@ Review the suggested development workflow. You can choose a different saved revi
 1. In **Agents**, start with an empty spec or copy Product Owner, Architect, Developer, Reviewer or QA Agent. Customize instructions, expected output and guidance. Assign each agent to the target machine and choose a primary model and up to two fallbacks there.
 2. In **Workflows**, create an ordered list of steps or copy a starter from **Templates**. Choose an agent, output and priority condition for each step. The same agent can appear several times. Drafts require human approval.
 3. For an existing project, open **Development pipeline** to preview a revision and select **Apply workflow**. Saving an organization workflow leaves existing projects pinned to their selected revision. Use the project team page to override the agent for an individual step.
-4. In **Tasks**, add work manually or ask an assigned agent for suggestions. Run the applicable steps, then request changes or save the reviewed module, patch, document or report on the runner. Rate limits can move an unfinished step to the next configured model. Authentication failures stop the run.
+4. In **Tasks**, add work manually or ask an assigned agent for suggestions. Run the applicable steps, then request changes or save the reviewed module, patch, document or report on the runner. The Hub can move unfinished scheduled work to an eligible model after a rate limit or expired login. Review [subscription ownership and recovery](docs/provider-reliability.md) before sharing capacity.
 
 5. Open **Conversation** on a task to ask one agent at a time. Review **Task context** before sending. The agent can use the current draft and recent replies from other agents on that task. Replies do not change a task, approve a draft or trigger a workflow. See [task conversations](docs/operator.md#task-conversations) for retention, sharing and recovery.
 
@@ -185,7 +185,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.24.0-preview.7 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.24.0-preview.8 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 
@@ -219,6 +219,7 @@ Run `npm ci` and `npm run build` to generate `ui/preview/cude-DR24-v1.0.html` an
 | `packages/contracts` | Shared templates and verification example for Go and TypeScript |
 | `ui` | React, TypeScript, shadcn/ui and Tailwind workspace |
 | `scripts/test-docker.py` | Isolated Compose and runner integration test |
+| [AI subscriptions](docs/provider-reliability.md) | Runner sign-in, model checks, shared capacity, fallback and live verification |
 | [Operator guide](docs/operator.md) | Discovery scope, authentication, fallback and native builds |
 | [Contributing](CONTRIBUTING.md) | Build and test from source |
 

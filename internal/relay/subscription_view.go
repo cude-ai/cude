@@ -19,7 +19,7 @@ type connectionSummary struct {
 	ID, Provider, OwnerName, Group string
 	Runners                        []string
 	Active, Limit                  int
-	Disabled, Allowed              bool
+	Disabled, Allowed, Personal    bool
 	Cooldown                       time.Time
 	LastSuccess, LastFailure       *modelEvent
 }
@@ -77,8 +77,11 @@ func (h *hub) subscriptionsView(user Actor) subscriptionView {
 		}
 	}
 	for name, c := range p.Connections {
+		if len(c.Runners) == 0 {
+			continue
+		}
 		group, limit := p.group(c.Runners[0], c.Provider)
-		row := connectionSummary{ID: name, Provider: c.Provider, Runners: c.Runners, Group: group, OwnerName: "Organization", Active: usage.groups[group], Limit: limit, Disabled: c.Disabled || p.Connections[group].Disabled, Allowed: c.Owner == "" || user.ID == c.Owner, Cooldown: usage.cooled[group], LastSuccess: successes[group], LastFailure: failures[group]}
+		row := connectionSummary{ID: name, Provider: c.Provider, Runners: c.Runners, Group: group, OwnerName: "Organization", Active: usage.groups[group], Limit: limit, Disabled: c.Disabled || p.Connections[group].Disabled, Personal: c.Owner != "", Allowed: c.Owner == "" || user.ID == c.Owner, Cooldown: usage.cooled[group], LastSuccess: successes[group], LastFailure: failures[group]}
 		if c.Owner != "" {
 			row.OwnerName = "Inactive owner"
 			for _, o := range owners {
