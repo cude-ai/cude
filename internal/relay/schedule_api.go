@@ -329,6 +329,7 @@ func (h *hub) updateSchedule(ctx context.Context, user Actor, req scheduleReques
 		}
 		j.Actor = user
 		j.Failures = 0
+		j.ProviderRecoveries = 0
 		j.RetryAt = time.Time{}
 		j.set("queued", "Retry requested")
 	case "priority":

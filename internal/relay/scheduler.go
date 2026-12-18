@@ -264,7 +264,7 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 					continue
 				}
 				g, limit := p.group(id, model.Engine)
-				if limit > 0 && r.groups[g] >= limit || r.cooled[g].After(now) {
+				if limit > 0 && r.groups[g] >= limit || r.cooled[g].After(now) || r.cooled[modelCooldown(g, model.ID)].After(now) || r.cooled[cliCooldown(id, model.Engine)].After(now) {
 					continue
 				}
 				v := index * 1000

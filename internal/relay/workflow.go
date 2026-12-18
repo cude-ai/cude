@@ -506,7 +506,7 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		})
 		if err != nil {
 			current.Status = "error"
-			if errors.Is(err, quota) {
+			if errors.Is(err, quota) || r.worker != nil && recoverableProvider(providerFailureKind(err)) {
 				current.Status = "waiting"
 			}
 			return err

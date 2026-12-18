@@ -19,6 +19,7 @@ type jobOffer struct {
 	Environment                  projectRule
 }
 type workReport struct {
+	RetrySeconds                                   int       `json:",omitempty"`
 	Model                                          string    `json:",omitempty"`
 	Proposal                                       *Proposal `json:",omitempty"`
 	ID, Lease, Stage, Outcome, Execution, Provider string
@@ -195,7 +196,7 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 	if executionFile.MatchString(v.Execution + ".json") {
 		attempt.Execution = v.Execution
 	}
-	if v.Outcome == "quota" || v.Outcome == "login-required" {
+	if recoverableProvider(v.Outcome) {
 		group, _ := q.policy.group(j.Runner, v.Provider)
 		if !slices.Contains(attempt.Groups, group) || !j.assignedProvider(v) {
 			j.finish("failed", "Invalid model report")
@@ -209,25 +210,7 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 			}
 			j.Checkpoint = v.Task
 		}
-		attempt.Provider, attempt.Profile, attempt.Fault = v.Provider, v.Model, v.Outcome
-		reason := "Waiting for a configured model or subscription"
-		if v.Outcome == "login-required" {
-			j.LoginBlocks = maps.Clone(j.LoginBlocks)
-			if j.LoginBlocks == nil {
-				j.LoginBlocks = map[string]string{}
-			}
-			j.LoginBlocks[j.Runner+"/"+v.Provider] = j.AuthAt[v.Provider]
-			reason = "Sign in and verify the affected Runner session"
-		} else {
-			j.Cooldown = maps.Clone(j.Cooldown)
-			if j.Cooldown == nil {
-				j.Cooldown = map[string]time.Time{}
-			}
-			until := now.Add(5 * time.Minute)
-			j.Cooldown[group] = until
-			attempt.RetryUntil = &until
-		}
-		j.finish("waiting", reason)
+		j.providerWait(v, group, now)
 		return false, q.save(ctx, j)
 	}
 	if v.Outcome == "checkout" && v.Execution == "" {
@@ -246,6 +229,8 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 	if v.Outcome != "succeeded" && (j.Kind != "runChecks" || v.Check == nil) {
 		reason := "Execution failed. Inspect the Runner record."
 		switch v.Outcome {
+		case "invalid-response":
+			reason = "Invalid model response. Review the CLI version and output contract."
 		case "oversized":
 			reason = "Result exceeds the Hub report size limit"
 		case "timed-out":

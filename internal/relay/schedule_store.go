@@ -73,6 +73,7 @@ type inboxState struct {
 	Muted   []string
 }
 type dispatchAttempt struct {
+	ReportedDelay                   bool       `json:",omitempty"`
 	Provider, Fault, Profile        string     `json:",omitempty"`
 	RetryUntil                      *time.Time `json:",omitempty"`
 	Runner, Name, Result, Execution string
@@ -80,6 +81,7 @@ type dispatchAttempt struct {
 	Start, End                      time.Time
 }
 type jobSummary struct {
+	ProviderRecoveries                                                                     int `json:",omitempty"`
 	Reworks, ReworkLimit                                                                   int `json:",omitempty"`
 	ID, Project, ProjectName, Feature, Title, Task, Kind, Priority, Status, Reason, Runner string
 	Version                                                                                int64

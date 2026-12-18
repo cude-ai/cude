@@ -170,6 +170,10 @@ func executeOffer(ctx context.Context, o options, offer *jobOffer, progress func
 	v.Execution = offer.execution
 	v.Provider = offer.provider
 	v.Model = offer.profile
+	var hint retryFault
+	if errors.As(err, &hint) {
+		v.RetrySeconds = hint.seconds
+	}
 	if errors.Is(err, errWorktree) {
 		v.Outcome = "checkout"
 	}
@@ -179,7 +183,7 @@ func executeOffer(ctx context.Context, o options, offer *jobOffer, progress func
 	switch a.Op {
 	case "task":
 		v.Task = jobTask(r.state.Tasks, a.TaskID)
-		if (v.Outcome == "quota" || v.Outcome == "login-required") && v.Task != nil {
+		if recoverableProvider(v.Outcome) && v.Task != nil {
 			v.Task.Status = "waiting"
 		}
 	case "askTask":
