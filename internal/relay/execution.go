@@ -215,10 +215,8 @@ func executionOutcome(ctx context.Context, err error) string {
 		return "timed-out"
 	case ctx.Err() != nil:
 		return "canceled"
-	case errors.Is(err, loginFailed):
-		return "login-required"
-	case errors.Is(err, quota):
-		return "quota"
+	case providerFailureKind(err) != "":
+		return providerFailureKind(err)
 	case err != nil:
 		return "failed"
 	default:

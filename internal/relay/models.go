@@ -218,6 +218,9 @@ func (r *runner) invoke(ctx context.Context, role string, fn func(context.Contex
 		case errors.Is(err, quota):
 			s.Checked[id] = Status{"quota", nowUTC()}
 			r.message(role + " · " + model.Label + " reached its usage limit")
+			if s.Next == "" {
+				return err
+			}
 		default:
 			if errors.Is(err, loginFailed) {
 				s.auth(model.Engine, "login")

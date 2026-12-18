@@ -199,25 +199,19 @@ func openCodeText(raw []byte) ([]byte, error) {
 			Error json.RawMessage
 		}
 		if json.Unmarshal([]byte(line), &event) != nil {
-			return nil, errors.New("Invalid OpenCode event.")
+			return nil, invalidReply
 		}
 		switch event.Type {
 		case "text":
 			out.WriteString(event.Part.Text)
 		case "error":
-			if authPattern.Match(event.Error) {
-				return nil, loginFailed
-			}
-			if quotaPattern.Match(event.Error) {
-				return nil, quota
-			}
-			return nil, errors.New("OpenCode request failed.")
+			return nil, classified(event.Error, invalidReply)
 		case "tool_use":
 			return nil, errors.New("Unexpected tool call.")
 		}
 	}
 	if out.Len() == 0 {
-		return nil, errors.New("Missing OpenCode response.")
+		return nil, invalidReply
 	}
 	return []byte(out.String()), nil
 }
