@@ -8,7 +8,6 @@ async function check() {
     executablePath: process.env.CHROME_PATH,
     headless: true,
     pipe: process.platform === "darwin",
-    dumpio: !!process.env.CI,
     args: process.platform === "darwin" ? ["--single-process", "--disable-gpu"] : ["--disable-gpu"],
   })
   try {
@@ -96,11 +95,12 @@ async function check() {
         }))
       }
       await capture("operations")
-      // One-time inline review copies of the synthetic offline fixture for the guide.
-      if (process.env.GITHUB_ACTIONS && (width === 1440 || width === 390)) {
-        const png = await p.screenshot({ type: "png", encoding: "base64" })
-        for (const part of png.match(/.{1,4096}/g)) console.log("PreviewPNG-" + width + " " + part)
-      }
+      const exportButton = await p.evaluate(() =>
+        [...document.querySelectorAll("button")].some((button) =>
+          button.innerText.trim() === "Save report" && !button.disabled,
+        ),
+      )
+      assert.ok(exportButton, "current report should be available")
       await press("Refresh")
       await includes("Backlog over five minutes")
       const search = 'input[aria-label="Search operational checks"]'

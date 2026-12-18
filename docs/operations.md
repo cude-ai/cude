@@ -61,4 +61,6 @@ Run the [readiness checks](operational-readiness.md) on an isolated test host. T
 | PostgreSQL interruption | Stop the isolated database after stopping test Runners. Keep liveness available, report unavailable storage and recover within 60 seconds of starting the database. Verify the audit head and independent pause state. |
 | Cold restore | Export stopped test volumes, import into new volumes and check readiness, catalog, history, metrics, membership of the Runner registry and the exact saved audit checkpoint within 180 seconds. Preserve all records measured at this stopped backup point. |
 
+The [first complete preview drill](https://github.com/cude-ai/cude/actions/runs/50318605987) on an isolated GitHub-hosted Linux runner measured a diagnostics p95 of 171 ms across 64 requests, a database recovery time of 0.68 s and a stopped-volume restore time of 13.28 s. The database test preserved the audit head and independent queue state. The restore matched the saved project history and metrics. The diagnostic load used synthetic jobs and the restore used a small test dataset.
+
 A stopped-volume copy contains no later writes. Measure the gap since the last usable backup to determine potential data loss for a live installation. Test real backup sizes, Runner data, account access and the supported host matrix before setting service commitments.
