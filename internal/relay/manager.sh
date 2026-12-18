@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.26.0-preview.3
+version=0.26.0-preview.4
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -18,6 +18,7 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude runner install --hub URL [--concurrency N] [--capabilities LIST] [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
   cude runner update | start [--pair] [--share-executions] | version
   cude runner auth [--data DIR] TOOL
+  cude runner diagnostics [--data DIR]
   cude runner executions [--data DIR] [--runner ID] [--project ID] [--task ID] [--limit N]
   cude runner bundle --repo /path/to/clone --out /path/to/new.bundle [--data DIR] < plan.json
 The agent alias runs the same commands as runner. Use one CUDE_HOME per installation.
@@ -207,8 +208,8 @@ case "$op" in
     args=(--hub "$(cat "$runner/hub")")
     while IFS= read -r -d '' item; do args+=("$item"); done < "$runner/args"
     exec "$binary" runner join "${args[@]}" "$@" ;;
-  executions)
-    args=(runner executions)
+  executions|diagnostics)
+    args=(runner "$op")
     if [[ -f "$runner/args" ]]; then
       while IFS= read -r -d '' item; do
         if [[ "$item" == --data ]] && IFS= read -r -d '' dir; then args+=(--data "$dir"); fi

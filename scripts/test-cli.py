@@ -153,4 +153,11 @@ exit 0
     damaged.write_text("invalid")
     assert json.loads(run("runner", "executions"))["unreadableRecords"] == 1
     assert json.loads(run("runner", "executions", "--data", str(base/"other")))["unreadableRecords"] == 0
+    local = run("runner", "diagnostics")
+    health = json.loads(local)
+    assert health["Bound"] and health["Unreadable"] == 1 and health["History"]
+    assert str(base) not in local and url not in local and damaged.name not in local
+    assert not json.loads(run("runner", "diagnostics", "--data", str(base/"other")))["Private"]
+    assert not (base/"other").exists()
+    run("runner", "diagnostics", "--unknown", fail=True)
     print("PASS Runner installation, checksum rejection, update, native enrollment and heartbeat")

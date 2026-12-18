@@ -266,10 +266,12 @@ func Run() error {
 	}
 	if len(args) > 1 && args[1] == "runner" {
 		if len(args) == 2 || args[2] == "-h" || args[2] == "--help" {
-			fmt.Println("Cude Runner · cude runner install | update | join | start | auth | bundle | executions | version [flags]")
+			fmt.Println("Cude Runner · cude runner install | update | join | start | auth | bundle | executions | diagnostics | version [flags]")
 			return nil
 		}
 		switch args[2] {
+		case "diagnostics":
+			return runnerDiagnostics(args[3:], os.Stdout)
 		case "executions":
 			return runnerExecutions(args[3:], os.Stdout)
 		case "bundle":
