@@ -2,7 +2,7 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.26.0-preview.2
+version=0.26.0-preview.3
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 origin=https://raw.githubusercontent.com/cude-ai/cude/main
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }
@@ -13,6 +13,7 @@ Cude · Personal, non-commercial use only. Organizations need prior written perm
   cude jobs --hub URL [--op list]  (dashboard key on stdin, requires native Runner)
   cude hub install | update [--source DIR]
   cude hub start | stop | restart | status | dashboard | version
+  cude hub diagnostics [--organization ID]
   cude hub bot [--organization ID] list | set | remove | check | status  (JSON on stdin except list)
   cude runner install --hub URL [--concurrency N] [--capabilities LIST] [--share-executions] [--worktree-repo github:123=/path/to/clone] [--tools LIST] [--interactive-login] [--name NAME] [--data DIR]
   cude runner update | start [--pair] [--share-executions] | version
@@ -63,6 +64,9 @@ if [[ "$target" == hub ]]; then
         source_dir=$(cd "$2" && pwd -P)
         shift 2
       fi ;;
+    diagnostics)
+      diagnostics_org=default
+      if [[ $# == 2 && $1 == --organization && $2 =~ ^[0-9a-f]{24}$ ]]; then diagnostics_org=$2; shift 2; fi ;;
     bot)
       bot_prefix=
       if [[ $# == 3 && $1 == --organization && $2 =~ ^[0-9a-f]{24}$ ]]; then bot_prefix="o/$2/"; shift 2; fi
@@ -124,6 +128,7 @@ if [[ "$target" == hub ]]; then
     restart) compose up --force-recreate --detach --wait; compose exec -T hub /cude dashboard ;;
     stop) compose stop ;;
     status) compose ps ;;
+    diagnostics) compose exec -T hub /cude hub-diagnostics "$diagnostics_org" ;;
     bot) compose exec -T hub /cude bot-control "$bot_prefix$bot_op" ;;
     version|dashboard) compose exec -T hub /cude "$op" ;;
   esac

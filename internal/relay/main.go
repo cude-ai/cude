@@ -252,6 +252,9 @@ func validURL(raw string) bool {
 }
 func Run() error {
 	args := os.Args
+	if len(args) == 3 && args[1] == "hub-diagnostics" {
+		return hubDiagnostics(args[2], os.Stdout)
+	}
 	if len(args) > 1 && args[1] == "jobs" {
 		return jobsCLI(args[2:], os.Stdin, os.Stdout)
 	}

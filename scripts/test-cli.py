@@ -96,7 +96,13 @@ exit 0
     run("hub", "bot", "status", "unexpected", fail=True)
     run("hub", "bot", "unknown", fail=True)
     run("hub", "bot", "set", "unexpected", fail=True)
+    run("hub", "diagnostics")
+    run("hub", "diagnostics", "--organization", "1"*24)
+    run("hub", "diagnostics", "--organization", "../other", fail=True)
+    run("hub", "diagnostics", "--hub", "https://example.org", fail=True)
     calls = (home / "calls").read_text()
+    assert "exec -T hub /cude hub-diagnostics default" in calls
+    assert "exec -T hub /cude hub-diagnostics " + "1"*24 in calls
     assert "exec -T hub /cude bot-control list" in calls
     assert "exec -T hub /cude bot-control o/" + "1"*24 + "/list" in calls
     assert "exec -T hub /cude bot-control status" in calls
