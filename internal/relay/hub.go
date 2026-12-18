@@ -364,6 +364,8 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		h.jobsHTTP(w, r, decoder, person, audit)
 	case "/api/records", "/api/metrics":
 		h.history(w, r, decoder)
+	case "/api/audit":
+		h.access.auditHTTP(w, r, person, decoder)
 	case "/api/settings":
 		h.access.settings(w, r, person, decoder)
 	case "/api/logout":
@@ -379,6 +381,9 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		if p.Version != h.tools.Version {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": "Defaults changed. Review the latest provider settings."})
+			return
+		}
+		if !audit("Requested subscription defaults update") {
 			return
 		}
 		p.Version++
@@ -401,6 +406,9 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if h.machines[req.Machine] != nil && !audit("Requested machine revocation · "+req.Machine) {
+			return
+		}
 		if err := h.revoke(req.Machine); err != nil {
 			w.WriteHeader(409)
 			out.Encode(map[string]string{"Error": err.Error()})
@@ -420,6 +428,9 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 		defer h.mu.Unlock()
 		if !person.mayConfigure() && change.Op != "team" {
 			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if !audit("Requested agent catalog change") {
 			return
 		}
 		if err := h.changeAgent(change); err != nil {

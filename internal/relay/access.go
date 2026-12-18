@@ -45,7 +45,8 @@ type loginConfig struct {
 	Enabled                  bool
 }
 type accessFile struct {
-	MCP         []mcpGrant `json:",omitempty"`
+	Chain       *auditChain `json:",omitempty"`
+	MCP         []mcpGrant  `json:",omitempty"`
 	Version     uint64
 	Config      loginConfig
 	Users       []userRecord
@@ -57,6 +58,7 @@ type browserSession struct {
 	Until time.Time
 }
 type accessStore struct {
+	fileDigest          string
 	mu                  sync.Mutex
 	dir, origin, prefix string
 	aead                cipher.AEAD
@@ -85,6 +87,10 @@ func openAccess(dir string) (*accessStore, error) {
 	if e != nil || json.Unmarshal(b, &a.data) != nil || a.data.Version == 0 {
 		return nil, accessFailure
 	}
+	if valid, _ := a.data.Chain.verify(a.data.Events, ""); !valid {
+		return nil, accessFailure
+	}
+	a.fileDigest = digest(string(raw))
 	return a, nil
 }
 func (a *accessStore) configure(origin string) {
@@ -101,15 +107,15 @@ func (a *accessStore) sessionName() string {
 	return sessionCookie + "_" + strings.TrimPrefix(a.prefix, "/o/")
 }
 func (a *accessStore) commit(next accessFile, actor Actor, text string) error {
-	e := Event{Text: text, At: time.Now().UTC().Format(time.RFC3339Nano), Actor: &actor}
-	next.Events = append([]Event{e}, next.Events...)
-	if len(next.Events) > 500 {
-		next.Events = next.Events[:500]
+	if !a.unchanged() {
+		return accessFailure
 	}
+	next.appendEvent(Event{Text: auditLabel(text), At: time.Now().UTC().Format(time.RFC3339Nano), Actor: &actor})
 	blob := a.aead.Seal(nil, nil, []byte(encoded(next)), []byte(accessContext))
 	if writePrivate(filepath.Join(a.dir, "identity.bin"), blob) != nil {
 		return accessFailure
 	}
+	a.fileDigest = digest(string(blob))
 	a.data = next
 	return nil
 }
@@ -238,6 +244,10 @@ func (a *accessStore) settings(w http.ResponseWriter, r *http.Request, actor Act
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if !a.currentLocked(actor) {
+		w.WriteHeader(403)
+		return
+	}
 	if p.Op == "list" {
 		json.NewEncoder(w).Encode(a.view(p.Panel))
 		return
