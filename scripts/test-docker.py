@@ -156,14 +156,22 @@ esac
         assert api("jobs", current, org_base=other_base)["Paused"] and not api("jobs", current)["Paused"]
         assert api("audit", current, Checkpoint=checkpoint)["Comparison"] == "current"
         assert api("records", current, **query) == records and api("metrics", current, **query) == metrics
+        if expected == version:
+            # The installer extracts with umask 077. All public downloads must
+            # remain readable by the unprivileged user in the release image.
+            assert get("/downloads/VERSION").decode().strip() == expected
+            hashes = get("/downloads/SHA256SUMS").decode().splitlines()
+            assert len(hashes) == 4
+            for line in hashes:
+                digest, name = line.split()
+                body = get("/downloads/" + name)
+                assert hashlib.sha256(body).hexdigest() == digest
+                assert body == (Path(release) / name).read_bytes()
         runner(op)
         assert runner("version") == "cude " + expected
         assert (path / "second-installation/runner/args").read_bytes() == original
         assert json.loads(runner("diagnostics"))["Bound"]
         assert compose("exec", "-T", "hub", "/cude", "version").strip() == "cude " + expected
-        if expected == version:
-            assert get("/downloads/VERSION").decode().strip() == expected
-            assert get("/downloads/" + exe.name) == (Path(release) / exe.name).read_bytes()
         print(f"PASS Hub and Runner {op} to {expected} in {time.monotonic() - started:.2f}s with unchanged history and audit head")
     verify_distribution(version)
     exe.write_bytes(get("/downloads/" + exe.name))

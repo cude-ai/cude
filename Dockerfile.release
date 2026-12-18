@@ -4,11 +4,12 @@ ARG TARGETARCH
 COPY distribution /export/downloads
 RUN mkdir -p /export/state/data && chmod 700 /export/state/data && \
     cd /export/downloads && sha256sum -c SHA256SUMS && \
-    chmod 755 cude-* && cp "cude-linux-$TARGETARCH" /export/cude
+    chmod 755 . cude-* && chmod 644 VERSION SHA256SUMS release.json && \
+    cp "cude-linux-$TARGETARCH" /export/cude
 
 FROM scratch
-COPY LICENSE PERMISSIONS.md /licenses/cude/
-COPY legal /licenses/third-party/
+COPY --chown=10001:10001 LICENSE PERMISSIONS.md /licenses/cude/
+COPY --chown=10001:10001 legal /licenses/third-party/
 COPY --from=prepare /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=prepare /export/cude /cude
 COPY --from=prepare /export/downloads /downloads
