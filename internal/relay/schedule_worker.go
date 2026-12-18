@@ -170,6 +170,9 @@ func executeOffer(ctx context.Context, o options, offer *jobOffer, progress func
 	v.Execution = offer.execution
 	v.Provider = offer.provider
 	v.Model = offer.profile
+	if recoverableProvider(v.Outcome) {
+		v.Planning = offer.Planning
+	}
 	var hint retryFault
 	if errors.As(err, &hint) {
 		v.RetrySeconds = hint.seconds

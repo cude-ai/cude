@@ -10,6 +10,8 @@ import (
 )
 
 type jobOffer struct {
+	Planning                     *planningCheckpoint `json:",omitempty"`
+	RevisionInput                *Task               `json:",omitempty"`
 	execution, provider, profile string
 	ID, Lease                    string
 	State                        State
@@ -19,9 +21,10 @@ type jobOffer struct {
 	Environment                  projectRule
 }
 type workReport struct {
-	RetrySeconds                                   int       `json:",omitempty"`
-	Model                                          string    `json:",omitempty"`
-	Proposal                                       *Proposal `json:",omitempty"`
+	Planning                                       *planningCheckpoint `json:",omitempty"`
+	RetrySeconds                                   int                 `json:",omitempty"`
+	Model                                          string              `json:",omitempty"`
+	Proposal                                       *Proposal           `json:",omitempty"`
 	ID, Lease, Stage, Outcome, Execution, Provider string
 	Task                                           *Task
 	Turn                                           *TaskTurn
@@ -203,7 +206,17 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 			return false, q.save(ctx, j)
 		}
 
+		if !v.Planning.valid(j, s) {
+			j.finish("failed", "Invalid planning checkpoint")
+			return false, q.save(ctx, j)
+		}
+		if v.Planning != nil {
+			j.Planning = v.Planning
+		}
 		if j.Kind == "task" && v.Task != nil && v.Task.Status == "waiting" {
+			if before := jobTask(s.Tasks, j.Task); before != nil && (before.Status == "blocked" || before.Status == "rejected") {
+				j.RevisionInput = before
+			}
 			if err := validateDraft(s, j, v.Task, true); err != nil {
 				j.finish("failed", "Invalid checkpoint")
 				return false, q.save(ctx, j)
@@ -291,7 +304,7 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 		if j.Feature != "" {
 			f := next.Plan.feature(j.Feature)
 			p := v.Proposal
-			if p == nil || p.ID != p.fingerprint() || !p.valid(next.Plan, next.Tasks, f) || len(attempt.Agents) != 2 || p.Owner != j.Roles["Product Owner"] || p.Architect != j.Roles[designRole] {
+			if p == nil || p.ID != p.fingerprint() || !p.valid(next.Plan, next.Tasks, f) || !j.Planning.matches(p) || p.Owner != j.Roles["Product Owner"] || p.Architect != j.Roles[designRole] {
 				return invalid()
 			}
 			f.Proposal = p
@@ -347,6 +360,8 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 	}
 	j.finish(status, msg)
 	j.Checkpoint = nil
+	j.Planning = nil
+	j.RevisionInput = nil
 	j.Version++
 	tx, e := q.store.db.BeginTx(ctx, nil)
 	if e != nil {
@@ -379,6 +394,9 @@ func validateDraft(s State, j dispatchJob, t *Task, checkpoint bool) error {
 	}
 	_, pins := s.Plan.contextFor(t.ID)
 	steps := s.Plan.taskSteps(*t)
+	if !validContinuation(s.Plan, orig, t, j) {
+		return invalidDraft
+	}
 	if t.Escalated && (t.Brief == nil || t.Status != "blocked") {
 		return invalidDraft
 	}
@@ -388,18 +406,6 @@ func validateDraft(s State, j dispatchJob, t *Task, checkpoint bool) error {
 		}
 		if orig.Status == "waiting" && len(t.Results) < len(orig.Results) || len(t.Decision) > 3200 || len(t.Results) > len(steps) || len(t.Results) == 0 && !checkpoint {
 			return invalidDraft
-		}
-		for i, r := range t.Results {
-			if r.Role != s.Plan.step(steps[i]).Name || !flowKey.MatchString(r.AgentID) || !planText(r.Text, 3200) {
-				return invalidDraft
-			}
-			if orig.Status == "waiting" && i < len(orig.Results) {
-				if r != orig.Results[i] {
-					return invalidDraft
-				}
-			} else if j.Roles[steps[i]] != r.AgentID {
-				return invalidDraft
-			}
 		}
 		if t.Status == "review" {
 			completed := *t

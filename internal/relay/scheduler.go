@@ -158,6 +158,9 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 	best := placement{}
 	reason := "No eligible Runner"
 	roles := requiredRoles(s, j.Action)
+	if j.Planning.complete() {
+		roles = []string{designRole}
+	}
 	for id, m := range h.machines {
 		rr := p.Runners[id]
 		w := m.State
@@ -291,7 +294,7 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 		if !good {
 			continue
 		}
-		if j.Kind == "planTasks" && j.Feature != "" && len(candidate.agents) != 2 {
+		if j.Kind == "planTasks" && j.Feature != "" && (j.Planning.complete() && candidate.runs[designRole].Spec.ID == j.Planning.Owner || !j.Planning.complete() && len(candidate.agents) != 2) {
 			reason = "Choose distinct Product Owner and Architect agents"
 			continue
 		}
@@ -384,6 +387,9 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 				a.Version = worker.Version
 				a.Runs = target.runs
 				j.Roles = make(map[string]string, len(target.runs))
+				if j.Planning.complete() {
+					j.Roles["Product Owner"] = j.Planning.Owner
+				}
 				j.Assigned = map[string]Model{}
 				j.AuthAt = map[string]string{}
 				for key, run := range target.runs {
@@ -413,7 +419,7 @@ func (h *hub) claim(ctx context.Context, id string, sources []Source, now time.T
 				worker.Events = nil
 				worker.Path = ""
 				worker.RecordPermit = ""
-				return &jobOffer{ID: j.ID, Lease: j.Lease, State: worker, Action: a, Minutes: q.policy.Minutes[j.Kind], Environment: q.policy.Projects[j.Project], Days: q.policy.Days}, nil
+				return &jobOffer{Planning: j.Planning, RevisionInput: j.RevisionInput, ID: j.ID, Lease: j.Lease, State: worker, Action: a, Minutes: q.policy.Minutes[j.Kind], Environment: q.policy.Projects[j.Project], Days: q.policy.Days}, nil
 			}
 		}
 		if j.Status != status || j.Reason != reason {

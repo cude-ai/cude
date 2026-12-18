@@ -91,6 +91,8 @@ type jobSummary struct {
 	Created, Updated, Progress                                                             time.Time
 }
 type dispatchJob struct {
+	Planning      *planningCheckpoint `json:",omitempty"`
+	RevisionInput *Task               `json:",omitempty"`
 	jobSummary
 	LoginBlocks                  map[string]string `json:",omitempty"`
 	Assigned                     map[string]Model  `json:",omitempty"`

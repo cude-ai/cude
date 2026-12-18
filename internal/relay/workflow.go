@@ -575,6 +575,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 	r.runs = a.Runs
 	defer func() { r.runs = nil }()
 	for _, role := range requiredRoles(*s, a) {
+		if r.worker != nil && r.worker.Planning.complete() && role == "Product Owner" && a.Op == "planTasks" {
+			continue
+		}
 		run, ok := a.Runs[role]
 		if !ok || run.Spec.ID == "" || len(run.Profiles) == 0 {
 			return fmt.Errorf("Missing machine assignment for %s.", role)
@@ -855,6 +858,9 @@ func (r *runner) apply(ctx context.Context, a Action) error {
 			var feedback fields
 			if t.Brief != nil {
 				feedback = s.Plan.taskFeedback(*t, a)
+				if t.Status == "waiting" && r.worker != nil && r.worker.RevisionInput != nil && r.worker.RevisionInput.ID == t.ID {
+					feedback = s.Plan.taskFeedback(*r.worker.RevisionInput, a)
+				}
 			}
 			if a.Checkout != nil {
 				prior := t.Workspace
