@@ -93,7 +93,7 @@ async function test() {
       await button("Verify merge 87")
       await visible("2 of 2 verified")
       await press("Open approvals")
-      await press("Run feature checks")
+      await press("Run work item checks")
       await press("Review revisions")
       await press("Accept and authorize")
       await p.goBack()

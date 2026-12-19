@@ -165,7 +165,7 @@ export function Features({
       ) : null}
       {!s.SupportsFeatures && (
         <div>
-          <Tag v="warning">Update Cude Runner to manage features.</Tag>
+          <Tag v="warning">Update Cude Runner to manage work items.</Tag>
         </div>
       )}
       {selected && !current ? (
@@ -372,9 +372,17 @@ export function Features({
               columns={[
                 {
                   title: "Repository",
-                  cell: ({ change }) => (
+                  cell: ({ change, index }) => (
                     <div>
                       <strong>{repo(change)}</strong>
+                      {current.Review?.Heads[index] && (
+                        <details className="text-xs">
+                          <summary>Reviewed commit</summary>
+                          <code className="block max-w-48 wrap-anywhere">
+                            {current.Review.Heads[index]}
+                          </code>
+                        </details>
+                      )}
                       <p className="text-xs">
                         {change.Repository.startsWith("github:") ? "GitHub PR #" : "GitLab MR !"}
                         {change.Number}

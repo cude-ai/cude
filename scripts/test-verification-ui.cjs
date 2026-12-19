@@ -44,7 +44,7 @@ async function test() {
           (width < 768 ? "dark" : "light"),
       )
       await p.waitForSelector(table)
-      await waitText("1 of 5 features passed")
+      await waitText("1 of 5 work items passed")
       const fit = async () =>
         assert.deepEqual(
           await p.evaluate(() =>

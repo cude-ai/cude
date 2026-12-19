@@ -616,7 +616,7 @@ export function TaskWorkspace({
                 )}
                 <p className="text-xs text-muted-foreground">
                   {t.Escalated
-                    ? "An administrator must answer in Features before this task can run."
+                    ? "An administrator must answer in Work Items before this task can run."
                     : "Technical and Product Owner review precede human approval."}
                 </p>
               </section>
@@ -941,7 +941,7 @@ export function TaskWorkspace({
             { label: "Filter task priority", all: "All priorities", value: (t) => t.Priority },
             {
               label: "Filter by feature",
-              all: "All features",
+              all: "All work items",
               value: (t) =>
                 s.Plan?.Features?.find((f) => f.TaskIDs?.includes(t.ID))?.Title || "Unassigned",
             },

@@ -45,7 +45,7 @@ type Feature struct {
 
 var repositoryID = regexp.MustCompile(`^(github|gitlab):[1-9][0-9]{0,18}$`)
 var revisionID = regexp.MustCompile(`^([a-f0-9]{40}|[a-f0-9]{64})$`)
-var invalidFeature = errors.New("Check the feature title, priority, acceptance criteria and scope.")
+var invalidFeature = errors.New("Check the work item title, priority, acceptance criteria and scope.")
 var invalidChange = errors.New("Choose a shared repository, target branch and a unique request number.")
 
 const maxChanges = 20
@@ -127,7 +127,7 @@ func (s State) validateFeature(a Action) error {
 		}
 	}
 	if f != nil && f.Proposal != nil && a.Op != "decidePlan" {
-		return errors.New("Resolve the pending plan in Features first.")
+		return errors.New("Resolve the pending plan in Work Items first.")
 	}
 	switch a.Op {
 	case "decidePlan":

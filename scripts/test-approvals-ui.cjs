@@ -61,19 +61,25 @@ async function test() {
           String(width),
         )
       await fit()
-      await button("Accept feature & merge")
+      await button("Accept item & merge")
       await p.select("[role=dialog] select", "separate")
       await button("Save policy")
       await waitText("Separate acceptance")
-      await button("Run feature checks")
+      await button("Run work item checks")
       await button("Review revisions")
       await waitText("Accept and authorize")
       await fit()
       await p.select('[role=dialog] select[aria-label="Merge state"]', "Pending")
       await waitText("Show all 2 requests")
-      assert(await p.evaluate(()=>Array.from(document.querySelectorAll("button")).some(b=>b.disabled && b.textContent.includes("Accept and authorize"))))
+      assert(
+        await p.evaluate(() =>
+          Array.from(document.querySelectorAll("button")).some(
+            (b) => b.disabled && b.textContent.includes("Accept and authorize"),
+          ),
+        ),
+      )
       await p.keyboard.press("Escape")
-      await p.waitForSelector("[role=dialog]", {hidden:true})
+      await p.waitForSelector("[role=dialog]", { hidden: true })
       await button("Review revisions")
       await button("Accept and authorize")
       await waitText("Awaiting merge")
@@ -87,17 +93,20 @@ async function test() {
       await button("Request changes")
       await p.waitForSelector("[role=dialog] textarea")
       await p.keyboard.press("Escape")
-      await p.waitForSelector("[role=dialog]", {hidden:true})
+      await p.waitForSelector("[role=dialog]", { hidden: true })
       await button("Review changes")
       await waitText("Validate search queries")
       await p.goto("about:blank")
-      await p.goto(file+"#page=tasks&project=sample~demo-01&panel=approvals")
+      await p.goto(file + "#page=tasks&project=sample~demo-01&panel=approvals")
       await p.waitForSelector(table)
-      await p.select(preview,"stale")
+      await p.select(preview, "stale")
       await waitText("Refresh the project before reviewing approvals.")
-      await p.select(preview,"empty")
+      await p.select(preview, "empty")
       await waitText("No decisions are waiting for review.")
-      console.log("PASS acceptance policy, filtered decisions, partial merge, conversation, stale and empty at",width)
+      console.log(
+        "PASS acceptance policy, filtered decisions, partial merge, conversation, stale and empty at",
+        width,
+      )
     }
     assert.deepEqual(errors, [])
   } finally {

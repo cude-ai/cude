@@ -102,10 +102,10 @@ func evaluate(plan *Plan, tasks []Task) *Evaluation {
 			item.Reasons = append(item.Reasons, reason)
 		}
 		if f.Proposal != nil {
-			item.Reasons = append(item.Reasons, "Resolve the pending plan in Features.")
+			item.Reasons = append(item.Reasons, "Resolve the pending plan in Work Items.")
 		}
 		if strings.TrimSpace(f.Criteria) == "" {
-			item.Reasons = append(item.Reasons, "Define the feature acceptance criteria.")
+			item.Reasons = append(item.Reasons, "Define the work item acceptance criteria.")
 		}
 		if len(f.TaskIDs) == 0 {
 			item.Reasons = append(item.Reasons, "Add the required tasks.")
@@ -128,7 +128,7 @@ func evaluate(plan *Plan, tasks []Task) *Evaluation {
 			item.Reasons = append(item.Reasons, "Link every planned code task in "+repo+" to a final target.")
 		}
 		if !hasFinal {
-			item.Reasons = append(item.Reasons, "Identify the final change for this feature.")
+			item.Reasons = append(item.Reasons, "Identify the final change for this work item.")
 		}
 		if len(item.Reasons) == 0 {
 			e.ReadyScopes++

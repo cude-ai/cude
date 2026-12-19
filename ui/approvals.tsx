@@ -27,7 +27,7 @@ type Item = {
   task?: string
   feature?: Feature
 }
-const modes = { combined: "Accept feature & merge", separate: "Separate acceptance" }
+const modes = { combined: "Accept item & merge", separate: "Separate acceptance" }
 
 function inbox(s: State): Item[] {
   const tasks = s.Tasks || []
@@ -63,7 +63,7 @@ function inbox(s: State): Item[] {
           ? "Open work item"
           : !ready
             ? gate?.Runnable && f.Review && !["passed", "warning"].includes(gate.Status)
-              ? "Run feature checks"
+              ? "Run work item checks"
               : "View checks"
             : f.Review
               ? "Review revisions"
@@ -74,7 +74,7 @@ function inbox(s: State): Item[] {
       feature: f,
       kind:
         authorized && !f.Decision?.AcceptedAt && integrated
-          ? "Feature acceptance"
+          ? "Work item acceptance"
           : "Merge approval",
       status: authorized
         ? integrated
@@ -123,7 +123,7 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
   const choose = (row: Item) => {
     if (row.task) return open(row.task)
     const f = row.feature!
-    if (row.action === "Run feature checks") return void act({ Op: "runChecks", FeatureID: f.ID })
+    if (row.action === "Run work item checks") return void act({ Op: "runChecks", FeatureID: f.ID })
     if (row.action === "Check revisions") return void act({ Op: "reviewHeads", FeatureID: f.ID })
     if (row.action === "Review revisions") return select({ version: s.Version, feature: f })
     open(undefined, f.ID)
@@ -150,7 +150,7 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
           {!managed || !s.SupportsDecisions
             ? "Use the PostgreSQL Hub and an updated Runner for merge decisions."
             : !admin
-              ? "An administrator must authorize merges and accept features."
+              ? "An administrator must authorize merges and accept work items."
               : "Git writes are disabled. After approval, merge each request in its repository."}
         </p>
       </div>
@@ -202,7 +202,7 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
                   variant="outline"
                   size="sm"
                   disabled={
-                    ["Run feature checks", "Check revisions"].includes(i.action) && disabled
+                    ["Run work item checks", "Check revisions"].includes(i.action) && disabled
                   }
                   onClick={() => choose(i)}
                 >
@@ -216,8 +216,8 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
       )}
       {edit && (
         <Modal
-          title="Feature acceptance"
-          desc="Choose when to accept new feature scopes. Existing scopes keep their policy."
+          title="Work item acceptance"
+          desc="Choose when to accept new work item scopes. Existing scopes keep their policy."
           close={() => setEdit(undefined)}
         >
           <label className="grid gap-2 text-sm">
@@ -232,8 +232,8 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
           </label>
           <p className="text-sm">
             {edit.mode === "combined"
-              ? "Record feature acceptance and merge authorization together. Verify every merge before completion."
-              : "Authorize the request revisions first. Accept the feature after verifying every merge."}
+              ? "Record work item acceptance and merge authorization together. Verify every merge before completion."
+              : "Authorize the request revisions first. Accept the item after verifying every merge."}
           </p>
           {edit.version !== s.Version && (
             <Tag v="warning">Reopen this dialog to review the latest policy.</Tag>
@@ -330,8 +330,8 @@ export function Approvals({ resources, s, admin, stale, locked, managed, dispatc
                 )}
                 <p className="text-sm">
                   {feature.Acceptance === "combined"
-                    ? "This records feature acceptance and merge authorization for all listed commits."
-                    : "This authorizes the listed commits. Feature acceptance follows merge verification."}{" "}
+                    ? "This records work item acceptance and merge authorization for all listed commits."
+                    : "This authorizes the listed commits. Work item acceptance follows merge verification."}{" "}
                   Cude will not merge any requests.
                 </p>
                 {(!admin || s.Version !== selected.version || stale) && (
