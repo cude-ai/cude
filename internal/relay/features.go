@@ -119,6 +119,9 @@ func (s State) validateFeature(a Action) error {
 		if reason := s.Plan.workWait(*f, true); reason != "" {
 			return errors.New(reason)
 		}
+		if !s.regressionOK(*f) {
+			return errRegression
+		}
 		if !s.featureQuality(*f) {
 			return errQuality
 		}

@@ -305,7 +305,7 @@ func (r *runner) verifyChanges(ctx context.Context, a Action) error {
 		}
 	}
 	p := *s.Plan
-	p.prependCheck(v)
+	p.recordCheck(v, s.Tasks)
 	if !p.validCheckHistory() {
 		return errExecution
 	}

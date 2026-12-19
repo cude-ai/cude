@@ -285,6 +285,10 @@ func (b board) permitsDelivery(next board, change recordChange, scheduled bool) 
 	}
 	for _, f := range next.Plan.Features {
 		old := b.Plan.feature(f.ID)
+		if old == nil && change.Operation == "runChecks" && f.FindingID != "" {
+			// permitsChecks reconstructs every finding from the recorded run.
+			continue
+		}
 		if f.Work != nil || old != nil && old.Work != nil {
 			if old != nil && (old.kind() != f.kind() || old.Work != nil && f.Work == nil || old.ReportedBy != f.ReportedBy || old.FindingID != f.FindingID || old.Confirmed && encoded(*old) != encoded(f)) {
 				return false

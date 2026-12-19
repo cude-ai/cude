@@ -17,6 +17,7 @@ type WorkSpec struct {
 }
 
 type BugReport struct {
+	Exception, After, Heads                                   string `json:",omitempty"`
 	Severity, Reproduction                                    string
 	Version, Environment, Repository, Reference               string `json:",omitempty"`
 	Steps, Expected, Actual, Evidence, Cause, Fix, Regression string `json:",omitempty"`
@@ -86,7 +87,7 @@ func (d FeatureDraft) validWork(p *Plan) bool {
 	if b.Repository != "" && (!repositoryID.MatchString(b.Repository) || p.Kind == "connected" && !slices.Contains(p.ResourceKeys, b.Repository)) {
 		return false
 	}
-	for _, v := range []string{b.Version, b.Environment, b.Reference, b.Steps, b.Expected, b.Actual, b.Evidence, b.Cause, b.Fix, b.Regression} {
+	for _, v := range []string{b.Version, b.Environment, b.Reference, b.Steps, b.Expected, b.Actual, b.Evidence, b.Cause, b.Fix, b.Regression, b.Exception, b.After, b.Heads} {
 		if v != "" && (!validText(v, 1000) || strings.TrimSpace(v) == "") {
 			return false
 		}
