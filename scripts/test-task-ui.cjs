@@ -319,7 +319,7 @@ async function render() {
     await wait(450)
     for (const frame of p.frames().slice(1))
       assert(await frame.$('[aria-label="Project revisions"]'))
-    await press("Features")
+    await press("Work Items")
     await wait(450)
     for (const frame of p.frames().slice(1)) assert(await frame.$("#add-feature"))
     await press("Conversation")

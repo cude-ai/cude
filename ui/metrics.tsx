@@ -7,6 +7,7 @@ import type { ProjectRow } from "./directory"
 import type { Scenario } from "./types"
 
 type WindowSummary = {
+  WorkItems?: Record<string, { Total: number; Completed: number; Discovered: number }>
   First: number
   Last: number
   From: string
@@ -38,6 +39,16 @@ const duration = (s: number | null) =>
 function measures(m: WindowSummary): Measure[] {
   const scoped = m.First !== m.Last
   return [
+    ...Object.entries(m.WorkItems || {}).map(([kind, c]) => ({
+      name: kind === "technical-debt" ? "Technical debt" : kind[0].toUpperCase() + kind.slice(1),
+      area: "Work items",
+      value: String(c.Total - c.Completed) + " open",
+      detail:
+        c.Completed +
+        " completed of " +
+        c.Total +
+        (c.Discovered ? " · " + c.Discovered + " from review" : ""),
+    })),
     {
       name: "Review wait",
       area: "Review",

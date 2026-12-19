@@ -307,6 +307,21 @@ func (t mcpTools) addReads() {
 		}
 		return nil, absent
 	})
+	tool(t, "work_items", "List all work item types, relationships, triage and current approval blockers. Legacy scopes have kind feature.", true, func(_ context.Context, q boardInput) (any, error) {
+		s, e := t.board(q)
+		if e != nil {
+			return nil, e
+		}
+		items := []fields{}
+		for _, f := range s.Plan.Features {
+			reason := ""
+			if s.Evaluation != nil {
+				reason = s.Evaluation.WorkBlocks[f.ID]
+			}
+			items = append(items, fields{"kind": f.kind(), "item": f, "blockedBy": reason})
+		}
+		return fields{"version": s.Version, "items": items}, nil
+	})
 	tool(t, "features", "List feature scopes, requests, decisions and verified merge evidence.", true, func(_ context.Context, q boardInput) (any, error) {
 		s, e := t.board(q)
 		if e != nil {

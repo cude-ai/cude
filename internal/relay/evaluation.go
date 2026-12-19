@@ -9,6 +9,7 @@ import (
 // These are comparison results only. The existing acceptance and archive
 // predicates remain authoritative until the board migration.
 type Evaluation struct {
+	WorkBlocks        map[string]string `json:",omitempty"`
 	Rows              []TaskEvaluation
 	Scopes            []ScopeEvaluation
 	ReadyScopes       int
@@ -55,6 +56,19 @@ func prepareEvaluation(m *machine) {
 	if m.Online {
 		s.Evaluation = evaluate(s.Plan, s.Tasks)
 		s.Quality = s.qualityOverview()
+		s.Evaluation.WorkBlocks = map[string]string{}
+		for _, f := range s.Plan.Features {
+			if f.Confirmed {
+				continue
+			}
+			reason := s.Plan.workWait(f, true)
+			if reason == "" && f.kind() == "bug" && (f.Review != nil || f.Acceptance == "") && !s.regressionOK(f) {
+				reason = errRegression.Error()
+			}
+			if reason != "" {
+				s.Evaluation.WorkBlocks[f.ID] = reason
+			}
+		}
 	}
 }
 

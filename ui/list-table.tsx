@@ -3,7 +3,14 @@ import { ListFilter, Search } from "lucide-react"
 import { Button } from "./components/ui/button"
 import { Input } from "./components/ui/input"
 import { NativeSelect } from "./components/ui/native-select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./components/ui/table"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./components/ui/table"
 import { routeParams, writeRouteParams } from "./route-params"
 import { cn } from "./lib/utils"
 
@@ -153,7 +160,7 @@ export function ListTable<T>({
         </div>
         {segments && (
           <Button
-            aria-label="Task filters"
+            aria-label={scope === "features" ? "Work item filters" : "Task filters"}
             aria-expanded={expanded}
             type="button"
             variant={expanded || filterCount ? "secondary" : "outline"}
@@ -220,7 +227,11 @@ export function ListTable<T>({
         </span>
       </div>
       {segments && (
-        <div role="group" aria-label="Task views" className="flex flex-wrap gap-x-4 px-4 text-sm">
+        <div
+          role="group"
+          aria-label={scope === "features" ? "Work item views" : "Task views"}
+          className="flex flex-wrap gap-x-4 px-4 text-sm"
+        >
           {segments.map((t, i) => {
             const on = activeTab === t || (!activeTab && !i)
             return (

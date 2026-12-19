@@ -75,7 +75,7 @@ async function check() {
         "Handle duplicate results",
         "Document response errors",
         "Paginate search results",
-        "Features",
+        "Work Items",
         "Consistent product names",
         "Verification",
         "Approvals",
@@ -85,7 +85,9 @@ async function check() {
         "MCP server",
       ][i]
       const heading =
-        doc.querySelector("#detail-title")?.textContent || doc.querySelector("h1")?.textContent || ""
+        doc.querySelector("#detail-title")?.textContent ||
+        doc.querySelector("h1")?.textContent ||
+        ""
       assert.equal(!!doc.querySelector('[aria-label="Conversation history"]'), i === 7)
       assert.equal(!!doc.querySelector("pre"), i === 10)
       assert(heading.includes(expected), [button.textContent, f.src, heading, errors])

@@ -25,13 +25,40 @@ export type TaskEvaluation = {
   Reasons: string[] | null
 }
 export type Evaluation = {
+  WorkBlocks?: Record<string, string>
   Scopes: { FeatureID: string; Reasons: string[] | null }[]
   ReadyScopes: number
   Rows: TaskEvaluation[]
   Current: number
   Verified: number
 }
+export type BugReport = {
+  Severity: string
+  Reproduction: string
+  Version?: string
+  Environment?: string
+  Repository?: string
+  Reference?: string
+  Steps?: string
+  Expected?: string
+  Actual?: string
+  Evidence?: string
+  Cause?: string
+  Fix?: string
+  Regression?: string
+  Exception?: string
+  Heads?: string
+  After?: string
+}
+export type WorkSpec = {
+  Kind: string
+  Related?: string
+  Blocking?: boolean
+  DependsOn?: string[]
+  Bug?: BugReport
+}
 export type FeatureDraft = {
+  Work?: WorkSpec
   FinalChanges?: string[]
   Links?: Record<string, string[]>
   Title: string
@@ -42,7 +69,11 @@ export type FeatureDraft = {
 }
 export type Acceptance = "combined" | "separate"
 export type Feature = FeatureDraft & {
+  FindingID?: string
+  ReportedBy?: string
   Proposal?: {
+    Cause?: string
+    Fix?: string
     ID: string
     Owner: string
     Architect: string
@@ -213,6 +244,7 @@ export type State = {
   SupportsIntegrations?: boolean
   SupportsConversation?: boolean
   SupportsFeatures?: boolean
+  SupportsWorkItems?: boolean
   SupportsWorkspaces?: boolean
   SupportsProjectStatus?: boolean
   BusyProjectID?: string
