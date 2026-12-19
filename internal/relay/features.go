@@ -159,8 +159,14 @@ func (s State) validateFeature(a Action) error {
 	default:
 		return invalidFeature
 	}
-	d := a.Draft
-	if d == nil || !validText(strings.TrimSpace(d.Title), 120) || strings.ContainsAny(d.Title, "\r\n\t") || !validText(strings.TrimSpace(d.Criteria), 1600) || !slices.Contains([]string{"P1", "P2", "P3"}, d.Priority) || len(d.TaskIDs) > 30 || len(d.Changes) > maxChanges || (f == nil && len(s.Plan.Features) >= 100) {
+	if a.Draft == nil {
+		return invalidFeature
+	}
+	d := a.Draft.normalized()
+	if err := s.checkItem(f, d, a.Sources); err != nil {
+		return err
+	}
+	if !validText(strings.TrimSpace(d.Title), 120) || strings.ContainsAny(d.Title, "\r\n\t") || !validText(strings.TrimSpace(d.Criteria), 1600) || d.Work == nil && !validPriority(d.Priority) || len(d.TaskIDs) > 30 || len(d.Changes) > maxChanges || (f == nil && len(s.Plan.Features) >= 100) {
 		return invalidFeature
 	}
 	used := map[string]bool{}
@@ -170,7 +176,7 @@ func (s State) validateFeature(a Action) error {
 			continue
 		}
 		if strings.EqualFold(strings.TrimSpace(d.Title), other.Title) {
-			return errors.New("A feature already has this title.")
+			return errors.New("A work item already has this title.")
 		}
 		for _, id := range other.TaskIDs {
 			used[id] = true
@@ -178,7 +184,7 @@ func (s State) validateFeature(a Action) error {
 	}
 	for _, id := range d.TaskIDs {
 		if used[id] || !slices.ContainsFunc(s.Tasks, func(t Task) bool { return t.ID == id }) {
-			return errors.New("A required task is unavailable or already belongs to another feature.")
+			return errors.New("A required task is unavailable or already belongs to another work item.")
 		}
 		if t := jobTask(s.Tasks, id); t != nil && t.Brief != nil && t.Brief.Feature != a.FeatureID {
 			return invalidFeature
@@ -244,9 +250,12 @@ func (r *runner) applyFeature(a Action) error {
 			s.Plan.Features = append(s.Plan.Features, Feature{ID: token(8)})
 			f = &s.Plan.Features[len(s.Plan.Features)-1]
 		}
-		f.FeatureDraft = *a.Draft
-		f.Title = strings.TrimSpace(f.Title)
-		f.Criteria = strings.TrimSpace(f.Criteria)
+		if f.Revision == 0 && a.Draft.Work != nil {
+			f.ReportedBy = a.Text
+		}
+		f.FeatureDraft = a.Draft.normalized()
+		f.Review = nil
+		f.Decision = nil
 		f.Revision++
 		f.Verification = policy(s.Plan.Verification)
 		if s.SupportsDecisions && a.Choice == "managed" {
@@ -256,7 +265,7 @@ func (r *runner) applyFeature(a Action) error {
 		}
 		f.Comparisons = nil
 		f.Evidence = make([]*MergeEvidence, len(f.Changes))
-		r.message(fmt.Sprintf("Feature scope saved · %s · v%d", f.Title, f.Revision))
+		r.message(fmt.Sprintf("Work item saved · %s · v%d", f.Title, f.Revision))
 	case "reviewHeads":
 		review := f.reviewSet(s.Tasks, a.Heads)
 		if review == nil {
@@ -298,7 +307,7 @@ func (r *runner) applyFeature(a Action) error {
 			f.Decision.AcceptedAt = &now
 		}
 		f.Confirmed = true
-		r.message(fmt.Sprintf("Feature completed · %s · v%d", f.Title, f.Revision))
+		r.message(fmt.Sprintf("Work item completed · %s · v%d", f.Title, f.Revision))
 	}
 	return nil
 }

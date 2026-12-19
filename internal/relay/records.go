@@ -37,6 +37,7 @@ type recordHead struct {
 	Project  Project
 }
 type recordChange struct {
+	WorkHash                               string        `json:",omitempty"`
 	ProposalID, PlanDecision, ResponseHash string        `json:",omitempty"`
 	Job, Worker                            string        `json:",omitempty"`
 	CheckKey                               string        `json:",omitempty"`
@@ -329,6 +330,9 @@ func (s *recordStore) authorize(ctx context.Context, m *machine, a *Action, acto
 	}
 	id := s.projectID(m.State.ID, a.PlanID)
 	p := recordPermit{id, m.heads[a.PlanID].Revision, recordChange{Operation: a.Op, Actor: actor, TaskID: a.TaskID, FeatureID: a.FeatureID}}
+	if a.Op == "saveFeature" && a.Draft != nil && a.Draft.Work != nil {
+		p.Change.WorkHash = digest(encoded(a.Draft.normalized()))
+	}
 	if a.Op == "resolveBlock" {
 		if actor.Role != adminRole || p.Base == 0 || m.State.resolveBlock(*a) != nil {
 			return versionConflict
@@ -416,7 +420,7 @@ func validateBoard(b board) error {
 	owned := map[string]bool{}
 	features := map[string]bool{}
 	for _, f := range b.Plan.Features {
-		if !f.validDecision(b.Tasks) {
+		if !f.validWork(b.Plan) || !f.validDecision(b.Tasks) {
 			return recordInvalid
 		}
 		if f.ID == "" || features[f.ID] || len(f.Changes) != len(f.Evidence) || len(f.Changes) > maxChanges || f.Confirmed && !f.ready(b.Tasks) {

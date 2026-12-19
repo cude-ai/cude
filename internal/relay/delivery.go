@@ -262,12 +262,22 @@ func (b board) permitsDelivery(next board, change recordChange, scheduled bool) 
 		}
 	}
 	for _, old := range b.Plan.Features {
-		if old.Proposal != nil && next.Plan.feature(old.ID) == nil {
+		if (old.Work != nil || old.Proposal != nil) && next.Plan.feature(old.ID) == nil {
 			return false
 		}
 	}
 	for _, f := range next.Plan.Features {
 		old := b.Plan.feature(f.ID)
+		if f.Work != nil || old != nil && old.Work != nil {
+			if old != nil && (old.kind() != f.kind() || old.Work != nil && f.Work == nil || old.ReportedBy != f.ReportedBy || old.FindingID != f.FindingID || old.Confirmed && encoded(*old) != encoded(f)) {
+				return false
+			}
+			if old == nil || encoded(old.Work) != encoded(f.Work) {
+				if change.Operation != "saveFeature" || change.WorkHash != digest(encoded(f.FeatureDraft)) || old == nil && (change.FeatureID != "" || f.FindingID != "" || f.ReportedBy != change.Actor.Name) || old != nil && change.FeatureID != f.ID {
+					return false
+				}
+			}
+		}
 		if old != nil && encoded(f.Proposal) == encoded(old.Proposal) {
 			continue
 		}
