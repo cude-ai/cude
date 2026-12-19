@@ -7,8 +7,8 @@ async function test() {
   const browser = await pptr.launch({
     executablePath: process.env.CHROME_PATH,
     headless: true,
-    pipe: true,
-    args: ["--single-process", "--disable-gpu"],
+    pipe: process.platform === "darwin",
+    args: process.platform === "darwin" ? ["--single-process", "--disable-gpu"] : ["--disable-gpu"],
   })
   try {
     const p = await browser.newPage(),
