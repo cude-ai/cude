@@ -114,6 +114,9 @@ func jobConflict(a, b dispatchJob) bool {
 }
 func (j dispatchJob) rank(now time.Time) int {
 	if j.Kind == "askTask" {
+		return -2
+	}
+	if j.Priority == "P0" {
 		return -1
 	}
 	p := map[string]int{"P1": 0, "P2": 1, "P3": 2}[j.Priority]
@@ -164,6 +167,10 @@ func (h *hub) place(j dispatchJob, s State, r reservations, now time.Time) (plac
 	for id, m := range h.machines {
 		rr := p.Runners[id]
 		w := m.State
+		if !w.SupportsWorkItems && s.Plan != nil && slices.ContainsFunc(s.Plan.Features, func(f Feature) bool { return f.Work != nil }) {
+			reason = "Waiting for a 0.28 Runner"
+			continue
+		}
 		if (j.Kind == "planTasks" && j.Feature != "" || j.Kind == "task" && jobTask(s.Tasks, j.Task) != nil && jobTask(s.Tasks, j.Task).Brief != nil) && !w.SupportsPlanning {
 			reason = "Waiting for a 0.23 Runner"
 			continue
@@ -344,6 +351,11 @@ func (h *hub) ready(ctx context.Context, j dispatchJob, sources []Source) (State
 		}
 	}
 	s := j.snapshot(b, m)
+	if f := s.Plan.taskOwner(j.Task); j.Kind == "task" && f != nil {
+		if reason := s.Plan.workWait(*f, false); reason != "" {
+			return s, reason, nil
+		}
+	}
 	if j.Kind == "task" && (s.validateDependencies(j.Action) != nil || len(j.Dependencies) > 0 && q.gatePending(j.Action, s)) {
 		return s, "Waiting for approved prerequisites", nil
 	}

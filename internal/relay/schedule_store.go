@@ -346,6 +346,9 @@ func jobScope(b board, a Action) string {
 		for _, f := range p.Features {
 			if slices.Contains(f.TaskIDs, t.ID) {
 				parts = append(parts, f.ID, f.Title, f.Criteria, f.Confirmed)
+				if f.Work != nil {
+					parts = append(parts, f.Work, f.Priority, f.Revision)
+				}
 			}
 		}
 		seen := map[string]bool{}
@@ -440,6 +443,9 @@ func (h *hub) enqueue(ctx context.Context, m *machine, a Action, actor Actor) er
 			f := b.Plan.feature(act.FeatureID)
 			j.Title = "Plan · " + f.Title
 			j.PlanVersion = f.Revision
+			if f.Work != nil {
+				j.Priority = f.Priority
+			}
 			j.Priority = f.Priority
 		}
 		if t := jobTask(b.Tasks, j.Task); t != nil {

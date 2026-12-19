@@ -161,7 +161,12 @@ func (p *Plan) taskSteps(t Task) []string {
 		if !reviewed {
 			keys = append(keys, technicalRole)
 		}
-		keys = append(keys, outcomeRole)
+		// Never remove explicitly configured project steps. A small bug still
+		// has a separate technical reviewer and all project quality gates.
+		owner := p.taskOwner(t.ID)
+		if owner == nil || !owner.localFix() {
+			keys = append(keys, outcomeRole)
+		}
 	}
 	return keys
 }

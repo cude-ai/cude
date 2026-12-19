@@ -115,6 +115,9 @@ func (s State) checkScope(task, feature string) (checkScope, error) {
 					return q, errScope
 				}
 				binding = append(binding, owner.ID, owner.Title, owner.Criteria)
+				if owner.Work != nil {
+					binding = append(binding, owner.Work)
+				}
 			}
 		}
 	}

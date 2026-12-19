@@ -476,6 +476,10 @@ func (r *runner) develop(ctx context.Context, current *Task, snapshot *SourceSna
 		for _, feature := range p.Features {
 			for _, id := range feature.TaskIDs {
 				if id == current.ID {
+					if feature.Work != nil {
+						input["work_item"] = feature.Work
+						input["development_focus"] = feature.planningGuide()
+					}
 					input["feature"] = map[string]string{"title": feature.Title, "acceptance_criteria": feature.Criteria}
 				}
 			}

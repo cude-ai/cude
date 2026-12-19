@@ -267,3 +267,10 @@ func (f Feature) withDiagnosis(p Proposal) Feature {
 	}
 	return f
 }
+
+func (f Feature) localFix() bool {
+	if f.kind() != "bug" || f.Work.Bug == nil || len(f.TaskIDs) != 1 || f.Priority == "P0" || f.Priority == "P1" || f.Work.Blocking {
+		return false
+	}
+	return f.Work.Bug.Severity == "minor" || f.Work.Bug.Severity == "trivial"
+}
