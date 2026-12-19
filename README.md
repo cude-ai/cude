@@ -4,13 +4,17 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.28.0-preview.7 • Developer preview**
+**Self-hosted agent workspace • 0.28.0-preview.8 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
-## Feature planning
+## Work Items
 
-Open **Features → Draft plan** to ask the Product Owner and Architect for a proposal. An administrator reviews the scope before development starts. Planned tasks get technical review and a Product Owner recommendation. Autonomous projects can opt into up to three additional revisions per job. Each planned code task must be linked to a verified final request in its own repository. See [Feature planning and review](docs/feature-planning.md).
+Open **Projects → Work Items** to plan a feature, report a bug, improve behavior, track technical debt or investigate a question. Read the [work item guide](docs/work-items.md) for reproduction, agent findings, dependencies and regression evidence. Existing feature links still work.
+
+### Planning
+
+Open **Work Items → select an item → Draft plan** to ask the Product Owner and Architect for a proposal. An administrator reviews the scope before development starts. Planned tasks get technical review and a Product Owner recommendation. Autonomous projects can opt into up to three additional revisions per job. Each planned code task must be linked to a verified final request in its own repository. See [Feature planning and review](docs/feature-planning.md).
 
 ## Organizations
 
@@ -49,7 +53,7 @@ Open **Settings → MCP** on the Hub. Create one expiring token per trusted clie
 For official releases, [verify the installer and source commit](docs/distribution.md#choose-a-trust-source) on the Hub host and each Runner. The shortcut below trusts the bootstrap script directly. The installer supports Bash on macOS and Linux. It requires curl and either sha256sum or shasum. It installs the management CLI in `~/.local/bin` without sudo or shell profile changes.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/v0.28.0-preview.7/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/v0.28.0-preview.8/install.sh | bash
 ```
 
 If that directory is outside your PATH, use `export PATH="$HOME/.local/bin:$PATH"` in your shell or call `"$HOME/.local/bin/cude"` directly. To inspect the installer and install from a reviewed checkout, run `bash install.sh --source .` in the repository root.
@@ -80,7 +84,7 @@ Generate a pairing code and paste it at the prompt. The code is used only on fir
 Follow the [upgrade and rollback guide](docs/distribution.md#upgrade-from-0260-preview8) for the supported 0.26 transition. Back up both persistent volumes, runner data and private configuration first. Review the [project history migration](docs/project-history.md) before upgrading. Finish active work, stop the foreground runners and update the CLI on each machine. Update the hub before updating runners. A runner update uses the binaries provided by that hub.
 
 ```bash
-cude update --version 0.28.0-preview.7  # From a verification-aware manager
+cude update --version 0.28.0-preview.8  # From a verification-aware manager
 cude hub update      # On the hub host
 cude runner update   # On each runner
 cude runner start    # Reconnect with the saved settings
@@ -169,7 +173,7 @@ Review the suggested development workflow. You can choose a different saved revi
 
 ## Track a feature through merge
 
-1. Open a project and choose **Features → New feature**. Define its outcome, priority and acceptance criteria. Link required tasks. Each task belongs to at most one feature.
+1. Open a project and choose **Work Items → New work item**. Define its outcome, priority and acceptance criteria. Link required tasks. Each task belongs to at most one feature.
 2. Add every required GitHub pull request or GitLab merge request, with its shared repository, request number and intended target branch. Link the code tasks covered by each request. Mark the changes that reach the final target. A draft can be saved before the requests exist.
 3. Approve the required local drafts. In **Projects → Approvals**, choose **Check revisions** and inspect the repository, target and commit of every request. An administrator records the decision. [Acceptance modes](docs/approvals.md) apply to newly saved scopes on the PostgreSQL Hub.
 4. Merge the reviewed revisions in the repository. Cude uses read-only GitHub pull request and GitLab API permissions. Use **Verify merge** for each request. Resolve remaining requirements in **Verification**.
@@ -184,14 +188,14 @@ See [feature verification](docs/features.md) for limitations and the scope of in
 Use the action on the project row. Check the project and machine names in the confirmation.
 
 - **Cancel** makes an unfinished project read only. For a running job, confirm **Stop job** first and then decide whether to cancel the project.
-- **Archive** moves a completed or canceled project to **Projects → Archived**. Completion requires at least one completed feature and coverage of every project task by completed features. A local approval alone never counts as a merge.
+- **Archive** moves a completed or canceled project to **Projects → Archived**. Completion requires at least one completed work item and coverage of every project task by completed features. A local approval alone never counts as a merge.
 - **Restore** returns the project to the regular list. A canceled project stays read only until you select **Reopen**.
 
 The runner keeps the files, tasks, drafts, conversation and approvals. Restoring or reopening a project does not start work. See the [operator guide](docs/operator.md#project-status) for upgrade and recovery instructions.
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.28.0-preview.7 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.28.0-preview.8 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 

@@ -200,6 +200,18 @@ func (t mcpTools) addWork() {
 		a.Text = q.Feedback
 		return t.submit(ctx, a)
 	})
+	tool(t, "report_bug", "Report a bug in the current project. Supply a short title, optional impact and what happened. This creates a backlog item without starting work.", false, func(ctx context.Context, q struct {
+		changeInput
+		Title    string `json:"title"`
+		Severity string `json:"severity,omitempty"`
+		Actual   string `json:"actual,omitempty"`
+		Expected string `json:"expected,omitempty"`
+		Related  string `json:"related,omitempty"`
+	}) (any, error) {
+		a := q.command("saveFeature")
+		a.Draft = &FeatureDraft{Title: q.Title, Work: &WorkSpec{Kind: "bug", Related: q.Related, Bug: &BugReport{Severity: q.Severity, Actual: q.Actual, Expected: q.Expected}}}
+		return t.submit(ctx, a)
+	})
 	tool(t, "save_work_item", "Create or replace a scope. Set draft.Work.Kind to feature, bug, improvement, technical-debt or research. Bug intake needs a title. Use item for edits and preserve existing links. Saving resets approvals and merge evidence.", false, func(ctx context.Context, q struct {
 		changeInput
 		Item  string       `json:"item,omitempty"`

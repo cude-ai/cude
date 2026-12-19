@@ -79,12 +79,13 @@ func (s State) validateDependencies(a Action) error {
 			}
 			candidate := slices.Clone(s.Tasks)
 			candidate[i].DependsOn = a.DependsOn
-			if s.Plan != nil {
-				if err := s.Plan.workGraph(candidate); err != nil {
-					return err
-				}
+			if err := validateGraph(candidate); err != nil {
+				return err
 			}
-			return validateGraph(candidate)
+			if s.Plan != nil {
+				return s.Plan.workGraph(candidate)
+			}
+			return nil
 		}
 		if len(t.DependsOn) == 0 {
 			return nil

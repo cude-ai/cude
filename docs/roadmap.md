@@ -26,6 +26,9 @@ Project owners run all downstream pipelines and deployments manually outside Cud
 | 0.25 | [Organization access and audit integrity](security.md). Previews 1–8 tighten roles and workspace scope, invalidate stale sign-ins and Runner identities, limit shared provider data, rotate MCP tokens and verify retained Hub history against saved checkpoints. |
 | 0.26 | [Operations and recovery](operations.md). Previews 1–8 add liveness and readiness probes, scoped Hub and local Runner reports, an administrator dashboard, concurrent load tests and timed database interruption and recovery drills. |
 | 0.27 | [Verified distribution and recovery](distribution.md). Previews 1–8 add source-bound release bundles, Hub and Runner recovery, a four-target native matrix and a cross-version Compose drill. |
+| 0.28 | [Work items](work-items.md). Shared planning, dependencies, scheduling, bug triage, regression evidence and verified completion for features, bugs, improvements, technical debt and research. |
+| 0.29 | Revisit provider writes for Cude Bot under project Git policy and verified authorization. |
+| 0.30 | Review identity and authentication readiness before the release candidate. |
 | 1.0 RC | Run the complete acceptance matrix on a clean installation and an upgraded one. Document evidence, remaining risks and owner decisions. |
 | 1.0 | Release only after production readiness review and acceptance of all required evidence. |
 

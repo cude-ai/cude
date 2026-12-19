@@ -26,7 +26,7 @@ jobs:
           npm run build
           go mod download
           go mod verify
-      - name: Verify the Operations page on four viewports
+      - name: Verify Operations and Work Items on four viewports
         run: |
           npm install --prefix "$RUNNER_TEMP/cude-ui" --ignore-scripts --no-save --no-audit --no-fund puppeteer-core@24.31.0
           export NODE_PATH="$RUNNER_TEMP/cude-ui/node_modules"
@@ -34,11 +34,12 @@ jobs:
           export CAPTURE_DIR="$RUNNER_TEMP/operations"
           mkdir -p "$CAPTURE_DIR"
           node scripts/test-operations-ui.cjs
+          node scripts/test-work-items-ui.cjs
       - name: Save synthetic desktop and mobile captures
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: operations-preview
-          path: ${{ runner.temp }}/operations/DR24-operations-*.png
+          path: ${{ runner.temp }}/operations/*.png
           retention-days: 7
           if-no-files-found: error
       - name: Test the hub, runner and management CLI

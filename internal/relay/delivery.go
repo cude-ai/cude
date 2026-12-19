@@ -293,8 +293,20 @@ func (b board) permitsDelivery(next board, change recordChange, scheduled bool) 
 			if old != nil && (old.kind() != f.kind() || old.Work != nil && f.Work == nil || old.ReportedBy != f.ReportedBy || old.FindingID != f.FindingID || old.Confirmed && encoded(*old) != encoded(f)) {
 				return false
 			}
-			if old == nil || encoded(old.Work) != encoded(f.Work) {
-				if change.Operation != "saveFeature" || change.WorkHash != digest(encoded(f.FeatureDraft)) || old == nil && (change.FeatureID != "" || f.FindingID != "" || f.ReportedBy != change.Actor.Name) || old != nil && change.FeatureID != f.ID {
+			if old == nil || encoded(old.FeatureDraft) != encoded(f.FeatureDraft) {
+				if change.Operation != "saveFeature" || f.Confirmed || f.Review != nil || f.Decision != nil || change.WorkHash != digest(encoded(f.FeatureDraft)) || old == nil && (change.FeatureID != "" || f.FindingID != "" || f.ReportedBy != change.Actor.Name) || old != nil && change.FeatureID != f.ID {
+					return false
+				}
+			}
+		}
+		if old != nil && !old.Confirmed && old.Work != nil {
+			if f.Confirmed || old.Decision == nil && f.Decision != nil {
+				op := "authorizeMerge"
+				if f.Confirmed {
+					op = "confirmFeature"
+				}
+				state := State{Plan: b.Plan, Tasks: b.Tasks}
+				if scheduled || change.Actor.Role != adminRole || change.Operation != op || change.FeatureID != f.ID || b.Plan.workWait(*old, true) != "" || !state.regressionOK(*old) || !state.featureQuality(*old) {
 					return false
 				}
 			}

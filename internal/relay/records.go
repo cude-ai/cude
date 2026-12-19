@@ -428,7 +428,7 @@ func validateBoard(b board) error {
 		}
 		features[f.ID] = true
 		for _, id := range f.TaskIDs {
-			if !tasks[id] || owned[id] {
+			if !tasks[id] || owned[id] || f.kind() == "research" && jobTask(b.Tasks, id).Output == "" {
 				return recordInvalid
 			}
 			owned[id] = true

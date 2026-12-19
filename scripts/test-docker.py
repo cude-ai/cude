@@ -305,6 +305,19 @@ def mcp_document(host):
         assert not state["Error"]
         assert call("tasks", **board)["tasks"][-1]["id"] == state["Tasks"][-1]["ID"]
         print("PASS MCP task round trip with subscription Runner and database")
+        if not release:
+            previous = state["Version"]
+            assert call("report_bug", **board, version=previous, title="Last row missing",
+                        expected="Include every row", severity="critical")["accepted"]
+            machines = wait_for(lambda ms: any(m["State"]["ID"] == host and not m["Pending"]
+                                               and m["State"]["Version"] > previous for m in ms))
+            state = next(m["State"] for m in machines if m["State"]["ID"] == host)
+            assert not state["Error"], state["Error"]
+            bug = call("work_items", **board)["items"][-1]
+            assert bug["kind"] == "bug" and bug["blockedBy"]
+            assert bug["item"]["Work"]["Bug"]["Severity"] == "critical"
+            assert bug["item"]["Criteria"] == "Include every row" and not bug["item"]["TaskIDs"]
+            print("PASS typed bug intake over MCP, Runner and Hub without execution")
         return state
     finally:
         api("mcp-access", Op="revoke", ID=grant["Keys"][-1]["ID"])
