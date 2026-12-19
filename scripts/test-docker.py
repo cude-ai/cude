@@ -23,7 +23,7 @@ env = dict(os.environ, COMPOSE_PROJECT_NAME="cudetest" + secrets.token_hex(6),
 base = "http://127.0.0.1:" + str(port)
 runners = []
 release = os.getenv("CUDE_TEST_RELEASE")
-baseline = "0e0bab65accbe077742d05e70ecd674a406a5be5"
+baseline = "4501001cf85523ac0eb651ed25040a431bc30f3d"
 version = json.loads((ROOT / "package.json").read_text())["version"]
 
 
@@ -116,7 +116,7 @@ def prepare_baseline():
     snapshot = path / "baseline.tar"
     subprocess.run(["git", "archive", "--output=" + str(snapshot), baseline], cwd=ROOT, check=True)
     subprocess.run(["tar", "-xf", str(snapshot), "-C", str(old)], check=True)
-    assert json.loads((old / "package.json").read_text())["version"] == "0.26.0-preview.8"
+    assert json.loads((old / "package.json").read_text())["version"] == "0.27.0-preview.8"
     return old
 
 
@@ -142,10 +142,10 @@ esac
     def runner(*args):
         return subprocess.check_output([cli, "runner", *args], env=local, cwd=ROOT, text=True).strip()
 
-    assert runner("version") == "cude 0.26.0-preview.8"
+    assert runner("version") == "cude 0.27.0-preview.8"
     original = (path / "second-installation/runner/args").read_bytes()
     prior = old_admin
-    for op, expected in (("update", version), ("rollback", "0.26.0-preview.8"), ("update", version)):
+    for op, expected in (("update", version), ("rollback", "0.27.0-preview.8"), ("update", version)):
         started = time.monotonic()
         current = start(op)
         assert current != prior
@@ -517,7 +517,7 @@ try:
         for name in ("cude-ai.svg", "cude-ai-dark.svg", "cude-icon.svg", "cude-icon.png"):
             assert get("/brands/" + name) == (ROOT / "assets" / "brand" / name).read_bytes()
         assert b"https://cude.ai" in get("/app.js")
-        verify_distribution("0.26.0-preview.8" if release else version)
+        verify_distribution("0.27.0-preview.8" if release else version)
         settings = api("integrations", Op="list")
         assert len(settings["Providers"]) == 6 and all(not x["Connected"] for x in settings["Providers"])
         gitlab = next(item for item in settings["Providers"] if item["Provider"] == "gitlab")

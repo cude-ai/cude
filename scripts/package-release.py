@@ -35,7 +35,7 @@ def metadata(tag):
     versions = [lock["version"], lock["packages"][""]["version"], lock["packages"]["ui"]["version"],
                 json.loads((ROOT / "ui/package.json").read_text())["version"]]
     manager = ROOT / "internal/relay/manager.sh"
-    baseline = "0.26.0-preview.8"
+    baseline = "0.27.0-preview.8"
     if (f'upgrade_from={baseline}' not in manager.read_text().splitlines() or baseline == version or
             any(v != version for v in versions) or
             f'version={version}' not in manager.read_text().splitlines() or

@@ -2,8 +2,8 @@
 # Cude management CLI. Shared by the stand-alone installer and the native executable.
 set -euo pipefail
 umask 077
-version=0.27.0-preview.8
-upgrade_from=0.26.0-preview.8
+version=0.28.0-preview.1
+upgrade_from=0.27.0-preview.8
 home=${CUDE_HOME:-"$HOME/.local/share/cude"}
 repo=cude-ai/cude
 fail() { printf 'cude: %s\n' "$*" >&2; exit 1; }

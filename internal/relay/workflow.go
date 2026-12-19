@@ -98,6 +98,7 @@ type Event struct {
 }
 type State struct {
 	SupportsModelChecks                                 bool              `json:",omitempty"`
+	SupportsWorkItems                                   bool              `json:",omitempty"`
 	SupportsPlanning                                    bool              `json:",omitempty"`
 	Slots                                               int               `json:",omitempty"`
 	Capabilities                                        []string          `json:",omitempty"`
@@ -245,6 +246,7 @@ func (r *runner) initialize(id string) error {
 	s.SupportsProfiles = true
 	s.SupportsChecks = true
 	s.SupportsPlanning = true
+	s.SupportsWorkItems = true
 	s.SupportsModelChecks = true
 	s.Checking = false
 	if s.PendingCheck != nil {

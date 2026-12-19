@@ -20,6 +20,7 @@ type MergeEvidence struct {
 }
 
 type FeatureDraft struct {
+	Work                      *WorkSpec           `json:",omitempty"`
 	FinalChanges              []string            `json:",omitempty"`
 	Links                     map[string][]string `json:",omitempty"`
 	Title, Criteria, Priority string
@@ -28,12 +29,13 @@ type FeatureDraft struct {
 }
 
 type Feature struct {
-	Proposal     *Proposal                        `json:",omitempty"`
-	Acceptance   string                           `json:",omitempty"`
-	Review       *ReviewSet                       `json:",omitempty"`
-	Decision     *FeatureDecision                 `json:",omitempty"`
-	Verification string                           `json:",omitempty"`
-	Comparisons  map[string]map[string]Comparison `json:",omitempty"`
+	ReportedBy, FindingID string                           `json:",omitempty"`
+	Proposal              *Proposal                        `json:",omitempty"`
+	Acceptance            string                           `json:",omitempty"`
+	Review                *ReviewSet                       `json:",omitempty"`
+	Decision              *FeatureDecision                 `json:",omitempty"`
+	Verification          string                           `json:",omitempty"`
+	Comparisons           map[string]map[string]Comparison `json:",omitempty"`
 	FeatureDraft
 	ID        string
 	Revision  uint64
