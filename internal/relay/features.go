@@ -20,6 +20,7 @@ type MergeEvidence struct {
 }
 
 type FeatureDraft struct {
+	Work                      *WorkSpec           `json:",omitempty"`
 	FinalChanges              []string            `json:",omitempty"`
 	Links                     map[string][]string `json:",omitempty"`
 	Title, Criteria, Priority string
@@ -28,12 +29,13 @@ type FeatureDraft struct {
 }
 
 type Feature struct {
-	Proposal     *Proposal                        `json:",omitempty"`
-	Acceptance   string                           `json:",omitempty"`
-	Review       *ReviewSet                       `json:",omitempty"`
-	Decision     *FeatureDecision                 `json:",omitempty"`
-	Verification string                           `json:",omitempty"`
-	Comparisons  map[string]map[string]Comparison `json:",omitempty"`
+	ReportedBy, FindingID string                           `json:",omitempty"`
+	Proposal              *Proposal                        `json:",omitempty"`
+	Acceptance            string                           `json:",omitempty"`
+	Review                *ReviewSet                       `json:",omitempty"`
+	Decision              *FeatureDecision                 `json:",omitempty"`
+	Verification          string                           `json:",omitempty"`
+	Comparisons           map[string]map[string]Comparison `json:",omitempty"`
 	FeatureDraft
 	ID        string
 	Revision  uint64
@@ -43,7 +45,7 @@ type Feature struct {
 
 var repositoryID = regexp.MustCompile(`^(github|gitlab):[1-9][0-9]{0,18}$`)
 var revisionID = regexp.MustCompile(`^([a-f0-9]{40}|[a-f0-9]{64})$`)
-var invalidFeature = errors.New("Check the feature title, priority, acceptance criteria and scope.")
+var invalidFeature = errors.New("Check the work item title, priority, acceptance criteria and scope.")
 var invalidChange = errors.New("Choose a shared repository, target branch and a unique request number.")
 
 const maxChanges = 20
@@ -76,7 +78,7 @@ func (e *MergeEvidence) valid() bool {
 	return err == nil
 }
 func (f Feature) ready(tasks []Task) bool {
-	if f.Proposal != nil || len(f.missingFinals(tasks)) > 0 || len(f.TaskIDs) == 0 || len(f.Changes) == 0 || len(f.Changes) != len(f.Evidence) || strings.TrimSpace(f.Criteria) == "" {
+	if f.triageGap() != "" || f.Proposal != nil || len(f.missingFinals(tasks)) > 0 || len(f.TaskIDs) == 0 || len(f.Changes) == 0 || len(f.Changes) != len(f.Evidence) || strings.TrimSpace(f.Criteria) == "" {
 		return false
 	}
 	for _, id := range f.TaskIDs {
@@ -113,11 +115,19 @@ func (s State) validateFeature(a Action) error {
 	if a.FeatureID != "" && (f == nil || f.Confirmed) {
 		return versionConflict
 	}
-	if (a.Op == "authorizeMerge" || a.Op == "confirmFeature") && f != nil && !s.featureQuality(*f) {
-		return errQuality
+	if (a.Op == "authorizeMerge" || a.Op == "confirmFeature") && f != nil {
+		if reason := s.Plan.workWait(*f, true); reason != "" {
+			return errors.New(reason)
+		}
+		if !s.regressionOK(*f) {
+			return errRegression
+		}
+		if !s.featureQuality(*f) {
+			return errQuality
+		}
 	}
 	if f != nil && f.Proposal != nil && a.Op != "decidePlan" {
-		return errors.New("Resolve the pending plan in Features first.")
+		return errors.New("Resolve the pending plan in Work Items first.")
 	}
 	switch a.Op {
 	case "decidePlan":
@@ -157,8 +167,14 @@ func (s State) validateFeature(a Action) error {
 	default:
 		return invalidFeature
 	}
-	d := a.Draft
-	if d == nil || !validText(strings.TrimSpace(d.Title), 120) || strings.ContainsAny(d.Title, "\r\n\t") || !validText(strings.TrimSpace(d.Criteria), 1600) || !slices.Contains([]string{"P1", "P2", "P3"}, d.Priority) || len(d.TaskIDs) > 30 || len(d.Changes) > maxChanges || (f == nil && len(s.Plan.Features) >= 100) {
+	if a.Draft == nil {
+		return invalidFeature
+	}
+	d := a.Draft.normalized()
+	if err := s.checkItem(f, d, a.Sources); err != nil {
+		return err
+	}
+	if !validText(strings.TrimSpace(d.Title), 120) || strings.ContainsAny(d.Title, "\r\n\t") || !validText(strings.TrimSpace(d.Criteria), 1600) || d.Work == nil && !validPriority(d.Priority) || len(d.TaskIDs) > 30 || len(d.Changes) > maxChanges || (f == nil && len(s.Plan.Features) >= 100) {
 		return invalidFeature
 	}
 	used := map[string]bool{}
@@ -168,7 +184,7 @@ func (s State) validateFeature(a Action) error {
 			continue
 		}
 		if strings.EqualFold(strings.TrimSpace(d.Title), other.Title) {
-			return errors.New("A feature already has this title.")
+			return errors.New("A work item already has this title.")
 		}
 		for _, id := range other.TaskIDs {
 			used[id] = true
@@ -176,7 +192,10 @@ func (s State) validateFeature(a Action) error {
 	}
 	for _, id := range d.TaskIDs {
 		if used[id] || !slices.ContainsFunc(s.Tasks, func(t Task) bool { return t.ID == id }) {
-			return errors.New("A required task is unavailable or already belongs to another feature.")
+			return errors.New("A required task is unavailable or already belongs to another work item.")
+		}
+		if t := jobTask(s.Tasks, id); t != nil && d.kind() == "research" && t.Output == "" {
+			return errors.New("Choose report or document tasks for research.")
 		}
 		if t := jobTask(s.Tasks, id); t != nil && t.Brief != nil && t.Brief.Feature != a.FeatureID {
 			return invalidFeature
@@ -222,7 +241,16 @@ func (s State) validateFeature(a Action) error {
 			seen[id] = true
 		}
 	}
-	return nil
+	p := *s.Plan
+	p.Features = slices.Clone(p.Features)
+	item := Feature{ID: "@new", FeatureDraft: d}
+	if f == nil {
+		p.Features = append(p.Features, item)
+	} else {
+		item.ID = f.ID
+		*p.feature(f.ID) = item
+	}
+	return p.workGraph(s.Tasks)
 }
 
 func (r *runner) applyFeature(a Action) error {
@@ -242,9 +270,12 @@ func (r *runner) applyFeature(a Action) error {
 			s.Plan.Features = append(s.Plan.Features, Feature{ID: token(8)})
 			f = &s.Plan.Features[len(s.Plan.Features)-1]
 		}
-		f.FeatureDraft = *a.Draft
-		f.Title = strings.TrimSpace(f.Title)
-		f.Criteria = strings.TrimSpace(f.Criteria)
+		if f.Revision == 0 && a.Draft.Work != nil {
+			f.ReportedBy = a.Text
+		}
+		f.FeatureDraft = a.Draft.normalized()
+		f.Review = nil
+		f.Decision = nil
 		f.Revision++
 		f.Verification = policy(s.Plan.Verification)
 		if s.SupportsDecisions && a.Choice == "managed" {
@@ -254,7 +285,7 @@ func (r *runner) applyFeature(a Action) error {
 		}
 		f.Comparisons = nil
 		f.Evidence = make([]*MergeEvidence, len(f.Changes))
-		r.message(fmt.Sprintf("Feature scope saved · %s · v%d", f.Title, f.Revision))
+		r.message(fmt.Sprintf("Work item saved · %s · v%d", f.Title, f.Revision))
 	case "reviewHeads":
 		review := f.reviewSet(s.Tasks, a.Heads)
 		if review == nil {
@@ -296,7 +327,7 @@ func (r *runner) applyFeature(a Action) error {
 			f.Decision.AcceptedAt = &now
 		}
 		f.Confirmed = true
-		r.message(fmt.Sprintf("Feature completed · %s · v%d", f.Title, f.Revision))
+		r.message(fmt.Sprintf("Work item completed · %s · v%d", f.Title, f.Revision))
 	}
 	return nil
 }

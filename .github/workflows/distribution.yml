@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'pull_request' || (github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.27.0-preview.8' && github.event.release.prerelease)
+    if: github.event_name == 'pull_request' || (github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.28.0-preview.8' && github.event.release.prerelease)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -112,7 +112,7 @@ jobs:
         run: python3 scripts/test-docker.py
 
   attest:
-    if: github.event_name == 'release' && github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.27.0-preview.8'
+    if: github.event_name == 'release' && github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.28.0-preview.8'
     needs: [native, upgrade]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -131,7 +131,7 @@ jobs:
           create-storage-record: false
 
   attach:
-    if: github.event_name == 'release' && github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.27.0-preview.8'
+    if: github.event_name == 'release' && github.repository == 'cude-ai/cude' && github.ref == 'refs/tags/v0.28.0-preview.8'
     needs: attest
     runs-on: ubuntu-24.04
     timeout-minutes: 10

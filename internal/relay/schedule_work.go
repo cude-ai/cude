@@ -351,7 +351,7 @@ func (h *hub) report(ctx context.Context, j dispatchJob, v workReport, sources [
 			return invalid()
 		}
 		change.CheckKey = scope.key
-		next.Plan.prependCheck(*v.Check)
+		next.Plan.recordCheck(*v.Check, next.Tasks)
 		if !b.permitsChecks(next, change, j.Runner) {
 			return invalid()
 		}

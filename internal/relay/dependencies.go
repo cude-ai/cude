@@ -53,6 +53,13 @@ func (s State) validateDependencies(a Action) error {
 	if a.DependsOn != nil && (!s.SupportsDependencies || (a.Op != "add" && a.Op != "edit")) {
 		return versionConflict
 	}
+	if a.Op == "task" || a.Op == "accept" {
+		if f := s.Plan.taskOwner(a.TaskID); f != nil {
+			if reason := s.Plan.workWait(*f, false); reason != "" {
+				return errors.New(reason)
+			}
+		}
+	}
 	if a.Op == "add" && len(a.DependsOn) > 0 {
 		return validateGraph(append(slices.Clone(s.Tasks), Task{ID: "@new", DependsOn: a.DependsOn}))
 	}
@@ -72,7 +79,13 @@ func (s State) validateDependencies(a Action) error {
 			}
 			candidate := slices.Clone(s.Tasks)
 			candidate[i].DependsOn = a.DependsOn
-			return validateGraph(candidate)
+			if err := validateGraph(candidate); err != nil {
+				return err
+			}
+			if s.Plan != nil {
+				return s.Plan.workGraph(candidate)
+			}
+			return nil
 		}
 		if len(t.DependsOn) == 0 {
 			return nil

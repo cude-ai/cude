@@ -658,6 +658,9 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 			}
 			if a.Op == "saveFeature" && a.Draft != nil {
 				keys := []string{}
+				if w := a.Draft.Work; w != nil && w.Bug != nil && w.Bug.Repository != "" {
+					keys = append(keys, w.Bug.Repository)
+				}
 				for _, ch := range a.Draft.Changes {
 					keys = append(keys, ch.Repository)
 				}
@@ -669,6 +672,7 @@ func (h *hub) workspaceAPI(w http.ResponseWriter, r *http.Request, decoder *json
 				return
 			}
 			if a.Op == "saveFeature" {
+				a.Text = person.Name
 				a.Choice = ""
 			}
 			if h.records != nil && a.Op == "saveFeature" && m.State.SupportsDecisions {

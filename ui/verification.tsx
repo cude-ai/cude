@@ -76,7 +76,7 @@ export function Verification({ s, stale, locked, admin, save, open }: Props) {
               </span>
             </div>
             <span className="text-sm tabular-nums">
-              {result.ReadyScopes} of {result.Scopes.length} features passed
+              {result.ReadyScopes} of {result.Scopes.length} work items passed
             </span>
             <p>See Check runs for repository tests and quality gates.</p>
             {!admin && <p>Only an administrator can change the project policy.</p>}
@@ -94,7 +94,7 @@ export function Verification({ s, stale, locked, admin, save, open }: Props) {
               { label: "Verification result", all: "All results", value: (r) => r.Result },
               {
                 label: "Feature",
-                all: "All features",
+                all: "All work items",
                 value: (r) => r.feature?.Title || "Unassigned",
               },
             ]}

@@ -22,7 +22,7 @@ const pages = [
   ["Blocked", "page=tasks&project=sample~demo-01&task=4"],
   ["Dependencies", "page=tasks&project=sample~demo-01&task=8"],
   ["Backlog", "page=tasks&project=sample~demo-01&task=5"],
-  ["Features", "page=tasks&project=sample~demo-01&panel=features"],
+  ["Work Items", "page=tasks&project=sample~demo-01&panel=features"],
   ["Merge checks", "page=tasks&project=sample~demo-01&panel=features&feature=normalization"],
   ["Verification", "page=tasks&project=sample~demo-01&panel=verification"],
   ["Approvals", "page=tasks&project=sample~demo-01&panel=approvals"],

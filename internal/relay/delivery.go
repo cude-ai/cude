@@ -18,6 +18,7 @@ type PlannedItem struct {
 	After                                                   []int
 }
 type Proposal struct {
+	Cause, Fix                                             string `json:",omitempty"`
 	ID, Basis, Outcome, Design, Question, Owner, Architect string
 	Rounds                                                 int
 	Items                                                  []PlannedItem
@@ -48,10 +49,18 @@ func (p Proposal) valid(plan *Plan, tasks []Task, f *Feature) bool {
 		!flowKey.MatchString(p.Owner) || !flowKey.MatchString(p.Architect) || p.Owner == p.Architect || !planText(p.Outcome, 1200) || !planText(p.Design, 2000) {
 		return false
 	}
+	if p.Cause != "" || p.Fix != "" {
+		if f.kind() != "bug" || !planText(p.Cause, 1000) || !planText(p.Fix, 1000) {
+			return false
+		}
+	}
 	if p.Question != "" {
 		return planText(p.Question, 800) && len(p.Items) == 0
 	}
 	if len(p.Items) == 0 || len(p.Items) > 6 || len(p.Items)+len(tasks) > 30 {
+		return false
+	}
+	if f.withDiagnosis(p).triageGap() != "" {
 		return false
 	}
 	seen := map[string]bool{}
@@ -60,7 +69,7 @@ func (p Proposal) valid(plan *Plan, tasks []Task, f *Feature) bool {
 	}
 	for i, item := range p.Items {
 		k := strings.ToLower(strings.TrimSpace(item.Title))
-		if seen[k] || len(k) < 2 || !planText(item.Title, 180) || strings.ContainsAny(item.Title, "\r\n\t") || !planText(item.Criteria, 1600) ||
+		if f.kind() == "research" && item.Output == "" || seen[k] || len(k) < 2 || !planText(item.Title, 180) || strings.ContainsAny(item.Title, "\r\n\t") || !planText(item.Criteria, 1600) ||
 			!planText(item.Approach, 1000) || !validPriority(item.Priority) || !slices.Contains([]string{"", "document", "report"}, item.Output) {
 			return false
 		}
@@ -103,7 +112,7 @@ func (r *runner) designFeature(ctx context.Context, a Action) error {
 	for _, t := range s.Tasks {
 		existing = append(existing, t.Title)
 	}
-	input := fields{"feature": f.FeatureDraft, "goal": s.Current.Goal, "existing_tasks": existing, "project_kind": s.Plan.Kind, "repositories": r.sources, "previous": f.Proposal, "feedback": a.Text, "max_new_tasks": min(6, 30-len(s.Tasks))}
+	input := fields{"work_item_type": f.kind(), "planning_guidance": f.planningGuide(), "triage_gap": f.triageGap(), "feature": f.FeatureDraft, "goal": s.Current.Goal, "existing_tasks": existing, "project_kind": s.Plan.Kind, "repositories": r.sources, "previous": f.Proposal, "feedback": a.Text, "max_new_tasks": min(6, 30-len(s.Tasks))}
 	// A revision is limited to one additional pass in autonomous mode.
 	if resume != nil && resume.Feedback != "" {
 		input["architect_feedback"] = resume.Feedback
@@ -129,8 +138,8 @@ func (r *runner) designFeature(ctx context.Context, a Action) error {
 		r.worker.Planning = &planningCheckpoint{Round: pass, Owner: proposal.Owner, Scope: &scope, Feedback: feedback}
 		input["product_scope"] = scope
 		var design struct {
-			Design, Decision, Question string
-			Steps                      []struct {
+			Design, Decision, Question, Cause, Fix string
+			Steps                                  []struct {
 				Approach, Output, Repository string
 				After                        []int
 			}
@@ -155,6 +164,13 @@ func (r *runner) designFeature(ctx context.Context, a Action) error {
 			}
 			proposal.Question = design.Question
 		case "ready":
+			if f.kind() == "bug" {
+				proposal.Cause, proposal.Fix = design.Cause, design.Fix
+				if gap := f.withDiagnosis(proposal).triageGap(); gap != "" {
+					proposal.Question = gap
+					break
+				}
+			}
 			if len(design.Steps) != len(scope.Items) || design.Question != "" {
 				return invalidProposal
 			}
@@ -208,6 +224,7 @@ func decidePlan(s *State, a Action) error {
 		return invalidProposal
 	}
 	s.Tasks = tasks
+	*f = f.withDiagnosis(*p)
 	f.TaskIDs = append(f.TaskIDs, ids...)
 	f.Revision++
 	f.Proposal = nil
@@ -262,12 +279,38 @@ func (b board) permitsDelivery(next board, change recordChange, scheduled bool) 
 		}
 	}
 	for _, old := range b.Plan.Features {
-		if old.Proposal != nil && next.Plan.feature(old.ID) == nil {
+		if (old.Work != nil || old.Proposal != nil) && next.Plan.feature(old.ID) == nil {
 			return false
 		}
 	}
 	for _, f := range next.Plan.Features {
 		old := b.Plan.feature(f.ID)
+		if old == nil && change.Operation == "runChecks" && f.FindingID != "" {
+			// permitsChecks reconstructs every finding from the recorded run.
+			continue
+		}
+		if f.Work != nil || old != nil && old.Work != nil {
+			if old != nil && (old.kind() != f.kind() || old.Work != nil && f.Work == nil || old.ReportedBy != f.ReportedBy || old.FindingID != f.FindingID || old.Confirmed && encoded(*old) != encoded(f)) {
+				return false
+			}
+			if old == nil || encoded(old.FeatureDraft) != encoded(f.FeatureDraft) {
+				if change.Operation != "saveFeature" || f.Confirmed || f.Review != nil || f.Decision != nil || change.WorkHash != digest(encoded(f.FeatureDraft)) || old == nil && (change.FeatureID != "" || f.FindingID != "" || f.ReportedBy != change.Actor.Name) || old != nil && change.FeatureID != f.ID {
+					return false
+				}
+			}
+		}
+		if old != nil && !old.Confirmed && old.Work != nil {
+			if f.Confirmed || old.Decision == nil && f.Decision != nil {
+				op := "authorizeMerge"
+				if f.Confirmed {
+					op = "confirmFeature"
+				}
+				state := State{Plan: b.Plan, Tasks: b.Tasks}
+				if scheduled || change.Actor.Role != adminRole || change.Operation != op || change.FeatureID != f.ID || b.Plan.workWait(*old, true) != "" || !state.regressionOK(*old) || !state.featureQuality(*old) {
+					return false
+				}
+			}
+		}
 		if old != nil && encoded(f.Proposal) == encoded(old.Proposal) {
 			continue
 		}

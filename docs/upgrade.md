@@ -2,6 +2,10 @@
 
 The project name is **cude**. Its website is [cude.ai](https://cude.ai). Each installation has its own private hub URL. Use that URL for runner enrollment and the public origin of that hub for provider callbacks.
 
+## From 0.27.0-preview.8 to 0.28.0-preview.8
+
+Follow the [distribution and recovery guide](distribution.md). Keep work paused until the Hub and all Runners are upgraded. Existing features retain their identities, revisions and decisions. After writing typed records, return to 0.27 only by restoring the coordinated pre-upgrade backup. Earlier clients cannot preserve new work item metadata. See [Work Items](work-items.md).
+
 ## From 0.26.0-preview.8 to 0.27.0-preview.8
 
 Follow the [verified distribution and recovery guide](distribution.md). Keep a coordinated backup and both images until all organizations pass their checks. Install the new manager first. The default Hub update now verifies a tagged bundle with the GitHub CLI. A trusted local `--source` checkout remains available. Use the 0.27 manager for `cude hub rollback` and `cude runner rollback` before restoring the old manager. Both releases use storage format 2.

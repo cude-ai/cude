@@ -115,6 +115,9 @@ func (s State) checkScope(task, feature string) (checkScope, error) {
 					return q, errScope
 				}
 				binding = append(binding, owner.ID, owner.Title, owner.Criteria)
+				if owner.Work != nil {
+					binding = append(binding, owner.Work)
+				}
 			}
 		}
 	}
@@ -361,7 +364,7 @@ func (b board) permitsChecks(next board, c recordChange, machine string) bool {
 		return false
 	}
 	p := *b.Plan
-	p.prependCheck(v)
+	p.recordCheck(v, b.Tasks)
 	b.Plan = &p
 	return encoded(b) == encoded(next)
 }

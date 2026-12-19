@@ -9,6 +9,7 @@ import (
 // These are comparison results only. The existing acceptance and archive
 // predicates remain authoritative until the board migration.
 type Evaluation struct {
+	WorkBlocks        map[string]string `json:",omitempty"`
 	Rows              []TaskEvaluation
 	Scopes            []ScopeEvaluation
 	ReadyScopes       int
@@ -55,6 +56,19 @@ func prepareEvaluation(m *machine) {
 	if m.Online {
 		s.Evaluation = evaluate(s.Plan, s.Tasks)
 		s.Quality = s.qualityOverview()
+		s.Evaluation.WorkBlocks = map[string]string{}
+		for _, f := range s.Plan.Features {
+			if f.Confirmed {
+				continue
+			}
+			reason := s.Plan.workWait(f, true)
+			if reason == "" && f.kind() == "bug" && (f.Review != nil || f.Acceptance == "") && !s.regressionOK(f) {
+				reason = errRegression.Error()
+			}
+			if reason != "" {
+				s.Evaluation.WorkBlocks[f.ID] = reason
+			}
+		}
 	}
 }
 
@@ -84,11 +98,14 @@ func evaluate(plan *Plan, tasks []Task) *Evaluation {
 	}
 	for _, f := range plan.Features {
 		item := ScopeEvaluation{FeatureID: f.ID}
+		if reason := plan.workWait(f, true); reason != "" {
+			item.Reasons = append(item.Reasons, reason)
+		}
 		if f.Proposal != nil {
-			item.Reasons = append(item.Reasons, "Resolve the pending plan in Features.")
+			item.Reasons = append(item.Reasons, "Resolve the pending plan in Work Items.")
 		}
 		if strings.TrimSpace(f.Criteria) == "" {
-			item.Reasons = append(item.Reasons, "Define the feature acceptance criteria.")
+			item.Reasons = append(item.Reasons, "Define the work item acceptance criteria.")
 		}
 		if len(f.TaskIDs) == 0 {
 			item.Reasons = append(item.Reasons, "Add the required tasks.")
@@ -111,7 +128,7 @@ func evaluate(plan *Plan, tasks []Task) *Evaluation {
 			item.Reasons = append(item.Reasons, "Link every planned code task in "+repo+" to a final target.")
 		}
 		if !hasFinal {
-			item.Reasons = append(item.Reasons, "Identify the final change for this feature.")
+			item.Reasons = append(item.Reasons, "Identify the final change for this work item.")
 		}
 		if len(item.Reasons) == 0 {
 			e.ReadyScopes++

@@ -7,7 +7,9 @@ import (
 
 // Summaries cover successive observed revisions. The first board is a baseline.
 // Do not infer durations from work already in progress or from import time.
+type workCount struct{ Total, Completed, Discovered int }
 type projectMetrics struct {
+	WorkItems                                map[string]workCount `json:",omitempty"`
 	First, Last                              int64
 	From, To                                 time.Time
 	Reviews, Merges, TimedMerges, Runs       int
@@ -99,7 +101,20 @@ func (m *metricWindow) observe(entry recordEntry, b board) error {
 		}
 		m.tasks[t.ID] = t.Status
 	}
+	m.WorkItems = nil
 	for _, f := range b.Plan.Features {
+		if m.WorkItems == nil {
+			m.WorkItems = map[string]workCount{}
+		}
+		count := m.WorkItems[f.kind()]
+		count.Total++
+		if f.Confirmed {
+			count.Completed++
+		}
+		if f.FindingID != "" {
+			count.Discovered++
+		}
+		m.WorkItems[f.kind()] = count
 		for i, c := range f.Changes {
 			k := c.key()
 			if m.merged[k] {

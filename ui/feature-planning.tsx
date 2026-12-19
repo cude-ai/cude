@@ -183,6 +183,8 @@ export function Planning({ feature, tasks, admin, locked, submit }: Props) {
                 Architect
               </h3>
               <p className="whitespace-pre-wrap wrap-anywhere">{proposal.Design}</p>
+              {proposal.Cause && <p>Proposed cause · {proposal.Cause}</p>}
+              {proposal.Fix && <p>Proposed fix · {proposal.Fix}</p>}
             </div>
           </div>
           {proposal.Question ? (

@@ -1,3 +1,13 @@
+import {
+  newWork,
+  workViews,
+  workName,
+  workStage,
+  kinds,
+  WorkDetails,
+  LinksEditor,
+  BugFields,
+} from "./work-items"
 import { Planning } from "./feature-planning"
 import { useCheckout } from "./repository-draft"
 import type { Checkout, Task } from "./types"
@@ -81,6 +91,7 @@ export function Features({
       id: f?.ID,
       draft: f
         ? {
+            Work: f.Work,
             Title: f.Title,
             Criteria: f.Criteria,
             Priority: f.Priority,
@@ -89,7 +100,14 @@ export function Features({
             Links: f.Links,
             FinalChanges: f.FinalChanges,
           }
-        : { Title: "", Criteria: "", Priority: "P2", TaskIDs: [], Changes: [] },
+        : {
+            Work: s.SupportsWorkItems ? newWork() : undefined,
+            Title: "",
+            Criteria: "",
+            Priority: "P2",
+            TaskIDs: [],
+            Changes: [],
+          },
     })
   }
   const submit = async (a: Action) => {
@@ -118,7 +136,10 @@ export function Features({
       send(false)
     }
   }
-  const stats = (f: Feature) => progress(f, tasks)
+  const stats = (f: Feature) => {
+    const result = progress(f, tasks)
+    return { ...result, status: workStage(f, result.status) }
+  }
   const details = current && stats(current)
   const checksOpen =
     !!current?.Acceptance &&
@@ -131,24 +152,24 @@ export function Features({
       index,
       proof: current.Evidence?.[index],
     })) || []
-  const title = "Features"
+  const title = "Work Items"
   return (
     <section className="grid min-w-0 gap-5">
       {selected ? (
         <div>
           <Button size="sm" variant="ghost" className="-ml-2" onClick={() => open()}>
             <ArrowLeft />
-            All features
+            All work items
           </Button>
         </div>
       ) : null}
       {!s.SupportsFeatures && (
         <div>
-          <Tag v="warning">Update Cude Runner to manage features.</Tag>
+          <Tag v="warning">Update Cude Runner to manage work items.</Tag>
         </div>
       )}
       {selected && !current ? (
-        <h1>Feature unavailable</h1>
+        <h1>Work item unavailable</h1>
       ) : current && details ? (
         <>
           <header className={between}>
@@ -158,7 +179,8 @@ export function Features({
                 <FeatureStatus value={details.status} />
               </div>
               <p className="text-sm">
-                {s.Current.Name} · {current.Priority} · Scope v{current.Revision}
+                {s.Current.Name} · {workName(current)} · {current.Priority} · Scope v
+                {current.Revision}
               </p>
             </div>
             {s.Scheduled &&
@@ -195,6 +217,12 @@ export function Features({
               </Button>
             )}
           </header>
+          <WorkDetails
+            f={current}
+            rows={rows}
+            open={open}
+            reason={s.Evaluation?.WorkBlocks?.[current.ID]}
+          />
           {scopeTask && (
             <FileScope
               key={scopeTask.ID}
@@ -344,9 +372,17 @@ export function Features({
               columns={[
                 {
                   title: "Repository",
-                  cell: ({ change }) => (
+                  cell: ({ change, index }) => (
                     <div>
                       <strong>{repo(change)}</strong>
+                      {current.Review?.Heads[index] && (
+                        <details className="text-xs">
+                          <summary>Reviewed commit</summary>
+                          <code className="block max-w-48 wrap-anywhere">
+                            {current.Review.Heads[index]}
+                          </code>
+                        </details>
+                      )}
                       <p className="text-xs">
                         {change.Repository.startsWith("github:") ? "GitHub PR #" : "GitLab MR !"}
                         {change.Number}
@@ -438,7 +474,7 @@ export function Features({
               {current.Confirmed
                 ? "All required tasks, merges and acceptance criteria are confirmed."
                 : current.Acceptance && !current.Decision
-                  ? "Review the request revisions in Approvals before confirming the feature."
+                  ? "Review the request revisions in Approvals before confirming the work item."
                   : details.ready
                     ? checksOpen
                       ? "Resolve outstanding requirements in Verification first."
@@ -473,33 +509,54 @@ export function Features({
             </div>
             <Button id="add-feature" disabled={readonly} onClick={() => begin()}>
               <Plus />
-              New feature
+              New work item
             </Button>
           </header>
           <ListTable
-            label="Features"
+            label="Work items"
+            segments={workViews}
             scope="features"
             rows={rows}
             rowKey={(f) => f.ID}
-            searchText={(f) => f.Title + " " + f.Criteria}
+            searchText={(f) =>
+              [
+                f.Title,
+                f.Criteria,
+                workName(f),
+                f.ReportedBy,
+                ...Object.values(f.Work?.Bug || {}),
+              ].join(" ")
+            }
             filters={[
-              { label: "Feature status", all: "All statuses", value: (f) => stats(f).status },
-              { label: "Feature priority", all: "All priorities", value: (f) => f.Priority },
+              {
+                label: "Severity",
+                all: "All severities",
+                value: (f) => f.Work?.Bug?.Severity || "Unspecified",
+              },
+              { label: "Work item status", all: "All statuses", value: (f) => stats(f).status },
+              { label: "Work item priority", all: "All priorities", value: (f) => f.Priority },
             ]}
-            empty="Create a feature to group tasks and track the changes that must merge."
+            empty="Create a work item to group tasks and track the changes that must merge."
             columns={[
               {
-                title: "Feature",
+                title: "Work item",
                 className: "w-[34%]",
                 cell: (f) => (
-                  <button
-                    type="button"
-                    className="text-left font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline"
-                    aria-label={"Open " + f.Title}
-                    onClick={() => open(f.ID)}
-                  >
-                    {f.Title}
-                  </button>
+                  <div>
+                    <button
+                      type="button"
+                      className="text-left font-semibold underline-offset-4 after:absolute after:inset-0 hover:underline"
+                      aria-label={"Open " + f.Title}
+                      onClick={() => open(f.ID)}
+                    >
+                      {f.Title}
+                    </button>
+                    <p className="mt-1 text-xs">
+                      {workName(f)}
+                      {f.Work?.Bug ? " · " + f.Work.Bug.Severity : ""}
+                      {f.FindingID ? " · Review" : ""}
+                    </p>
+                  </div>
                 ),
               },
               { title: "Priority", cell: (f) => f.Priority },
@@ -556,7 +613,7 @@ export function Features({
       {accept !== undefined && current && (
         <Modal
           title={current.Decision?.AcceptedAt ? "Verify all merges?" : "Confirm acceptance?"}
-          desc="Check that the listed revisions satisfy every acceptance criterion. This locks the feature scope."
+          desc="Check that the listed revisions satisfy every acceptance criterion. This locks the work item scope."
           close={() => confirm(undefined)}
         >
           <p className="whitespace-pre-wrap text-sm">{current.Criteria}</p>
@@ -569,7 +626,7 @@ export function Features({
               disabled={!admin || readonly || s.Version !== accept}
               onClick={() => submit({ Op: "confirmFeature", FeatureID: current.ID })}
             >
-              Complete feature
+              Complete {workName(current).toLowerCase()}
             </Button>
           </div>
         </Modal>
@@ -619,13 +676,14 @@ function FeatureForm({
     e.preventDefault()
     const Title = draft.Title.trim(),
       Criteria = draft.Criteria.trim()
-    if (!Title || !Criteria) return warn("Enter a title and acceptance criteria.")
+    if (!Title || (!Criteria && !draft.Work?.Bug))
+      return warn("Enter a title and acceptance criteria.")
     if (
       state.Plan?.Features?.some(
         (f) => f.ID !== editor.id && f.Title.toLowerCase() === Title.toLowerCase(),
       )
     )
-      return warn("A feature already has this title.")
+      return warn("A work item already has this title.")
     const keys = new Set<string>()
     for (const item of draft.Changes) {
       const key = item.Repository + "/" + item.Number
@@ -652,7 +710,7 @@ function FeatureForm({
     save({
       ...draft,
       Title,
-      Criteria,
+      Criteria: Criteria || draft.Work?.Bug?.Expected?.trim() || "Resolve and verify: " + Title,
       FinalChanges: FinalChanges.length ? FinalChanges : undefined,
       Links: Object.keys(Links).length ? Links : undefined,
     })
@@ -660,7 +718,7 @@ function FeatureForm({
   const stale = state.Version !== editor.version
   return (
     <Modal
-      title={editor.id ? "Edit scope" : "New feature"}
+      title={editor.id ? "Edit scope" : "New work item"}
       desc={
         editor.id
           ? "Saving a new scope resets merge checks."
@@ -671,8 +729,29 @@ function FeatureForm({
     >
       <form onSubmit={submit} className="grid min-w-0 gap-4 text-sm">
         <div className="flex flex-wrap gap-3">
+          {state.SupportsWorkItems && !editor.id && (
+            <label className="grid gap-1.5 font-medium">
+              Type
+              <NativeSelect
+                aria-label="Work item type"
+                value={draft.Work?.Kind || "feature"}
+                onChange={(e) =>
+                  patch({
+                    Work: { ...draft.Work, ...newWork(e.target.value) },
+                    Priority: draft.Priority === "P0" ? "P1" : draft.Priority,
+                  })
+                }
+              >
+                {kinds.map(([key, name]) => (
+                  <option key={key} value={key}>
+                    {name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </label>
+          )}
           <label className="grid min-w-0 flex-1 basis-52 gap-1.5 font-medium">
-            Feature title
+            {workName(draft)} title
             <Input
               autoFocus
               required
@@ -687,23 +766,37 @@ function FeatureForm({
               value={draft.Priority}
               onChange={(e) => patch({ Priority: e.target.value })}
             >
-              {["P1", "P2", "P3"].map((x) => (
+              {(draft.Work?.Bug ? ["P0", "P1", "P2", "P3"] : ["P1", "P2", "P3"]).map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </NativeSelect>
           </label>
         </div>
         <label className="grid min-w-0 gap-1.5 font-medium">
-          Acceptance criteria
+          Acceptance criteria {draft.Work?.Bug && "(optional at intake)"}
           <Textarea
             className="max-h-44 min-h-20"
-            required
+            required={!draft.Work?.Bug}
             maxLength={1600}
-            placeholder="What must be true when this feature is complete?"
+            placeholder="What should happen when this work is complete?"
             value={draft.Criteria}
             onChange={(e) => patch({ Criteria: e.target.value })}
           />
         </label>
+        {draft.Work?.Bug && (
+          <BugFields
+            bug={draft.Work.Bug}
+            repos={repos}
+            set={(Bug) => patch({ Work: { ...draft.Work!, Bug } })}
+          />
+        )}
+        {state.SupportsWorkItems && (
+          <LinksEditor
+            rows={(state.Plan?.Features || []).filter((f) => f.ID !== editor.id)}
+            w={draft.Work || newWork("feature")}
+            set={(Work) => patch({ Work })}
+          />
+        )}
         <div className={between}>
           <h3>Required tasks</h3>
           <p>{draft.TaskIDs.length} selected</p>
@@ -840,7 +933,7 @@ function FeatureForm({
                     setFinal(draft.Changes.map((_, k) => (k === i ? v === true : !!final[k])))
                   }
                 />
-                Final change for this feature
+                Final change for this work item
               </label>
             )}
             {state.SupportsEvaluation && draft.TaskIDs.length > 0 && (
@@ -900,7 +993,7 @@ function FeatureForm({
             Cancel
           </Button>
           <Button disabled={locked || stale} type="submit">
-            {editor.id ? "Save scope" : "Create feature"}
+            {editor.id ? "Save scope" : "Create " + workName(draft).toLowerCase()}
           </Button>
         </div>
       </form>

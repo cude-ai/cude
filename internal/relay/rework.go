@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-var needsAnswer = errors.New("An administrator must answer the open question in Features first.")
+var needsAnswer = errors.New("An administrator must answer the open question in Work Items first.")
 
 func responseText(text string) string { return "Administrator response: " + strings.TrimSpace(text) }
 
@@ -54,7 +54,7 @@ func reviewersSeparate(p *Plan, t Task, runs AgentRuns) bool {
 
 func (j *dispatchJob) revise(t *Task, rule projectRule) (bool, string) {
 	if t.Escalated {
-		return false, "Administrator input required in Features"
+		return false, "Administrator input required in Work Items"
 	}
 	if t.Brief == nil || rule.Mode != "autonomous" || j.ReworkLimit == 0 {
 		return false, "Review requires changes"

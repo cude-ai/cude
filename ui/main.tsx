@@ -183,7 +183,10 @@ function readRoute(): Route {
       page,
       id: "",
       settings:
-        panel === "users" || panel === "audit" || panel === "mcp" || panel === "invitations" ||
+        panel === "users" ||
+        panel === "audit" ||
+        panel === "mcp" ||
+        panel === "invitations" ||
         panel === "operations"
           ? panel
           : "sso",
@@ -1402,7 +1405,7 @@ function App() {
                       items={
                         projectDetail
                           ? [
-                              { id: "features", label: "Features" },
+                              { id: "features", label: "Work Items" },
                               { id: "tasks", label: "Tasks" },
                               { id: "approvals", label: "Approvals" },
                               { id: "knowledge", label: "Knowledge" },

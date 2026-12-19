@@ -94,7 +94,7 @@ esac
     assert "--signer-workflow cude-ai/cude/.github/workflows/distribution.yml" in verification
     assert "--repo cude-ai/cude --deny-self-hosted-runners" in verification
     run("verify", str(cli), "--commit", "main", fail=True)
-    run("update", "--version", "0.26.0-preview.8", fail=True)
+    run("update", "--version", "0.27.0-preview.8", fail=True)
     run("update", "--version", "../invalid", fail=True)
     run("update", "--version", version, fail=True)
     assert cli.read_bytes() == (root / "internal/relay/manager.sh").read_bytes()
@@ -139,7 +139,7 @@ exit 0
     assert pointer.read_text() == old
     # Exercise the legacy path without the per-build image override.
     (old_manager.parents[3] / "image.yaml").unlink()
-    old_manager.write_text("version=0.26.0-preview.8\n")
+    old_manager.write_text("version=0.27.0-preview.8\n")
     settings = home / "hub/hub.env"
     settings.write_text("CUDE_PORT=7432\n")
     run("hub", "update", "--source", str(root), extra={"TEST_FAIL": "yes"}, fail=True)
@@ -214,7 +214,7 @@ exit 0
     assert invalid_plan.returncode and "Usage: cude runner bundle" in invalid_plan.stderr
     assert not (base / "draft.bundle").exists()
     run("runner", "rollback", fail=True)
-    advertised = "0.26.0-preview.8"
+    advertised = "0.27.0-preview.8"
     run("runner", "update", fail=True)
     advertised = version
     duplicate = True
@@ -231,7 +231,7 @@ exit 0
     binary = original
     runner = home / "runner"
     flags = (runner / "args").read_bytes()
-    legacy = b"#!/bin/sh\necho cude 0.26.0-preview.8\n"
+    legacy = b"#!/bin/sh\necho cude 0.27.0-preview.8\n"
     (runner / "cude").write_bytes(legacy)
     run("runner", "update")
     saved = runner / ("cude." + (runner / "previous").read_text().strip())
@@ -241,7 +241,7 @@ exit 0
     assert (runner / "cude").read_bytes() == original
     saved.write_bytes(legacy)
     run("runner", "rollback")
-    assert run("runner", "version").strip() == "cude 0.26.0-preview.8"
+    assert run("runner", "version").strip() == "cude 0.27.0-preview.8"
     assert (runner / "args").read_bytes() == flags and not saved.exists()
     run("runner", "update")
     run("runner", "update", "--official", fail=True)

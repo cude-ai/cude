@@ -305,6 +305,7 @@ export function fixture(): Machine {
       SupportsConversation: true,
       SupportsProjectStatus: true,
       SupportsFeatures: true,
+      SupportsWorkItems: true,
       SupportsWorkspaces: true,
       SupportsProfiles: true,
       SupportsChecks: true,
@@ -599,6 +600,7 @@ export function simulate(
     if (a.Op === "saveFeature" && a.Draft) {
       const updated = {
         ...a.Draft,
+        ReportedBy: current?.ReportedBy || "Project admin",
         Acceptance: s.Plan.Acceptance || ("combined" as const),
         Review: undefined,
         Decision: undefined,
