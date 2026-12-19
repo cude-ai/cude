@@ -112,3 +112,97 @@ func (s State) checkItem(f *Feature, d FeatureDraft, sources []Source) error {
 	}
 	return nil
 }
+
+var errLink = errors.New("Select unique work items in this project. A blocking link needs an open target without a merge decision.")
+var errWorkCycle = errors.New("These work items and tasks would wait on each other.")
+
+// Completion waits on owned tasks and blocking children. Starting a task
+// waits on explicit prerequisites only. Informational links add no edges.
+func (p *Plan) workGraph(tasks []Task) error {
+	edges := map[string][]string{}
+	for _, t := range tasks {
+		for _, dep := range t.DependsOn {
+			edges["t/"+t.ID] = append(edges["t/"+t.ID], "t/"+dep)
+		}
+	}
+	for _, f := range p.Features {
+		id := "w/" + f.ID
+		for _, tid := range f.TaskIDs {
+			edges[id] = append(edges[id], "t/"+tid)
+		}
+		w := f.Work
+		if w == nil {
+			continue
+		}
+		target := p.feature(w.Related)
+		if w.Related != "" && (target == nil || w.Related == f.ID) || len(w.DependsOn) > 30 {
+			return errLink
+		}
+		if w.Blocking {
+			if target == nil || !f.Confirmed && (target.Confirmed || target.Decision != nil) {
+				return errLink
+			}
+			edges["w/"+w.Related] = append(edges["w/"+w.Related], id)
+		}
+		for i, key := range w.DependsOn {
+			dep := p.feature(key)
+			if dep == nil || key == f.ID || slices.Contains(w.DependsOn[:i], key) || !dep.Confirmed && (f.Confirmed || f.Decision != nil) {
+				return errLink
+			}
+			edges[id] = append(edges[id], "w/"+key)
+			for _, tid := range f.TaskIDs {
+				edges["t/"+tid] = append(edges["t/"+tid], "w/"+key)
+			}
+		}
+	}
+	seen := map[string]uint8{}
+	var visit func(string) bool
+	visit = func(key string) bool {
+		if seen[key] != 0 {
+			return seen[key] == 2
+		}
+		seen[key] = 1
+		for _, dep := range edges[key] {
+			if !visit(dep) {
+				return false
+			}
+		}
+		seen[key] = 2
+		return true
+	}
+	for key := range edges {
+		if !visit(key) {
+			return errWorkCycle
+		}
+	}
+	return nil
+}
+
+func (p *Plan) workWait(f Feature, completion bool) string {
+	if f.Work != nil {
+		for _, id := range f.Work.DependsOn {
+			if dep := p.feature(id); dep != nil && !dep.Confirmed {
+				return "Complete the prerequisite: " + dep.Title
+			}
+		}
+	}
+	if completion {
+		for _, other := range p.Features {
+			if w := other.Work; w != nil && w.Blocking && w.Related == f.ID && !other.Confirmed {
+				return "Resolve the blocking work item: " + other.Title
+			}
+		}
+	}
+	return ""
+}
+
+func (p *Plan) taskOwner(id string) *Feature {
+	if p != nil {
+		for i, f := range p.Features {
+			if slices.Contains(f.TaskIDs, id) {
+				return &p.Features[i]
+			}
+		}
+	}
+	return nil
+}

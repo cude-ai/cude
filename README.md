@@ -4,7 +4,7 @@
 
 **Personal, non-commercial use only.** Companies and other organizations need [prior written permission from the developer](PERMISSIONS.md), including for internal evaluation. [Read the license](LICENSE).
 
-**Self-hosted agent workspace • 0.28.0-preview.2 • Developer preview**
+**Self-hosted agent workspace • 0.28.0-preview.3 • Developer preview**
 
 Run a private dashboard with Docker. Connect your own macOS or Linux machines. Create shared agent specs, select the CLI and model order on each machine, and choose a different team for each project.
 
@@ -49,7 +49,7 @@ Open **Settings → MCP** on the Hub. Create one expiring token per trusted clie
 For official releases, [verify the installer and source commit](docs/distribution.md#choose-a-trust-source) on the Hub host and each Runner. The shortcut below trusts the bootstrap script directly. The installer supports Bash on macOS and Linux. It requires curl and either sha256sum or shasum. It installs the management CLI in `~/.local/bin` without sudo or shell profile changes.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/v0.28.0-preview.2/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/cude-ai/cude/v0.28.0-preview.3/install.sh | bash
 ```
 
 If that directory is outside your PATH, use `export PATH="$HOME/.local/bin:$PATH"` in your shell or call `"$HOME/.local/bin/cude"` directly. To inspect the installer and install from a reviewed checkout, run `bash install.sh --source .` in the repository root.
@@ -80,7 +80,7 @@ Generate a pairing code and paste it at the prompt. The code is used only on fir
 Follow the [upgrade and rollback guide](docs/distribution.md#upgrade-from-0260-preview8) for the supported 0.26 transition. Back up both persistent volumes, runner data and private configuration first. Review the [project history migration](docs/project-history.md) before upgrading. Finish active work, stop the foreground runners and update the CLI on each machine. Update the hub before updating runners. A runner update uses the binaries provided by that hub.
 
 ```bash
-cude update --version 0.28.0-preview.2  # From a verification-aware manager
+cude update --version 0.28.0-preview.3  # From a verification-aware manager
 cude hub update      # On the hub host
 cude runner update   # On each runner
 cude runner start    # Reconnect with the saved settings
@@ -191,7 +191,7 @@ The runner keeps the files, tasks, drafts, conversation and approvals. Restoring
 
 ## Availability and upgrades
 
-The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.28.0-preview.2 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
+The project list combines summaries from all runners. Working boards stay on their original machines. The bundled Hub can show saved project summaries and revision history after a restart. Reconnect the original Runner to change a project or read its recent local events. Use matching 0.28.0-preview.3 Hub and Runner versions. Review agent specs for single-module instructions. The original `join`, `start` and `auth` commands remain available in the native executable. Use `cude runner` commands with the management CLI. See the [operator guide](docs/operator.md) before migrating. Missing totals display as unavailable. Each runner reports at most 60 recent events. Activities can be filtered by machine or project without changing other pages.
 
 ## Operations
 

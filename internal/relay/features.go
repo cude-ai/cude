@@ -115,8 +115,13 @@ func (s State) validateFeature(a Action) error {
 	if a.FeatureID != "" && (f == nil || f.Confirmed) {
 		return versionConflict
 	}
-	if (a.Op == "authorizeMerge" || a.Op == "confirmFeature") && f != nil && !s.featureQuality(*f) {
-		return errQuality
+	if (a.Op == "authorizeMerge" || a.Op == "confirmFeature") && f != nil {
+		if reason := s.Plan.workWait(*f, true); reason != "" {
+			return errors.New(reason)
+		}
+		if !s.featureQuality(*f) {
+			return errQuality
+		}
 	}
 	if f != nil && f.Proposal != nil && a.Op != "decidePlan" {
 		return errors.New("Resolve the pending plan in Features first.")
@@ -230,7 +235,16 @@ func (s State) validateFeature(a Action) error {
 			seen[id] = true
 		}
 	}
-	return nil
+	p := *s.Plan
+	p.Features = slices.Clone(p.Features)
+	item := Feature{ID: "@new", FeatureDraft: d}
+	if f == nil {
+		p.Features = append(p.Features, item)
+	} else {
+		item.ID = f.ID
+		*p.feature(f.ID) = item
+	}
+	return p.workGraph(s.Tasks)
 }
 
 func (r *runner) applyFeature(a Action) error {

@@ -84,6 +84,9 @@ func evaluate(plan *Plan, tasks []Task) *Evaluation {
 	}
 	for _, f := range plan.Features {
 		item := ScopeEvaluation{FeatureID: f.ID}
+		if reason := plan.workWait(f, true); reason != "" {
+			item.Reasons = append(item.Reasons, reason)
+		}
 		if f.Proposal != nil {
 			item.Reasons = append(item.Reasons, "Resolve the pending plan in Features.")
 		}
