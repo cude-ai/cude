@@ -78,7 +78,7 @@ func (e *MergeEvidence) valid() bool {
 	return err == nil
 }
 func (f Feature) ready(tasks []Task) bool {
-	if f.Proposal != nil || len(f.missingFinals(tasks)) > 0 || len(f.TaskIDs) == 0 || len(f.Changes) == 0 || len(f.Changes) != len(f.Evidence) || strings.TrimSpace(f.Criteria) == "" {
+	if f.triageGap() != "" || f.Proposal != nil || len(f.missingFinals(tasks)) > 0 || len(f.TaskIDs) == 0 || len(f.Changes) == 0 || len(f.Changes) != len(f.Evidence) || strings.TrimSpace(f.Criteria) == "" {
 		return false
 	}
 	for _, id := range f.TaskIDs {
@@ -190,6 +190,9 @@ func (s State) validateFeature(a Action) error {
 	for _, id := range d.TaskIDs {
 		if used[id] || !slices.ContainsFunc(s.Tasks, func(t Task) bool { return t.ID == id }) {
 			return errors.New("A required task is unavailable or already belongs to another work item.")
+		}
+		if t := jobTask(s.Tasks, id); t != nil && d.kind() == "research" && t.Output == "" {
+			return errors.New("Choose report or document tasks for research.")
 		}
 		if t := jobTask(s.Tasks, id); t != nil && t.Brief != nil && t.Brief.Feature != a.FeatureID {
 			return invalidFeature

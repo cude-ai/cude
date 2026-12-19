@@ -179,6 +179,9 @@ func (p *Plan) workGraph(tasks []Task) error {
 }
 
 func (p *Plan) workWait(f Feature, completion bool) string {
+	if gap := f.triageGap(); gap != "" {
+		return gap
+	}
 	if f.Work != nil {
 		for _, id := range f.Work.DependsOn {
 			if dep := p.feature(id); dep != nil && !dep.Confirmed {
@@ -205,4 +208,62 @@ func (p *Plan) taskOwner(id string) *Feature {
 		}
 	}
 	return nil
+}
+
+func (f Feature) triageGap() string {
+	if f.kind() != "bug" {
+		return ""
+	}
+	b := f.Work.Bug
+	if b == nil || b.Reproduction == "reported" {
+		return "Triage this report and record reproduction or alternative evidence."
+	}
+	switch b.Reproduction {
+	case "needs-info":
+		return "More information is needed before starting this fix."
+	case "reproduced":
+		if b.Steps == "" || b.Actual == "" || b.Expected == "" {
+			return "Record steps, observed behavior and expected behavior."
+		}
+	case "evidence":
+		if b.Evidence == "" || b.Actual == "" || b.Expected == "" {
+			return "Explain the alternative evidence, observed behavior and expected behavior."
+		}
+	default:
+		return "Check the reproduction status."
+	}
+	if b.Cause == "" || b.Fix == "" {
+		return "Record the root cause and fix plan before development."
+	}
+	return ""
+}
+
+func (f Feature) planningGuide() string {
+	switch f.kind() {
+	case "bug":
+		return "Triage the observed versus expected behavior. Request missing evidence with human. Never claim to have reproduced a report. When supported, include cause and fix in the design JSON. Isolate the root cause, minimize the change and require a regression test that fails before and passes after. Keep minor local fixes in one task. Include impact analysis for critical and blocker issues."
+	case "improvement":
+		return "Identify the existing behavior, the measurable improvement and compatibility checks."
+	case "technical-debt":
+		return "Record the maintenance risk, constrain the refactor and verify behavior is preserved."
+	case "research":
+		return "Produce a report or document with sources, alternatives, experiment results and a recommendation. Plan no implementation. Include the document in a reviewed repository change."
+	default:
+		return "Define observable acceptance criteria and cover edge cases."
+	}
+}
+
+func (f Feature) withDiagnosis(p Proposal) Feature {
+	if f.kind() == "bug" && f.Work.Bug != nil {
+		w, b := *f.Work, *f.Work.Bug
+		if p.Cause != "" {
+			b.Cause = p.Cause
+		}
+		if p.Fix != "" {
+			b.Fix = p.Fix
+		}
+		w.Bug = &b
+		f.Work = &w
+	}
+	return f
 }

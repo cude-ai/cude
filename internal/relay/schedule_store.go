@@ -407,6 +407,9 @@ func (h *hub) enqueue(ctx context.Context, m *machine, a Action, actor Actor) er
 		if f == nil || f.Confirmed || f.Revision != a.PlanRevision || f.Proposal != nil || actor.Role != adminRole || len(f.TaskIDs) == 0 {
 			return versionConflict
 		}
+		if gap := f.triageGap(); gap != "" {
+			return errors.New(gap)
+		}
 		actions = nil
 		for _, id := range f.TaskIDs {
 			t := jobTask(b.Tasks, id)
